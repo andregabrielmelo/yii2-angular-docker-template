@@ -21,7 +21,8 @@
         "phpstan/phpstan": "^2.4",
         "rector/rector": "^2.9",
         "yiisoft/yii2-debug": "^2.1.28",
-        "yiisoft/yii2-gii": "^2.2.7"
+        "yiisoft/yii2-gii": "^2.2.7",
+        "zircote/swagger-php": "^7.15"
     },
     "autoload": {
         "psr-4": {
@@ -55,8 +56,11 @@
             "@composer validate --strict",
             "@cs",
             "@phpstan",
-            "@rector"
+            "@rector",
+            "@openapi:check"
         ],
+        "openapi": "@php yii openapi/export",
+        "openapi:check": "@php yii openapi/check",
         "test": [
             "@putenv YII_ENV=test",
             "@php yii migrate --interactive=0",

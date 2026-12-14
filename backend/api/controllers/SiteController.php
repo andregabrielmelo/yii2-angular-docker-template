@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace api\controllers;
 
 use common\core\rest\Controller;
+use OpenApi\Attributes as OA;
 use Override;
 use Throwable;
 use Yii;
@@ -15,6 +16,15 @@ use yii\web\Response;
 /**
  * Endpoints that belong to no resource: the health check that Compose and the deployment probe.
  */
+#[OA\Schema(
+    schema: 'HealthStatus',
+    required: ['status', 'checks'],
+    properties: [
+        new OA\Property(property: 'status', type: 'string', enum: ['ok', 'unavailable']),
+        new OA\Property(property: 'checks', type: 'object', example: ['db' => 'ok'], additionalProperties: new OA\AdditionalProperties(type: 'string', enum: ['ok', 'failing'])),
+    ],
+    type: 'object',
+)]
 final class SiteController extends Controller
 {
     #[Override]
@@ -26,6 +36,18 @@ final class SiteController extends Controller
      *
      * @return array{status: string, checks: array<string, string>}
      */
+    #[OA\Get(
+        path: '/api/health-check',
+        operationId: 'healthCheck',
+        description: 'For load balancers and Compose healthchecks: 503 when the database is unreachable.',
+        summary: 'Health',
+        security: [],
+        tags: ['system'],
+        responses: [
+            new OA\Response(response: 200, description: 'Healthy.', content: new OA\JsonContent(ref: '#/components/schemas/HealthStatus')),
+            new OA\Response(response: 503, description: 'Unhealthy.', content: new OA\JsonContent(ref: '#/components/schemas/HealthStatus')),
+        ],
+    )]
     public function actionHealthCheck(): array
     {
         $checks = [
