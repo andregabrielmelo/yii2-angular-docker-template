@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use yii\console\controllers\MigrateController;
 
-return [
+$config = [
     'id' => 'app-console',
     'basePath' => dirname(__DIR__),
     'controllerNamespace' => 'console\controllers',
@@ -20,3 +20,11 @@ return [
         ],
     ],
 ];
+
+if (YII_ENV_TEST) {
+    // The tables the tests' own models use (tests/Support/Migrations).
+    $config['aliases']['@tests'] = dirname(__DIR__, 2) . '/tests';
+    $config['controllerMap']['migrate']['migrationNamespaces'][] = 'tests\\Support\\Migrations';
+}
+
+return $config;
