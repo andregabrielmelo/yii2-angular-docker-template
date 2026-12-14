@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace api\controllers;
 
+use common\core\rest\Controller;
+use Override;
 use Throwable;
 use Yii;
 use yii\db\Connection;
 use yii\di\Instance;
-use yii\rest\Controller;
 use yii\web\Response;
 
 /**
@@ -16,14 +17,8 @@ use yii\web\Response;
  */
 final class SiteController extends Controller
 {
-    public function behaviors(): array
-    {
-        $behaviors = parent::behaviors();
-        // Public endpoints, and there are no users yet to authenticate or rate limit.
-        unset($behaviors['authenticator'], $behaviors['rateLimiter']);
-
-        return $behaviors;
-    }
+    #[Override]
+    public array $noAuthActions = ['health-check'];
 
     /**
      * 200 when the API and what it depends on work, 503 otherwise. The body names each check

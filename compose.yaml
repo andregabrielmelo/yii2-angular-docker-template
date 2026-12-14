@@ -47,6 +47,7 @@ services:
       DB_HOST: db
       DB_PORT: 5432
       DB_NAME: ${DB_NAME:-app}
+      DB_TEST_NAME: ${DB_NAME:-app}_test
       DB_USER: ${DB_USER:-app}
       DB_PASSWORD: ${DB_PASSWORD:-app}
       MAILER_DSN: smtp://mailpit:1025

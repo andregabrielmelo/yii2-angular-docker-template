@@ -8,10 +8,13 @@ declare(strict_types=1);
  * *-local.php files to copy.
  */
 
+use common\core\components\RequestId;
 use common\core\helpers\Env;
+use common\core\log\JsonStreamTarget;
+use common\core\web\RequestLogBehavior;
 use yii\caching\FileCache;
 use yii\db\Connection;
-use yii\log\FileTarget;
+use yii\i18n\PhpMessageSource;
 use yii\symfonymailer\Mailer;
 
 return [
@@ -34,7 +37,8 @@ return [
                 'pgsql:host=%s;port=%d;dbname=%s',
                 Env::string('DB_HOST'),
                 Env::int('DB_PORT', 5432),
-                Env::string('DB_NAME'),
+                // The tests get a database of their own (docker/postgres/initdb creates it).
+                YII_ENV_TEST ? Env::string('DB_TEST_NAME') : Env::string('DB_NAME'),
             ),
             'username' => Env::string('DB_USER'),
             'password' => Env::string('DB_PASSWORD'),
@@ -49,12 +53,37 @@ return [
             // smtp://mailpit:1025 in development; null://null discards everything.
             'transport' => ['dsn' => Env::string('MAILER_DSN', 'null://null')],
         ],
+        'requestId' => [
+            'class' => RequestId::class,
+        ],
         'log' => [
             'traceLevel' => YII_DEBUG ? 3 : 0,
+            // JSON lines on stderr, collected by Docker (docker compose logs api).
             'targets' => [
-                [
-                    'class' => FileTarget::class,
+                'errors' => [
+                    'class' => JsonStreamTarget::class,
                     'levels' => ['error', 'warning'],
+                    // Client errors (404, 422, ...) are the client's; the request log has them.
+                    'except' => ['yii\\web\\HttpException:4*'],
+                ],
+                'requests' => [
+                    'class' => JsonStreamTarget::class,
+                    'levels' => ['info'],
+                    'categories' => [RequestLogBehavior::CATEGORY],
+                ],
+            ],
+        ],
+        'i18n' => [
+            'translations' => [
+                // app: texts the API returns; app/error: error messages. English is the source.
+                'app*' => [
+                    'class' => PhpMessageSource::class,
+                    'basePath' => '@common/core/messages',
+                    'sourceLanguage' => 'en-US',
+                    'fileMap' => [
+                        'app' => 'app.php',
+                        'app/error' => 'error.php',
+                    ],
                 ],
             ],
         ],
