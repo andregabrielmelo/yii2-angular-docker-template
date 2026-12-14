@@ -6,6 +6,9 @@
 .env.*
 !.env.example
 
+# Composer's cache, when COMPOSER_CACHE points the api container at a folder (CI does)
+.composer-cache/
+
 # OS files
 .DS_Store
 Thumbs.db
