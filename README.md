@@ -2,7 +2,7 @@
 
 A starting point for new projects: an **Angular** single-page app and a **Yii2 REST API** on **PostgreSQL**, run locally and shipped with **Docker Compose**.
 
-> **Status: under construction.** The plan, the decisions behind it and the build order are in [PLAN.md](PLAN.md). Phases 1 to 7 are done: the repository and Docker setup, the Yii2 API with its core layer (errors, logging, CRUD base classes), auth and users (JWT sign-in, refresh tokens, email confirmation, password reset, roles and permissions, the users admin), the OpenAPI description, the Angular app (sign-in and the account pages, your profile, the users admin), and the production images with their Compose file. CI comes next.
+> **Status: under construction.** The plan, the decisions behind it and the build order are in [PLAN.md](PLAN.md). Phases 1 to 7 are done: the repository and Docker setup, the Yii2 API with its core layer (errors, logging, CRUD base classes), auth and users (JWT sign-in, refresh tokens, email confirmation, password reset, roles and permissions, the users admin), the OpenAPI description, the Angular app (sign-in and the account pages, your profile, the users admin), the production images with their Compose file, and CI. The docs and the rename script come next.
 
 ## What runs today
 
@@ -47,7 +47,7 @@ docker compose down --volumes
 
 ## Contributing
 
-The branching model (Gitflow) and the commit format (Conventional Commits) are described in [CLAUDE.md](CLAUDE.md#git-workflow).
+The branching model (Gitflow) and the commit format (Conventional Commits) are described in [CLAUDE.md](CLAUDE.md#git-workflow). GitHub Actions check every PR: the backend and frontend suites, a smoke test of the production images, the branch and commit conventions, a secret scan and CodeQL; merges to `main` push the images to GitHub's registry. [.github/workflows/README.md](.github/workflows/README.md) describes each workflow and the checks to require.
 
 ## License
 

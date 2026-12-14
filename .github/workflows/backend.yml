@@ -1,0 +1,90 @@
+name: Backend
+
+# One Linux job checks everything the API needs to ship, in the same containers developers use
+# (compose.yaml's api image and PostgreSQL, with its init scripts): Composer's lock and audit,
+# code style, PHPStan, Rector, the committed OpenAPI description, and the Unit and Functional
+# suites against a real database.
+on:
+  push:
+    branches:
+      - main
+      - develop
+    paths:
+      - 'backend/**'
+      - 'docker/**'
+      - 'compose.yaml'
+      - '.github/workflows/backend.yml'
+  # Path-filtered too: a PR that doesn't touch the backend gets no run. A PR into main that needs
+  # `Backend` without a backend change runs it with workflow_dispatch on its branch (see README).
+  pull_request:
+    branches:
+      - main
+      - develop
+    paths:
+      - 'backend/**'
+      - 'docker/**'
+      - 'compose.yaml'
+      - '.github/workflows/backend.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop' }} # superseded PR runs are cancelled; every main/develop run finishes
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      # The api container runs as the runner's user, so it can write backend/ and the cache.
+      COMPOSER_CACHE: ${{ github.workspace }}/.composer-cache
+      COMPOSE_PROJECT_NAME: ci
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Cache Composer packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .composer-cache
+          key: composer-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: composer-
+
+      - name: Build the api image and start PostgreSQL
+        run: |
+          {
+            echo "HOST_UID=$(id -u)"
+            echo "HOST_GID=$(id -g)"
+          } >> "$GITHUB_ENV"
+          export HOST_UID HOST_GID
+          HOST_UID="$(id -u)"
+          HOST_GID="$(id -g)"
+          mkdir -p "$COMPOSER_CACHE"
+          docker compose build api
+          docker compose up -d --wait db
+
+      - name: Install dependencies
+        run: docker compose run --rm api composer install --no-interaction --no-progress
+
+      # validate --strict, PHP-CS-Fixer, PHPStan (level 8), Rector (dry run) and the OpenAPI
+      # description's drift check (backend/openapi/openapi.json must match the attributes).
+      - name: Check (composer check)
+        run: docker compose run --rm api composer check
+
+      - name: Audit dependencies (composer audit)
+        run: docker compose run --rm api composer audit --locked
+
+      - name: Test (Unit and Functional)
+        run: docker compose run --rm api composer test
+
+      - name: Stop the containers
+        if: always()
+        run: docker compose down --volumes

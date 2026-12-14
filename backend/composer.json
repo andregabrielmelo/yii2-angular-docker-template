@@ -49,7 +49,10 @@
     "scripts": {
         "cs": "php-cs-fixer fix --dry-run --diff",
         "cs:fix": "php-cs-fixer fix",
-        "phpstan": "phpstan analyse --memory-limit=1G",
+        "phpstan": [
+            "codecept build --quiet",
+            "phpstan analyse --memory-limit=1G"
+        ],
         "rector": "rector process --dry-run",
         "rector:fix": "rector process",
         "check": [
@@ -74,5 +77,8 @@
             "type": "composer",
             "url": "https://asset-packagist.org"
         }
-    ]
+    ],
+    "scripts-descriptions": {
+        "phpstan": "PHPStan, after generating the Codeception tester classes it reads (tests/Support/_generated, not committed)."
+    }
 }
