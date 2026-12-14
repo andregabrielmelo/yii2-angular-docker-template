@@ -2,13 +2,13 @@
 
 A starting point for new projects: an **Angular** single-page app and a **Yii2 REST API** on **PostgreSQL**, run locally and shipped with **Docker Compose**.
 
-> **Status: under construction.** The plan, the decisions behind it and the build order are in [PLAN.md](PLAN.md). Phases 1 to 4 are done: the repository and Docker setup, the Yii2 API with its core layer (errors, logging, CRUD base classes), and auth and users (JWT sign-in, refresh tokens, email confirmation, password reset, roles and permissions, the users admin). The OpenAPI description and the Angular frontend come next.
+> **Status: under construction.** The plan, the decisions behind it and the build order are in [PLAN.md](PLAN.md). Phases 1 to 5 are done: the repository and Docker setup, the Yii2 API with its core layer (errors, logging, CRUD base classes), auth and users (JWT sign-in, refresh tokens, email confirmation, password reset, roles and permissions, the users admin), and the OpenAPI description. The Angular frontend comes next.
 
 ## What runs today
 
 | Service | What it is | Address |
 | --- | --- | --- |
-| `nginx` + `api` | The Yii2 API (PHP 8.5, FPM) behind nginx | <http://localhost:8080/api/health-check>; debug panel at <http://localhost:8080/debug>. Sign in as `admin@example.com` / `admin12345` |
+| `nginx` + `api` | The Yii2 API (PHP 8.5, FPM) behind nginx | <http://localhost:8080/api/health-check>; API reference at <http://localhost:8080/api/docs>, debug panel at <http://localhost:8080/debug>. Sign in as `admin@example.com` / `admin12345` |
 | `db` | PostgreSQL 18, with `app` and `app_test` databases | `localhost:5432` (user and password `app`) |
 | `mailpit` | Catches outgoing email | SMTP `localhost:1025`, inbox at <http://localhost:8025> |
 

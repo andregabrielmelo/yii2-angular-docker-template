@@ -8,7 +8,7 @@ A project template: an **Angular** frontend and a **Yii2 REST API** (PHP) on **P
 
 [`PLAN.md`](PLAN.md) is the source of truth while the template is being built: where each part comes from (the Cartly frontend, yii2-app-advanced, forecho/yii2-rest-api, seonsfenix's `api/core`), the settled decisions (section 1), the target layout (section 2) and the build order (section 10). Read it before adding anything, and keep it up to date when a decision changes.
 
-**Current state: phases 1 to 4 are done.** The development stack runs `db`, `mailpit`, and the Yii2 API (`api` + `nginx`): the `common/core` layer (problem-details errors, request IDs and JSON logs, base `ActiveRecord`/`ActiveController`/`SearchModel`, JWT and refresh tokens), auth (`/api/auth/*`) and users (`/api/users`, `/api/users/me`) with roles and permissions, all covered by Codeception tests. Next is phase 5, OpenAPI. `frontend/`, `deploy/` and `.github/` arrive in later phases.
+**Current state: phases 1 to 5 are done.** The development stack runs `db`, `mailpit`, and the Yii2 API (`api` + `nginx`): the `common/core` layer (problem-details errors, request IDs and JSON logs, base `ActiveRecord`/`ActiveController`/`SearchModel`, JWT and refresh tokens), auth (`/api/auth/*`) and users (`/api/users`, `/api/users/me`) with roles and permissions, all covered by Codeception tests, and described by `backend/openapi/openapi.json` (OpenAPI 3.1, browsable at `/api/docs` in development). Next is phase 6, the Angular frontend. `frontend/`, `deploy/` and `.github/` arrive in later phases.
 
 ## Commands
 
@@ -20,6 +20,7 @@ docker compose logs -f api
 docker compose exec api composer check        # validate + PHP-CS-Fixer + PHPStan (level 8) + Rector; must pass
 docker compose exec api composer cs:fix       # fix code style
 docker compose exec api composer test         # migrate the test database, then run the Unit and Functional suites; must pass
+docker compose exec api composer openapi      # rewrite backend/openapi/openapi.json after changing an endpoint; commit it
 docker compose exec api vendor/bin/codecept run Functional ActiveControllerCest   # one suite or test
 docker compose exec api ./yii migrate         # also runs when the api container starts
 docker compose exec api ./yii rbac/sync       # write the Role/Permission enums to the RBAC tables (also on start)
@@ -45,6 +46,7 @@ docker compose down --volumes     # stop and delete the database; the init scrip
 - Controllers extend `common\core\rest\Controller` (or `ActiveController` for CRUD); models extend `common\core\db\ActiveRecord`, which picks its behaviors from the table's columns (`created_at`, `created_by`, `deleted_at`, `version`...). `backend/README.md` describes the conventions.
 - Errors are exceptions, never hand-built error arrays: `ResponseHandler` turns them into problem details. Invalid input is a `ValidationException` (`$this->validate($model, $data)` in a controller). A message the client sees goes through `Yii::t('app/error', ...)` (or `app`), with its pt-BR translation in `common/core/messages/pt-BR/`.
 - Features live in `common/domain/<feature>/` (models, services, enums both apps use) and `api/modules/<feature>/` (`controllers/`, `requests/` input models, `searches/`). Permissions are `<resource>:<action>` cases of `common\domain\users\Permission`, granted to roles in `Role::permissions()`; an `ActiveController` with `$resource = 'x'` checks `x:read`/`x:write`. Run `./yii rbac/sync` after changing them.
+- Every endpoint is described with swagger-php attributes: the operation on the action (or on the class, for `ActiveController`'s actions), request and response shapes as `#[OA\Schema]` on the request model, the model, or a class in `api/modules/<feature>/resources/`; shared responses (`Components::NOT_FOUND`...) and parameters in `api/openapi/`. Then `composer openapi`. `OpenApiTest` fails on an undocumented action, `composer check` on a stale file.
 - A feature's error codes are an enum implementing `common\core\exceptions\ProblemCode`, thrown as `new ApiException($status, $code)`. Every `Yii::t('app'|'app/error', ...)` needs its pt-BR entry (`MessagesTest` fails otherwise).
 - Never store a token in clear: refresh, confirmation and reset tokens are `OpaqueToken`s, saved as `OpaqueToken::hash()`. Anything that should end a user's sessions calls `User::endAllSessions()` (setting a password, disabling and deleting already do).
 - Tests never touch the development database: `YII_ENV=test` selects `<DB_NAME>_test`, and each test runs in a transaction that is rolled back. Test-only models and endpoints go in `tests/Support/App`, their tables in `tests/Support/Migrations`. In functional tests, `$I->amSignedInAs(Role::Admin)`, `$I->amSignedInWith('x:read')` and `$I->haveUser()` create real users.
