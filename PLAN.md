@@ -26,7 +26,7 @@ Left out of the template (Seons-specific or heavy): the company/membership tenan
 3. **Errors are RFC 9457 problem details.** `ResponseHandler` (from seonsfenix) is rewritten to answer `application/problem+json` with `type`, `title`, `status`, `detail`, a `code` (the app's `ErrorCodes`), `requestId`, and on validation failures `errors: { field: [messages] }`, the shape Cartly's `problem.ts` and `fieldErrorsFrom` already read. Validation stays **422** (Yii's convention); `fieldErrorsFrom` switches from 400 to 422.
 4. **Database: PostgreSQL** (the current major, pinned at scaffold time; as in Cartly). `yii\db\pgsql` driver, `yii\mutex\PgsqlMutex`, `timestamptz` columns, `jsonb` where a column holds documents, and the `unaccent` extension (created by the first migration) so `q` searches ignore case and accents with `ILIKE` + `unaccent()`, as Cartly's tables do. Migrations prefer the query builder so they stay portable, but may use Postgres features where they earn it.
 5. **JSON field names stay snake_case** (the Yii attribute names). The generated TypeScript types follow them; no camelCase mapping layer on either side.
-6. **PHP 8.4** (or the newest version Yii 2.0.5x supports when we scaffold), `declare(strict_types=1)`, typed properties and native `enum`s replacing `BaseType`'s constant maps (seonsfenix has a TODO for exactly this).
+6. **PHP 8.5** (Yii 2.0.55, the latest release, predates PHP 8.6), `declare(strict_types=1)`, typed properties and native `enum`s replacing `BaseType`'s constant maps (seonsfenix has a TODO for exactly this).
 7. **No API versioning at first** (`/api/users`, not `/api/v1/users`); the URL rules are set up so a `v2` prefix can be added per controller when it is needed.
 8. **Single-tenant.** Tenancy (a company per request, as in seonsfenix) is an add-on for later (section 9); `ActiveController::applyFindModelScope()` and `SearchModel` keep the hook it would plug into.
 9. **Messages in English and pt-BR**, picked from `Accept-Language`; English is the source language.
@@ -70,11 +70,11 @@ yii2-angular-docker-template/
 │   ├── console/
 │   │   ├── config/
 │   │   ├── controllers/          # SeedController (admin user), RbacController (sync roles/permissions), OpenapiController
-│   │   └── migrations/
+│   │   └── migrations/           # namespaced: console\migrations\M<yymmddhhmmss><Name>
 │   ├── gii/                      # the model generator from seonsfenix (base class = core\db\ActiveRecord)
 │   ├── tests/                    # Codeception: Unit, Api (REST module against a real PostgreSQL)
 │   ├── openapi/openapi.json      # generated, committed, checked in CI
-│   ├── docker/                   # Dockerfile (php-fpm), nginx.conf, php.ini, entrypoint.sh
+│   ├── docker/                   # Dockerfile (php-fpm), nginx/dev.conf, php/*.ini, entrypoint-dev.sh
 │   ├── composer.json, composer.lock, yii, codeception.yml
 │   ├── phpstan.neon, rector.php, .php-cs-fixer.dist.php
 │   └── README.md
@@ -161,7 +161,8 @@ Copy `cartly/frontend` and remove what is Cartly-specific:
 
 | Service | Image / build | Notes |
 | --- | --- | --- |
-| `api` | `backend/docker/Dockerfile` target `dev` (php-fpm + nginx, or `yiisoftware/yii2-php:8.4-fpm-nginx`) | Source mounted, Xdebug off by default (`XDEBUG_MODE`), composer cache volume, waits on `db` healthy, runs `yii migrate --interactive=0` on start |
+| `api` | `backend/docker/Dockerfile` target `dev` (`php:8.5-fpm-alpine`) | Source mounted, runs as the host user's ids, Xdebug off by default (`XDEBUG_MODE`), composer cache volume, waits on `db` healthy; on start installs `vendor/` if missing and runs `yii migrate --interactive=0` |
+| `nginx` | `nginx:1.30-alpine` + `backend/docker/nginx/dev.conf` | Port 8080; static files from `api/web`, everything else to `api:9000` (FastCGI) |
 | `frontend` | `frontend/Dockerfile` target `dev` | Source mounted, `node_modules` in a volume, port 4200, proxies `/api` to `api` |
 | `db` | `postgres` (current major) | Named volume, `pg_isready` healthcheck, an init script that creates the `*_test` database for Codeception and the `unaccent` extension in both |
 | `mailpit` | `axllent/mailpit` | SMTP 1025, UI 8025 |
@@ -174,7 +175,7 @@ Copy `cartly/frontend` and remove what is Cartly-specific:
 - `web`: nginx serving the built Angular app, SPA fallback to `index.html`, `/api` → `api:9000` (FastCGI), security headers and CSP (the ones Cartly's dev server sets), gzip/brotli, long cache for hashed assets.
 - `api`: multi-stage image (`composer install --no-dev --classmap-authoritative`, opcache with `validate_timestamps=0`, non-root user), migrations as a one-shot `migrate` service that `api` depends on.
 - `db`, optional `redis`; TLS left to a reverse proxy in front (Cartly's certbot hook can be reused).
-- Config only from environment variables (`deploy/env.template`); `JWT_SECRET` (at least 256 bits), `COOKIE_VALIDATION_KEY` and DB passwords required, startup fails without them.
+- Config only from environment variables (`deploy/env.template`); `JWT_SECRET` (at least 256 bits) and DB passwords required (Yii's cookie validation is off, so there's no `COOKIE_VALIDATION_KEY`), startup fails without them.
 
 ## 7. Quality and CI
 
@@ -205,8 +206,8 @@ Each would live behind a Compose profile or a documented recipe, so the base tem
 
 Each phase ends with something that runs, and is its own PR into `develop`:
 
-1. **Repo skeleton**: git init with `main`/`develop`, licence, `.gitignore`/`.gitattributes`/`.editorconfig` (LF), `CLAUDE.md` stub, Compose with `db` + `mailpit`.
-2. **Backend skeleton**: Composer project (`yiisoft/yii2`, symfonymailer, `vlucas/phpdotenv`, dev tools), `api`/`common`/`console` configs, `api` Docker image, `/api/health-check`, CS/PHPStan/Rector passing.
+1. **Repo skeleton** ✅: git init with `main`/`develop`, licence, `.gitignore`/`.gitattributes`/`.editorconfig` (LF), `CLAUDE.md` stub, Compose with `db` + `mailpit`.
+2. **Backend skeleton** ✅: Composer project (`yiisoft/yii2`, symfonymailer, dev tools), `api`/`common`/`console` configs read from environment variables (`common\core\helpers\Env`; no dotenv, Compose passes them), `api` Docker image + dev `nginx`, `/api/health-check`, namespaced migrations, CS/PHPStan (level 8)/Rector passing.
 3. **Core layer**: port and test `common/core` (section 3); `ResponseHandler` problem details; request ID and logging.
 4. **Auth and users**: migrations, RBAC sync, seed, the endpoints in section 4, Codeception `Api` suite for all of them.
 5. **OpenAPI**: attributes, export command, docs UI, committed `openapi.json`.
