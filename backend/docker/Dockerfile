@@ -2,7 +2,8 @@
 # The API's PHP-FPM image. Build context: backend/.
 #   base: PHP with the extensions the app needs
 #   dev:  adds Composer and Xdebug, runs as the host user so files in the bind mount stay yours
-# The production target arrives with the deploy phase (PLAN.md, phase 7).
+#   prod: the code and its production dependencies baked in, opcache without timestamp checks,
+#         run as www-data; also runs the migrations (app-migrate, deploy/compose.prod.yaml)
 
 # 8.5 until Yii supports 8.6 (yiisoft/yii2 2.0.55 predates it).
 ARG PHP_VERSION=8.5
@@ -45,4 +46,41 @@ ENV COMPOSER_HOME=/tmp/composer \
 USER www-data
 
 ENTRYPOINT ["app-entrypoint"]
+CMD ["php-fpm"]
+
+
+FROM base AS vendor
+
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+
+# The dependencies first, in a layer of their own: it's rebuilt only when composer.lock changes.
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-interaction --no-progress --no-scripts --no-autoloader --prefer-dist
+
+COPY yii ./
+COPY api api
+COPY common common
+COPY console console
+# Every class is in the classmap: no filesystem lookups for classes at run time.
+RUN composer dump-autoload --no-dev --classmap-authoritative --no-interaction
+
+
+FROM base AS prod
+
+ENV YII_ENV=prod \
+    YII_DEBUG=0
+
+# FPM runs as www-data from the start (no root master), so its pool sets no user.
+RUN sed -i -e '/^user = /d' -e '/^group = /d' /usr/local/etc/php-fpm.d/www.conf \
+    && cp "${PHP_INI_DIR}/php.ini-production" "${PHP_INI_DIR}/php.ini"
+COPY docker/php/prod.ini "${PHP_INI_DIR}/conf.d/zz-app.ini"
+COPY docker/migrate.sh /usr/local/bin/app-migrate
+
+# Root owns the code, so the app can't change it; it writes only its runtime folders (the cache).
+COPY --from=vendor /app /app
+RUN mkdir -p api/runtime console/runtime api/web/assets \
+    && chown -R www-data:www-data api/runtime console/runtime api/web/assets
+
+USER www-data
+
 CMD ["php-fpm"]
