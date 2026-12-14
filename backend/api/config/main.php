@@ -5,16 +5,12 @@ declare(strict_types=1);
 use api\modules\auth\Module as AuthModule;
 use api\modules\users\Module as UsersModule;
 use common\core\auth\RefreshCookie;
-use common\core\db\ActiveQuery;
-use common\core\db\ActiveRecord;
 use common\core\helpers\Env;
 use common\core\web\RequestLogBehavior;
 use common\core\web\ResponseHandler;
 use common\domain\users\User;
 use yii\debug\Module as DebugModule;
 use yii\filters\ContentNegotiator;
-use yii\gii\generators\model\Generator as ModelGenerator;
-use yii\gii\Module as GiiModule;
 use yii\web\JsonParser;
 use yii\web\JsonResponseFormatter;
 use yii\web\Response;
@@ -99,22 +95,8 @@ if (YII_ENV_DEV) {
     $config['components']['urlManager']['rules']['GET,HEAD api/docs'] = 'docs/index';
     $config['components']['urlManager']['rules']['GET,HEAD api/docs/openapi.json'] = 'docs/spec';
 
-    $config['modules']['gii'] = [
-        'class' => GiiModule::class,
-        'allowedIPs' => $devAllowedIps,
-        // Models extend the core base classes: see common\core\db\ActiveRecord's conventions.
-        'generators' => [
-            'model' => [
-                'class' => ModelGenerator::class,
-                'ns' => 'common\\domain',
-                'baseClass' => ActiveRecord::class,
-                'queryNs' => 'common\\domain',
-                'queryBaseClass' => ActiveQuery::class,
-                'singularize' => true,
-                'useClassConstant' => true,
-            ],
-        ],
-    ];
+    // Models that extend the core base classes (common/config/gii.php).
+    $config['modules']['gii'] = (require __DIR__ . '/../../common/config/gii.php')($devAllowedIps);
 }
 
 return $config;

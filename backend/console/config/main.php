@@ -21,6 +21,12 @@ $config = [
     ],
 ];
 
+if (YII_ENV_DEV) {
+    // ./yii gii/model --tableName=project --modelClass=Project --ns='common\domain\projects'
+    $config['bootstrap'][] = 'gii';
+    $config['modules']['gii'] = (require __DIR__ . '/../../common/config/gii.php')();
+}
+
 if (YII_ENV_TEST) {
     // The tables the tests' own models use (tests/Support/Migrations).
     $config['aliases']['@tests'] = dirname(__DIR__, 2) . '/tests';
