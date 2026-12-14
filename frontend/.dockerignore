@@ -1,4 +1,4 @@
-# The dev image copies only its entrypoint, and node_modules is a volume: keep local installs,
+# The build stage installs its own node_modules and builds from the source: keep local installs,
 # build output and caches out of the build context.
 node_modules
 dist
