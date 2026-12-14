@@ -2,11 +2,15 @@
 
 declare(strict_types=1);
 
+use api\modules\auth\Module as AuthModule;
+use api\modules\users\Module as UsersModule;
+use common\core\auth\RefreshCookie;
 use common\core\db\ActiveQuery;
 use common\core\db\ActiveRecord;
 use common\core\helpers\Env;
 use common\core\web\RequestLogBehavior;
 use common\core\web\ResponseHandler;
+use common\domain\users\User;
 use yii\debug\Module as DebugModule;
 use yii\filters\ContentNegotiator;
 use yii\gii\generators\model\Generator as ModelGenerator;
@@ -26,7 +30,22 @@ $config = [
     'basePath' => dirname(__DIR__),
     'controllerNamespace' => 'api\controllers',
     'bootstrap' => ['log', 'contentNegotiator'],
+    'modules' => [
+        'auth' => AuthModule::class,
+        'users' => UsersModule::class,
+    ],
     'components' => [
+        // Who is calling: the bearer token's user (common\core\rest\Controller authenticates).
+        'user' => [
+            'identityClass' => User::class,
+            'enableSession' => false,
+            'loginUrl' => null,
+        ],
+        'refreshCookie' => [
+            'class' => RefreshCookie::class,
+            // Off only for plain-HTTP development (compose.yaml).
+            'secure' => Env::bool('AUTH_COOKIE_SECURE', true),
+        ],
         // The response language, from Accept-Language, as the app starts: errors raised
         // before any controller runs (404) are translated too. See params 'languages'.
         'contentNegotiator' => [

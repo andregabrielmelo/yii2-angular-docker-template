@@ -60,6 +60,7 @@
         "test": [
             "@putenv YII_ENV=test",
             "@php yii migrate --interactive=0",
+            "@php yii rbac/sync",
             "codecept build --quiet",
             "codecept run"
         ]
