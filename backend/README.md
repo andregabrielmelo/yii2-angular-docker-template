@@ -77,7 +77,7 @@ Requests carry an access token, `Authorization: Bearer <jwt>`: HS256 with `JWT_S
 
 | Endpoint (POST, under `/api/auth`) | What it does |
 | --- | --- |
-| `register` → 202 | Creates an inactive user and emails a confirmation link (`APP_URL/confirm-email?token=…`) |
+| `register` → 202 | Creates an inactive user and emails a confirmation link (`APP_URL/auth/confirm-email#token=…`; the token is in the fragment, which no server logs) |
 | `confirm-email` → 204, `resend-confirmation` → 202 | Activates the user; sends the link again (always 202) |
 | `login` → 200 | `{access_token, token_type, expires_in}`, and the refresh token as an HttpOnly cookie (path `/api/auth`, `SameSite=Strict`) |
 | `refresh` → 200 | Trades the cookie for a new access token and a new cookie (rotation). A rotated token used again after 30 seconds revokes its whole family |

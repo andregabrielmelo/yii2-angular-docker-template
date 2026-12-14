@@ -127,7 +127,8 @@ final class UserService extends Component
             'password_reset_expires_at' => $this->now($this->passwordResetTtl),
         ]);
         $this->send($user, 'reset-password', Yii::t('app', 'Reset your password'), [
-            'url' => $this->appUrl . '/reset-password?token=' . urlencode($token),
+            // In the fragment, which the browser never sends to a server: no access log keeps it.
+            'url' => $this->appUrl . '/auth/reset-password#token=' . urlencode($token),
         ]);
     }
 
@@ -192,7 +193,7 @@ final class UserService extends Component
     private function sendConfirmation(User $user, string $token): void
     {
         $this->send($user, 'confirm-email', Yii::t('app', 'Confirm your email address'), [
-            'url' => $this->appUrl . '/confirm-email?token=' . urlencode($token),
+            'url' => $this->appUrl . '/auth/confirm-email#token=' . urlencode($token),
         ]);
     }
 
