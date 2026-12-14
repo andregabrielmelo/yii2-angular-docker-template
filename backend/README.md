@@ -12,7 +12,8 @@ docker compose exec api composer openapi        # write openapi/openapi.json fro
 docker compose exec api composer cs:fix         # fix code style (PHP-CS-Fixer, PER-CS)
 docker compose exec api composer rector:fix     # apply Rector's changes
 docker compose exec api ./yii migrate           # apply migrations (also done when the container starts)
-docker compose exec api ./yii migrate/create 'console\migrations\CreatePostTable'
+docker compose exec api ./yii migrate/create 'console\migrations\CreatePostTable'   # a table with the core columns
+docker compose exec api ./yii gii/model --tableName=post --modelClass=Post --ns='common\domain\posts'
 docker compose exec api ./yii rbac/sync         # write the Role and Permission enums to the RBAC tables
 docker compose exec api ./yii seed/admin        # create the admin (ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME) when missing
 docker compose exec api ./yii token/prune       # delete expired and revoked refresh tokens (daily in production)
@@ -27,7 +28,7 @@ docker compose exec api ./yii token/prune       # delete expired and revoked ref
 | `console/` | The console application (`./yii`): `config/`, `controllers/` (`rbac`, `seed`, `token`), `migrations/` (namespaced, `console\migrations\M<yymmddhhmmss><Name>`) |
 | `tests/` | Codeception: `Unit/`, `Functional/`, and `Support/` (testers, test-only models and endpoints in `App/`, their tables in `Migrations/`) |
 | `openapi/` | `openapi.json`, the OpenAPI 3.1 description (generated; the frontend's types come from it) |
-| `docker/` | The PHP image (`Dockerfile`, targets `base` and `dev`), PHP and FPM settings, the dev entrypoint, the dev nginx config |
+| `docker/` | The PHP image (`Dockerfile`: targets `dev`, and `prod` for production), PHP and FPM settings, the dev entrypoint, the production `migrate.sh`, the dev nginx config |
 
 Classes autoload through Composer's PSR-4 map (`api\`, `common\`, `console\`, and `tests\` in development); the `@api`, `@common` and `@console` aliases (`common/config/bootstrap.php`) are for files. `common` never uses anything from `api` or `console`.
 
@@ -50,7 +51,7 @@ Generic code every feature builds on. Nothing in it knows about a product.
 
 ### Models
 
-Generate a model with Gii (<http://localhost:8080/gii>, "Model Generator"): it already extends `common\core\db\ActiveRecord`. The base class looks at the table's columns:
+Generate a model with Gii, `./yii gii/model --tableName=project --modelClass=Project --ns='common\domain\projects'` (or the Model Generator at <http://localhost:8080/gii>): it extends `common\core\db\ActiveRecord`. Keep only the rules for what a client may set ([the feature guide](../docs/adding-a-feature.md), step 2). The base class looks at the table's columns:
 
 | Column(s) | Behavior |
 | --- | --- |
@@ -114,7 +115,7 @@ Settings come only from environment variables, read with `common\core\helpers\En
 `composer test` sets `YII_ENV=test`, which points the app at the test database (`DB_TEST_NAME`, `<DB_NAME>_test`), applies the migrations there (including `tests/Support/Migrations`), and runs both suites. Each test runs inside a transaction that is rolled back.
 
 - `Unit`: classes on their own, with the database (`tests/Unit/*Test.php`).
-- `Functional`: HTTP requests through the whole app, in-process (`tests/Functional/*Cest.php`). `$I->amAuthenticatedAs(TestIdentity::ADMIN_TOKEN)` signs in; `$I->grabJson()` decodes the response.
+- `Functional`: HTTP requests through the whole app, in-process (`tests/Functional/*Cest.php`). `$I->amSignedInAs(Role::Admin)` or `$I->amSignedInWith('x:read')` signs in as a new user; `$I->grabJson()` decodes the response.
 
 The test app (`tests/_config/test.php`) is the API plus test-only users, permissions and endpoints from `tests/Support/App`.
 
