@@ -104,6 +104,8 @@ services:
       API_URL: http://nginx:8080
     volumes:
       - ./frontend:/app
+      # The API's description, which `npm run api:generate` reads as ../backend/openapi.
+      - ./backend/openapi:/backend/openapi:ro
       - frontend-node-modules:/app/node_modules
       - npm-cache:/home/node/.npm
     ports:

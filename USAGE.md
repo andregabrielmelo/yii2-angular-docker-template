@@ -1,0 +1,101 @@
+# Usage
+
+Every command, by task. Run them from the repository root. PHP, Composer and `./yii` run in the `api` container; Node in `frontend` (or on your machine with Node 24).
+
+## The development stack
+
+```bash
+cp .env.example .env              # optional: every value has a default
+docker compose up -d              # db, mailpit, api + nginx, frontend
+docker compose ps                 # db "healthy", the rest "running"
+docker compose logs -f api        # JSON lines, one per request
+docker compose restart api        # after changing compose.yaml or a PHP setting
+docker compose down               # stop; data stays in the volumes
+docker compose down --volumes     # stop and delete the database (and node_modules)
+```
+
+| Address | What |
+| --- | --- |
+| <http://localhost:4200> | The app (`admin@example.com` / `admin12345`) |
+| <http://localhost:8080/api/docs> | API reference (Scalar) |
+| <http://localhost:8080/debug> | Yii's debug panel |
+| <http://localhost:8080/gii> | Gii |
+| <http://localhost:8025> | Mailpit: the emails the API sent |
+| `localhost:5432` | PostgreSQL (`app` / `app`; `app_test` for the tests) |
+
+Another project on the same ports? Set `FRONTEND_HOST_PORT`, `API_HOST_PORT`, `DB_HOST_PORT`, `MAILPIT_SMTP_PORT`, `MAILPIT_UI_PORT` in `.env`.
+
+## Backend
+
+```bash
+docker compose exec api composer check        # validate, code style, PHPStan (level 8), Rector, OpenAPI drift
+docker compose exec api composer test         # migrate the test database, run Unit and Functional
+docker compose exec api vendor/bin/codecept run Functional UsersCest            # one class
+docker compose exec api vendor/bin/codecept run Functional UsersCest:meNeedsASignedInUser   # one test
+docker compose exec api composer cs:fix       # fix code style
+docker compose exec api composer rector:fix   # apply Rector's changes
+docker compose exec api composer openapi      # rewrite openapi/openapi.json after changing an endpoint
+docker compose exec api composer audit        # known vulnerabilities in the packages
+docker compose exec api composer require vendor/package   # add a package
+```
+
+### Database and code generation
+
+```bash
+docker compose exec api ./yii migrate/create 'console\migrations\CreatePostTable'   # a table with the core columns
+docker compose exec api ./yii migrate/create 'console\migrations\AddSlugToPost'     # any other change
+docker compose exec api ./yii migrate         # apply (also on container start)
+docker compose exec api ./yii migrate/down 1  # undo the last one
+docker compose exec api ./yii gii/model --tableName=post --modelClass=Post --ns='common\domain\posts'
+docker compose exec db psql -U app app        # a psql shell (app_test: the test database)
+```
+
+### Users and permissions
+
+```bash
+docker compose exec api ./yii rbac/sync       # write the Role and Permission enums to the RBAC tables (also on start)
+docker compose exec api ./yii seed/admin      # create the admin from ADMIN_EMAIL/ADMIN_PASSWORD when missing (also on start)
+docker compose exec api ./yii token/prune     # delete expired and revoked refresh tokens
+```
+
+### Debugging
+
+Xdebug is installed and off. `XDEBUG_MODE=debug` in `.env`, then `docker compose up -d api`; it connects to your IDE at `host.docker.internal:9003` (Xdebug's default port) on every request. In the IDE, map the server path `/app` to `backend/`.
+
+## Frontend
+
+```bash
+docker compose exec frontend npm test             # Vitest, once
+docker compose exec frontend npm run lint         # ESLint, theme tokens, folder structure
+docker compose exec frontend npm run format       # Prettier (format:check only checks)
+docker compose exec frontend npm run build        # the production build
+docker compose exec frontend npm run api:generate # types from backend/openapi/openapi.json; commit them
+docker compose exec frontend npx ng g @spartan-ng/cli:ui dialog   # add a Spartan component to shared/ui
+docker compose exec frontend npm install some-package             # add a package
+```
+
+The dev server reloads on save. `node_modules` lives in a volume; the container reinstalls on start when `package-lock.json` has changed.
+
+## Production
+
+```bash
+scripts/smoke-test.sh                 # build the production images, start them with throwaway secrets, check, remove
+scripts/smoke-test.sh --keep          # ...and leave them running at http://localhost:18090
+docker compose -f deploy/compose.prod.yaml build    # just build the images
+```
+
+Deploying, TLS, updates and backups: [deploy/README.md](deploy/README.md).
+
+## Before you push
+
+What CI runs ([.github/workflows/README.md](.github/workflows/README.md)):
+
+```bash
+docker compose exec api composer check
+docker compose exec api composer test
+docker compose exec frontend npm run format:check
+docker compose exec frontend npm run lint
+docker compose exec frontend npm test
+docker compose exec frontend npm run build
+scripts/smoke-test.sh                 # when you changed a Dockerfile, deploy/ or nginx
+```

@@ -17,9 +17,24 @@ $config = [
             'migrationPath' => null,
             'migrationNamespaces' => ['console\migrations'],
             'migrationTable' => '{{%migration}}',
+            // Strict types, final classes on common\core\db\Migration (console/views/migrations).
+            'templateFile' => '@console/views/migrations/migration.php',
+            'generatorTemplateFiles' => [
+                'create_table' => '@console/views/migrations/createTable.php',
+                'drop_table' => '@yii/views/dropTableMigration.php',
+                'add_column' => '@yii/views/addColumnMigration.php',
+                'drop_column' => '@yii/views/dropColumnMigration.php',
+                'create_junction' => '@yii/views/createJunctionMigration.php',
+            ],
         ],
     ],
 ];
+
+if (YII_ENV_DEV) {
+    // ./yii gii/model --tableName=project --modelClass=Project --ns='common\domain\projects'
+    $config['bootstrap'][] = 'gii';
+    $config['modules']['gii'] = (require __DIR__ . '/../../common/config/gii.php')();
+}
 
 if (YII_ENV_TEST) {
     // The tables the tests' own models use (tests/Support/Migrations).

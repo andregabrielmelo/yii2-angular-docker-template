@@ -2,9 +2,19 @@
 
 A starting point for new projects: an **Angular** single-page app and a **Yii2 REST API** on **PostgreSQL**, run locally and shipped with **Docker Compose**.
 
-> **Status: under construction.** The plan, the decisions behind it and the build order are in [PLAN.md](PLAN.md). Phases 1 to 7 are done: the repository and Docker setup, the Yii2 API with its core layer (errors, logging, CRUD base classes), auth and users (JWT sign-in, refresh tokens, email confirmation, password reset, roles and permissions, the users admin), the OpenAPI description, the Angular app (sign-in and the account pages, your profile, the users admin), the production images with their Compose file, and CI. The docs and the rename script come next.
+It comes with what most projects need before their first feature:
 
-## What runs today
+- **Auth:** sign-up with email confirmation, sign-in with short-lived JWTs held in memory and a rotating refresh token in an HttpOnly cookie, password reset and change (which ends the other sessions), rate limiting.
+- **Users, roles and permissions:** `<resource>:<action>` permissions grouped into roles, enforced by the API and reflected in the UI; a users admin and a profile page.
+- **A REST core:** CRUD controllers with pagination, sorting, search that ignores case and accents, optimistic locking, soft delete and an audit log; every error as RFC 9457 problem details; messages in English and pt-BR; JSON logs with request ids.
+- **A contract between the two sides:** an OpenAPI 3.1 description generated from the code and committed, with the frontend's types generated from it.
+- **The Angular app:** standalone components and signals, Signal Forms, Spartan UI on Tailwind, light and dark themes, server-side tables with their state in the URL.
+- **Quality:** Codeception and Vitest suites, PHPStan level 8, PHP-CS-Fixer, Rector, ESLint strictTypeChecked, Prettier.
+- **Shipping:** production images (nginx with the built app, PHP-FPM), a Compose file for one host, a smoke test, GitHub Actions (tests, image push, conventions, secret scan, CodeQL) and Dependabot.
+
+**Starting a project from it?** Read [Getting started](docs/getting-started.md): rename it with `scripts/rename-template.sh "Your Name"`, run it, and build your first feature with [the step-by-step guide](docs/adding-a-feature.md).
+
+## What runs
 
 | Service | What it is | Address |
 | --- | --- | --- |
@@ -31,7 +41,7 @@ curl -s -H 'Content-Type: application/json' -d '{"email":"admin@example.com","pa
   http://localhost:8080/api/auth/login          # {"access_token": "...", "token_type": "Bearer", "expires_in": 900}
 curl -s -H "Authorization: Bearer <access_token>" http://localhost:8080/api/users/me
 ```
-[backend/README.md](backend/README.md) and [frontend/README.md](frontend/README.md) have each side's day-to-day commands.
+[USAGE.md](USAGE.md) has every command; [backend/README.md](backend/README.md) and [frontend/README.md](frontend/README.md) describe each side.
 
 If another project already uses port 4200, 8080, 5432, 1025 or 8025, set `FRONTEND_HOST_PORT`, `API_HOST_PORT`, `DB_HOST_PORT`, `MAILPIT_SMTP_PORT` or `MAILPIT_UI_PORT` in `.env`.
 
@@ -44,6 +54,10 @@ docker compose down --volumes
 ## Production
 
 `deploy/compose.prod.yaml` runs the built app: nginx serving the Angular build and passing `/api` to PHP-FPM, a migration job, and PostgreSQL, configured from an env file (`deploy/env.template`). [deploy/README.md](deploy/README.md) walks through the first deploy, TLS, updates and backups. `scripts/smoke-test.sh` builds the images and checks the whole stack locally.
+
+## Documentation
+
+[docs/](docs/README.md) indexes everything: getting started, the feature guide, the architecture decisions, the rules the code follows ([AGENTS.md](AGENTS.md)), and each side's README.
 
 ## Contributing
 
