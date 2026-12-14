@@ -52,18 +52,18 @@ yii2-angular-docker-template/
 │   │   ├── config/               # main.php (db, cache, mailer, log, i18n, DI container), params.php, bootstrap.php
 │   │   ├── core/                 # the generic framework layer, ported from seonsfenix api/core
 │   │   │   ├── base/             # SearchModel
-│   │   │   ├── behaviors/        # SoftDelete(+Query), BooleanTypecast, Log (audit), Logger (request)
-│   │   │   ├── bootstrap/        # EventBootstrap
-│   │   │   ├── components/       # ResponseHandler, RequestId
-│   │   │   ├── db/               # ActiveRecord, Migration (base with table options)
-│   │   │   ├── exceptions/       # ErrorCodes, InvalidArgumentException, InternalException, NotFound…
+│   │   │   ├── behaviors/        # SoftDelete, BooleanTypecast, AuditLog
+│   │   │   ├── components/       # RequestId
+│   │   │   ├── db/               # ActiveRecord, ActiveQuery (soft-delete scopes), Migration (column helpers)
+│   │   │   ├── exceptions/       # ErrorCode, HasErrorCode, ValidationException, StaleRecordException
 │   │   │   ├── auth/             # JwtIssuer, RefreshTokenService (rotation, families, grace window)
-│   │   │   ├── filters/          # PermissionFilter, RateLimitFilter
-│   │   │   ├── helpers/          # ModelLoader, CorsHelper, DateHelper, Security
-│   │   │   ├── log/              # JSON stdout target
-│   │   │   ├── messages/         # en-US, pt-BR (app.php, exception.php)
-│   │   │   ├── rest/             # Controller, ActiveController, IndexAction, Serializer, UrlRule defaults
-│   │   │   └── validators/       # ArrayValidator
+│   │   │   ├── filters/          # PermissionFilter, (RateLimitFilter in phase 4)
+│   │   │   ├── helpers/          # Env, ModelLoader, CorsHelper
+│   │   │   ├── log/              # JsonStreamTarget (JSON lines on stderr)
+│   │   │   ├── messages/         # pt-BR (app.php, error.php); English is the source language
+│   │   │   ├── rest/             # Controller, ActiveController, Serializer
+│   │   │   ├── validators/       # ArrayValidator
+│   │   │   └── web/              # ResponseHandler, RequestLogBehavior, CurrentUser
 │   │   ├── domain/               # models and services both apps use, one folder per feature
 │   │   │   └── users/            # User, RefreshToken, Permission enum, UserService, Mailer messages
 │   │   └── mail/                 # layouts + confirm-email, reset-password (from yii2-app-advanced)
@@ -71,8 +71,7 @@ yii2-angular-docker-template/
 │   │   ├── config/
 │   │   ├── controllers/          # SeedController (admin user), RbacController (sync roles/permissions), OpenapiController
 │   │   └── migrations/           # namespaced: console\migrations\M<yymmddhhmmss><Name>
-│   ├── gii/                      # the model generator from seonsfenix (base class = core\db\ActiveRecord)
-│   ├── tests/                    # Codeception: Unit, Api (REST module against a real PostgreSQL)
+│   ├── tests/                    # Codeception: Unit, Functional (REST module against the test database); Support/App = test-only models and endpoints
 │   ├── openapi/openapi.json      # generated, committed, checked in CI
 │   ├── docker/                   # Dockerfile (php-fpm), nginx/dev.conf, php/*.ini, entrypoint-dev.sh
 │   ├── composer.json, composer.lock, yii, codeception.yml
@@ -95,7 +94,7 @@ Namespaces: `api\…`, `common\…`, `console\…` (PSR-4 in `composer.json`, un
 
 ## 3. Backend: what goes in `common/core`
 
-Ported from seonsfenix, cleaned of tenancy and with types and tests added:
+Ported from seonsfenix, cleaned of tenancy and with types and tests added. **Built in phase 3**; where it differs from the list below, the "As built" notes at the end of this section win.
 
 - **`rest\Controller`**: JSON content negotiation (drop XML/PDF/XLSX/CSV by default), `JwtHttpBearerAuth` as the `authenticator` (optional for `noAuthActions` and `options`), a `PermissionFilter` behavior, `verbs()`, and `validate(Model $model, array $params)` that throws `InvalidArgumentException` with `getErrors()`. The `user` component runs with `enableSession => false`; CSRF stays off, since nothing but the refresh endpoint reads a cookie.
 - **`rest\ActiveController`**: the CRUD actions with `findModel()` (respecting `deleted_at`), `checkAccess()` mapping action → permission (`index/view → <resource>:read`, `create/update/delete → <resource>:write`, overridable through `permissionActions()`), and an `applyFindModelScope()` hook (empty by default; where tenancy or ownership plugs in). Pagination: `page` and `limit` (default 20, max 100).
@@ -107,6 +106,19 @@ Ported from seonsfenix, cleaned of tenancy and with types and tests added:
 - **i18n**: `app` and `app/error` categories, `en-US` and `pt-BR`, language from `Accept-Language` via `ContentNegotiator`.
 - **Helpers**: `ModelLoader` (nested arrays → models/relations), `ArrayValidator`, `CorsHelper`, `Security`.
 - **DI**: services injected into controllers through constructor injection and the container definitions in `common/config/main.php` (seonsfenix), not forecho's `ServiceTrait`.
+
+**As built (phase 3)**, the differences from the list above:
+
+- Validation errors are a `ValidationException` (422 with an `errors` map), not `InvalidArgumentException`. There is no `InternalException`: any exception that is not a `UserException` is a 500 whose message is hidden (`debug` holds it when `YII_DEBUG`). Error codes are a string-backed `ErrorCode` enum (`validation_failed`, `stale_record`, ...); other errors get one from their status (`not_found`, `forbidden`).
+- `ResponseHandler` and `RequestLogBehavior` are behaviors attached to the `response` component in `api/config/main.php`, so no `EventBootstrap` is needed. Problem details are written with a `problem` formatter (`application/problem+json`).
+- A stale `version` (optimistic locking) becomes a `StaleRecordException` (409, `stale_record`) in `rest\Controller::runAction()`.
+- Soft-delete scopes live on a typed `db\ActiveQuery` (`notDeleted()`, `onlyDeleted()`) instead of a query behavior. `find()` itself does not filter; `ActiveController` and `SearchModel` do.
+- `ActiveRecord` attaches its behaviors from its columns: `created_at`/`updated_at` (timestamps), `created_by`/`updated_by` (blame), `deleted_at` (soft delete), `version` (optimistic lock); audit logging is on unless a model sets `$audited = false`. A new record starts with its columns' defaults. Timestamps serialize as ISO 8601.
+- The audit table is `audit_log` (singular, like every table), with `jsonb` old/new values of the changed attributes only; attributes that look like secrets are redacted.
+- No custom `IndexAction` (Yii's, with `prepareDataProvider`) and no `Security` helper (Yii's `Security` is enough). `DateHelper` was not needed.
+- Gii uses its stock model generator, configured with the core base classes (`api/config/main.php`), not a custom generator.
+- The language is negotiated from `Accept-Language` as the app starts (so a 404 is translated) and again in `rest\Controller`; `params['languages']` lists them. English strings are the message keys; `messages/pt-BR` holds the translations.
+- Test-only resources (`test_item`, `test_tag`, two fixed bearer tokens) live in `tests/Support`, with their own migration namespace applied only to the test database.
 
 ## 4. Backend: auth, users and permissions
 
@@ -180,7 +192,7 @@ Copy `cartly/frontend` and remove what is Cartly-specific:
 ## 7. Quality and CI
 
 - **Backend**: PHP-CS-Fixer (PER-CS 2.0 + `declare_strict_types`; seonsfenix already uses PHP-CS-Fixer), PHPStan at a high level with a Yii2 extension and a baseline, Rector (as yii2-app-advanced does), `composer validate --strict`, `composer audit`.
-- **Tests (Codeception 5)**: `Unit` for core classes (`SearchModel`, `ResponseHandler`, behaviors, `ModelLoader`) and services; `Api` suite hitting the REST module against the test database with fixtures (login, refresh rotation and reuse detection, revocation after a password change, expired and tampered JWTs, permissions, pagination/sort/search, problem-details shapes). Seonsfenix's `tests/api/*Cest.php` show the style.
+- **Tests (Codeception 5)**: `Unit` for core classes (`SearchModel`, `ResponseHandler`, behaviors, `ModelLoader`) and services; `Functional` suite (the REST module, in-process) hitting the REST module against the test database with fixtures (login, refresh rotation and reuse detection, revocation after a password change, expired and tampered JWTs, permissions, pagination/sort/search, problem-details shapes). Seonsfenix's `tests/api/*Cest.php` show the style.
 - **Frontend**: Cartly's Vitest specs that survive the port, plus `lint`, `format:check`, `lint:tokens`, `lint:structure`, and a check that `api-types.ts` matches `openapi.json`.
 - **OpenAPI**: `zircote/swagger-php` attributes on controllers, request models and resources (seonsfenix already has it in `require-dev`); `yii openapi/export` writes `backend/openapi/openapi.json`; CI fails if it is stale. Development serves Scalar or Swagger UI at `/api/docs`.
 - **GitHub Actions** (from Cartly, actions pinned to SHAs): `backend.yml` (composer cache, CS, PHPStan, Rector dry-run, Codeception with a PostgreSQL service, OpenAPI drift), `frontend.yml` (as in Cartly), `docker.yml` (build both images; push to GHCR on `main`), `pr-conventions.yml` (Gitflow branch + Conventional Commits), `secret-scan.yml` (gitleaks), `codeql.yml` (JS/TS + actions). Dependabot for composer, npm, actions and Docker base images, into `develop`.
@@ -208,8 +220,8 @@ Each phase ends with something that runs, and is its own PR into `develop`:
 
 1. **Repo skeleton** ✅: git init with `main`/`develop`, licence, `.gitignore`/`.gitattributes`/`.editorconfig` (LF), `CLAUDE.md` stub, Compose with `db` + `mailpit`.
 2. **Backend skeleton** ✅: Composer project (`yiisoft/yii2`, symfonymailer, dev tools), `api`/`common`/`console` configs read from environment variables (`common\core\helpers\Env`; no dotenv, Compose passes them), `api` Docker image + dev `nginx`, `/api/health-check`, namespaced migrations, CS/PHPStan (level 8)/Rector passing.
-3. **Core layer**: port and test `common/core` (section 3); `ResponseHandler` problem details; request ID and logging.
-4. **Auth and users**: migrations, RBAC sync, seed, the endpoints in section 4, Codeception `Api` suite for all of them.
+3. **Core layer** ✅: port and test `common/core` (section 3); `ResponseHandler` problem details; request ID and logging; Codeception `Unit` and `Functional` suites (`composer test`).
+4. **Auth and users**: migrations, RBAC sync, seed, the endpoints in section 4, `Functional` tests for all of them.
 5. **OpenAPI**: attributes, export command, docs UI, committed `openapi.json`.
 6. **Frontend port**: copy, strip, adapt (section 5); generated types; specs green; runs in Compose against the API.
 7. **Production images and deploy Compose**: nginx `web` image, `api` image, migrate job, `env.template`; a smoke test that starts the prod stack in CI and logs in.

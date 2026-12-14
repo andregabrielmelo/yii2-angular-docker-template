@@ -7,8 +7,8 @@ use PhpCsFixer\Finder;
 use PhpCsFixer\Runner\Parallel\ParallelConfigFactory;
 
 $finder = new Finder()
-    ->in([__DIR__ . '/api', __DIR__ . '/common', __DIR__ . '/console'])
-    ->exclude(['runtime', 'web/assets'])
+    ->in([__DIR__ . '/api', __DIR__ . '/common', __DIR__ . '/console', __DIR__ . '/tests'])
+    ->exclude(['runtime', 'web/assets', '_output', 'Support/_generated'])
     ->append([__FILE__, __DIR__ . '/yii', __DIR__ . '/rector.php', __DIR__ . '/phpstan-bootstrap.php']);
 
 return new Config()

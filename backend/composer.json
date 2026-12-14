@@ -12,6 +12,10 @@
         "yiisoft/yii2-symfonymailer": "^4.0"
     },
     "require-dev": {
+        "codeception/codeception": "^5.4",
+        "codeception/module-asserts": "^3.3",
+        "codeception/module-rest": "^3.4",
+        "codeception/module-yii2": "^2.0",
         "friendsofphp/php-cs-fixer": "^3.95",
         "phpstan/phpstan": "^2.4",
         "rector/rector": "^2.9",
@@ -23,6 +27,11 @@
             "api\\": "api/",
             "common\\": "common/",
             "console\\": "console/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "tests\\": "tests/"
         }
     },
     "config": {
@@ -46,6 +55,12 @@
             "@cs",
             "@phpstan",
             "@rector"
+        ],
+        "test": [
+            "@putenv YII_ENV=test",
+            "@php yii migrate --interactive=0",
+            "codecept build --quiet",
+            "codecept run"
         ]
     },
     "repositories": [

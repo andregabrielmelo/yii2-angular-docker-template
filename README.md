@@ -2,7 +2,7 @@
 
 A starting point for new projects: an **Angular** single-page app and a **Yii2 REST API** on **PostgreSQL**, run locally and shipped with **Docker Compose**.
 
-> **Status: under construction.** The plan, the decisions behind it and the build order are in [PLAN.md](PLAN.md). Phases 1 (repository skeleton) and 2 (backend skeleton) are done; the API's core layer, auth and the frontend come next.
+> **Status: under construction.** The plan, the decisions behind it and the build order are in [PLAN.md](PLAN.md). Phases 1 (repository skeleton), 2 (backend skeleton) and 3 (the API's core layer: errors, logging, CRUD base classes, tests) are done; auth and the frontend come next.
 
 ## What runs today
 
