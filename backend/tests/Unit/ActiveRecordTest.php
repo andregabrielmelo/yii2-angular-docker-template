@@ -24,6 +24,17 @@ final class ActiveRecordTest extends Unit
         $this->assertNull($item->created_by, 'nobody is signed in');
     }
 
+    public function testANewRecordsDefaultsHaveTheirColumnsTypes(): void
+    {
+        $item = new TestItem(['name' => 'Manga']);
+
+        // PostgreSQL reports integer defaults as strings ("0"); a create's response must not.
+        $this->assertSame(0, $item->version);
+        $this->assertTrue($item->active);
+        $this->assertTrue($item->save());
+        $this->assertSame(0, $item->toArray()['version']);
+    }
+
     public function testTimestampsAreSerializedAsIso8601BeforeAndAfterReading(): void
     {
         $item = $this->item('Manga');

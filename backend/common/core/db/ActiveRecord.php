@@ -13,6 +13,7 @@ use DateTimeInterface;
 use Yii;
 use yii\behaviors\BlameableBehavior;
 use yii\behaviors\TimestampBehavior;
+use yii\db\Expression;
 
 /**
  * Base class of the app's models. Conventions switch features on by column, so a table gets
@@ -42,13 +43,23 @@ abstract class ActiveRecord extends \yii\db\ActiveRecord
 
     /**
      * A new record starts with its columns' database defaults (`version` 0, `active` true...),
-     * so it serializes, and updates after insert, like the row it becomes.
+     * so it serializes, and updates after insert, like the row it becomes. The defaults are
+     * typecast: PostgreSQL's schema reports an integer's default as a string ("0").
      */
     public function init(): void
     {
         parent::init();
         if ($this->getIsNewRecord()) {
+            // Only the defaults: a value set through the constructor is left for validation.
+            $unset = array_keys(array_filter($this->getAttributes(), static fn(mixed $value): bool => $value === null));
             $this->loadDefaultValues();
+            $columns = static::getTableSchema()->columns;
+            foreach ($unset as $name) {
+                $value = $this->getAttribute($name);
+                if ($value !== null && !$value instanceof Expression && isset($columns[$name])) {
+                    $this->setAttribute($name, $columns[$name]->phpTypecast($value));
+                }
+            }
         }
     }
 
