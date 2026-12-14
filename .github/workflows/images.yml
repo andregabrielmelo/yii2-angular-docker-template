@@ -1,0 +1,85 @@
+name: Images
+
+# Builds the production images and checks them together (scripts/smoke-test.sh: the app, its
+# headers and cache, signing in, an authenticated request), on every change that could break
+# them. On main (a merged release or hotfix) it then pushes the images it tested to GitHub's
+# registry, tagged with the commit: ghcr.io/<owner>/<repo>/api and /web.
+on:
+  push:
+    branches:
+      - main
+      - develop
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'deploy/**'
+      - 'scripts/smoke-test.sh'
+      - '.github/workflows/images.yml'
+  # Path-filtered too. A PR into main that needs `Images` without such a change runs it with
+  # workflow_dispatch on its branch (see README).
+  pull_request:
+    branches:
+      - main
+      - develop
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'deploy/**'
+      - 'scripts/smoke-test.sh'
+      - '.github/workflows/images.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop' }} # superseded PR runs are cancelled; every main/develop run finishes
+
+jobs:
+  images:
+    name: Images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io, on main only
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Builds app-api:smoke and app-web:smoke, starts deploy/compose.prod.yaml with throwaway
+      # secrets, checks it, and removes it (printing the logs if a check fails).
+      - name: Build and smoke-test the production stack
+        run: scripts/smoke-test.sh
+
+      - name: Push the tested images
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          # GHCR names must be lowercase.
+          prefix="ghcr.io/${REPOSITORY,,}"
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$REGISTRY_USER" --password-stdin
+          for image in api web; do
+            docker tag "app-$image:smoke" "$prefix/$image:$SHA"
+            docker push "$prefix/$image:$SHA"
+          done
+          docker logout ghcr.io
+          {
+            echo "### Images"
+            echo
+            echo "Set these in the server's deploy/.env, then pull and up (deploy/README.md):"
+            echo
+            echo '```'
+            echo "API_IMAGE=$prefix/api:$SHA"
+            echo "WEB_IMAGE=$prefix/web:$SHA"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
