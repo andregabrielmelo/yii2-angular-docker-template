@@ -2,7 +2,7 @@
 
 A starting point for new projects: an **Angular** single-page app and a **Yii2 REST API** on **PostgreSQL**, run locally and shipped with **Docker Compose**.
 
-> **Status: under construction.** The plan, the decisions behind it and the build order are in [PLAN.md](PLAN.md). Phases 1 to 6 are done: the repository and Docker setup, the Yii2 API with its core layer (errors, logging, CRUD base classes), auth and users (JWT sign-in, refresh tokens, email confirmation, password reset, roles and permissions, the users admin), the OpenAPI description, and the Angular app (sign-in and the account pages, your profile, the users admin). Production images and the deploy Compose file come next.
+> **Status: under construction.** The plan, the decisions behind it and the build order are in [PLAN.md](PLAN.md). Phases 1 to 7 are done: the repository and Docker setup, the Yii2 API with its core layer (errors, logging, CRUD base classes), auth and users (JWT sign-in, refresh tokens, email confirmation, password reset, roles and permissions, the users admin), the OpenAPI description, the Angular app (sign-in and the account pages, your profile, the users admin), and the production images with their Compose file. CI comes next.
 
 ## What runs today
 
@@ -40,6 +40,10 @@ The database is created on the first start, from `docker/postgres/initdb/`. To s
 ```bash
 docker compose down --volumes
 ```
+
+## Production
+
+`deploy/compose.prod.yaml` runs the built app: nginx serving the Angular build and passing `/api` to PHP-FPM, a migration job, and PostgreSQL, configured from an env file (`deploy/env.template`). [deploy/README.md](deploy/README.md) walks through the first deploy, TLS, updates and backups. `scripts/smoke-test.sh` builds the images and checks the whole stack locally.
 
 ## Contributing
 

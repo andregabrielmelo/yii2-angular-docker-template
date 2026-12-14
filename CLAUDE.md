@@ -8,7 +8,7 @@ A project template: an **Angular** frontend and a **Yii2 REST API** (PHP) on **P
 
 [`PLAN.md`](PLAN.md) is the source of truth while the template is being built: where each part comes from (the Cartly frontend, yii2-app-advanced, forecho/yii2-rest-api, seonsfenix's `api/core`), the settled decisions (section 1), the target layout (section 2) and the build order (section 10). Read it before adding anything, and keep it up to date when a decision changes.
 
-**Current state: phases 1 to 6 are done.** The development stack runs `db`, `mailpit`, the Yii2 API (`api` + `nginx`) and the Angular dev server (`frontend`, ported from Cartly): the `common/core` layer (problem-details errors, request IDs and JSON logs, base `ActiveRecord`/`ActiveController`/`SearchModel`, JWT and refresh tokens), auth (`/api/auth/*`) and users (`/api/users`, `/api/users/me`) with roles and permissions, all covered by Codeception tests, and described by `backend/openapi/openapi.json` (OpenAPI 3.1, browsable at `/api/docs` in development); the Angular app at <http://localhost:4200> covers sign-in and the account pages, the profile and the users admin. Next is phase 7, the production images and `deploy/`. `.github/` arrives in phase 8.
+**Current state: phases 1 to 7 are done.** The development stack runs `db`, `mailpit`, the Yii2 API (`api` + `nginx`) and the Angular dev server (`frontend`, ported from Cartly): the `common/core` layer (problem-details errors, request IDs and JSON logs, base `ActiveRecord`/`ActiveController`/`SearchModel`, JWT and refresh tokens), auth (`/api/auth/*`) and users (`/api/users`, `/api/users/me`) with roles and permissions, all covered by Codeception tests, and described by `backend/openapi/openapi.json` (OpenAPI 3.1, browsable at `/api/docs` in development); the Angular app at <http://localhost:4200> covers sign-in and the account pages, the profile and the users admin. Production runs `deploy/compose.prod.yaml` (images: `backend/docker/Dockerfile` target `prod`, `frontend/Dockerfile` target `web`), checked end to end by `scripts/smoke-test.sh`. Next is phase 8, CI (`.github/`).
 
 ## Commands
 
@@ -29,6 +29,7 @@ docker compose exec db psql -U app app        # a psql shell (app_test for the t
 docker compose exec frontend npm test         # Vitest; also npm run lint, npm run format:check, npm run build
 docker compose exec frontend npm run api:generate   # frontend/src/app/core/types/api-types.ts after `composer openapi`; commit it
 docker compose down --volumes     # stop and delete the database; the init scripts run again on next start
+scripts/smoke-test.sh             # build the production images, start deploy/compose.prod.yaml as app-smoke (port 18090), check it, remove it
 ```
 
 ## Layout
@@ -36,13 +37,15 @@ docker compose down --volumes     # stop and delete the database; the init scrip
 - `compose.yaml`: the development stack. Every port binds to `127.0.0.1`. Settings come from `.env` (`.env.example` lists them, with the same defaults as `compose.yaml`).
 - `docker/postgres/initdb/`: runs once on an empty volume; creates `<DB_NAME>_test` and the `unaccent` extension. Migrations must also create any extension they rely on (`IF NOT EXISTS`), since production servers don't run these scripts.
 - `frontend/`: the Angular app, ported from Cartly's (`core/`, `shared/`, `features/<feature>/`). [`frontend/README.md`](frontend/README.md) describes the layout, the session and the error handling. Node commands run in the `frontend` container (or on the host with Node 24); `node_modules` is a Compose volume.
+- `deploy/`: production. `compose.prod.yaml` (`web`, `api`, the one-shot `migrate`, `db`), `env.template` (every setting; required ones have no value), and [`deploy/README.md`](deploy/README.md) (first deploy, TLS, updates, backups). The `web` image's nginx config is in `frontend/docker/nginx/`.
 - `backend/`: the Yii2 API, layout after yii2-app-advanced: `api/` (web app), `common/` (shared config and the `core/` framework layer), `console/` (`./yii`, migrations), `docker/` (the PHP image, the dev nginx config). [`backend/README.md`](backend/README.md) describes each folder.
 - PostgreSQL is pinned to major 18 (`postgres:18-alpine`); its data volume mounts `/var/lib/postgresql`, not `.../data`, as the 18+ images expect.
 
 ## Conventions
 
 - Run PHP, Composer and `./yii` inside the `api` container (`docker compose exec api …`): the host's PHP is a different version.
-- Backend settings come only from environment variables through `common\core\helpers\Env`; add a new one to `compose.yaml` (development) and, once it exists, `deploy/env.template` (production). No dotenv, no `*-local.php`.
+- Backend settings come only from environment variables through `common\core\helpers\Env`; add a new one to `compose.yaml` (development), and to `deploy/compose.prod.yaml` (the `x-api-environment` block) and `deploy/env.template` (production). A setting production must have gets no default there (`${VAR:?message}`). No dotenv, no `*-local.php`.
+- The production images contain only what runs: `backend/.dockerignore` keeps out `vendor/`, tests and runtime files, and the `prod` stage installs without dev packages (so swagger-php, Gii and the debug module aren't there: code that runs in production can't use them).
 - Every PHP file starts with `declare(strict_types=1)`. Get components with their type, `Instance::ensure('db', Connection::class)`, not `Yii::$app->db` (PHPStan types `Yii::$app` as nullable).
 - Migrations are namespaced: `console\migrations\M<yymmddhhmmss><Name>` (`./yii migrate/create 'console\migrations\CreatePostTable'`). A migration that needs a PostgreSQL extension creates it itself (`CREATE EXTENSION IF NOT EXISTS`).
 - Routes are explicit rules in `api/config/routes.php`, all under `api/`; URL parsing is strict, so an unlisted URL is a 404.
