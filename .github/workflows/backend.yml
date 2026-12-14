@@ -60,7 +60,13 @@ jobs:
 
       - name: Build the api image and start PostgreSQL
         run: |
-          export HOST_UID="$(id -u)" HOST_GID="$(id -g)"
+          {
+            echo "HOST_UID=$(id -u)"
+            echo "HOST_GID=$(id -g)"
+          } >> "$GITHUB_ENV"
+          export HOST_UID HOST_GID
+          HOST_UID="$(id -u)"
+          HOST_GID="$(id -g)"
           mkdir -p "$COMPOSER_CACHE"
           docker compose build api
           docker compose up -d --wait db
