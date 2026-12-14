@@ -1,0 +1,8 @@
+# The dev image copies only its entrypoint, and node_modules is a volume: keep local installs,
+# build output and caches out of the build context.
+node_modules
+dist
+.angular
+.nx
+coverage
+.vscode

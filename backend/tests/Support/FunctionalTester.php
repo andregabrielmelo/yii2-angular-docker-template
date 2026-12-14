@@ -116,7 +116,7 @@ final class FunctionalTester extends Actor
         $message = $this->grabLastSentEmail();
         $this->assertInstanceOf(\yii\symfonymailer\Message::class, $message);
         $text = (string) $message->getSymfonyEmail()->getTextBody();
-        $this->assertSame(1, preg_match('/[?&]token=([A-Za-z0-9_-]+)/', $text, $matches), $text);
+        $this->assertSame(1, preg_match('~/auth/[a-z-]+#token=([A-Za-z0-9_-]+)~', $text, $matches), $text);
 
         return $matches[1] ?? '';
     }
