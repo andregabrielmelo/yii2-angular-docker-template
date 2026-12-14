@@ -1,0 +1,14 @@
+# Run with `composer test` (migrates the test database first), or vendor/bin/codecept run
+# when the test database is already migrated. Both inside the api container.
+namespace: tests
+support_namespace: Support
+actor_suffix: Tester
+paths:
+    tests: tests
+    output: tests/_output
+    data: tests/Support/Data
+    support: tests/Support
+bootstrap: _bootstrap.php
+settings:
+    colors: true
+    memory_limit: 1024M
