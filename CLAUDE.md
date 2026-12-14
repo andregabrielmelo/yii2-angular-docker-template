@@ -8,7 +8,7 @@ A project template: an **Angular** frontend and a **Yii2 REST API** (PHP) on **P
 
 [`PLAN.md`](PLAN.md) is the source of truth while the template is being built: where each part comes from (the Cartly frontend, yii2-app-advanced, forecho/yii2-rest-api, seonsfenix's `api/core`), the settled decisions (section 1), the target layout (section 2) and the build order (section 10). Read it before adding anything, and keep it up to date when a decision changes.
 
-**Current state: phases 1 to 5 are done.** The development stack runs `db`, `mailpit`, and the Yii2 API (`api` + `nginx`): the `common/core` layer (problem-details errors, request IDs and JSON logs, base `ActiveRecord`/`ActiveController`/`SearchModel`, JWT and refresh tokens), auth (`/api/auth/*`) and users (`/api/users`, `/api/users/me`) with roles and permissions, all covered by Codeception tests, and described by `backend/openapi/openapi.json` (OpenAPI 3.1, browsable at `/api/docs` in development). Next is phase 6, the Angular frontend. `frontend/`, `deploy/` and `.github/` arrive in later phases.
+**Current state: phases 1 to 6 are done.** The development stack runs `db`, `mailpit`, the Yii2 API (`api` + `nginx`) and the Angular dev server (`frontend`, ported from Cartly): the `common/core` layer (problem-details errors, request IDs and JSON logs, base `ActiveRecord`/`ActiveController`/`SearchModel`, JWT and refresh tokens), auth (`/api/auth/*`) and users (`/api/users`, `/api/users/me`) with roles and permissions, all covered by Codeception tests, and described by `backend/openapi/openapi.json` (OpenAPI 3.1, browsable at `/api/docs` in development); the Angular app at <http://localhost:4200> covers sign-in and the account pages, the profile and the users admin. Next is phase 7, the production images and `deploy/`. `.github/` arrives in phase 8.
 
 ## Commands
 
@@ -26,6 +26,8 @@ docker compose exec api ./yii migrate         # also runs when the api container
 docker compose exec api ./yii rbac/sync       # write the Role/Permission enums to the RBAC tables (also on start)
 docker compose exec api ./yii seed/admin      # create the admin from ADMIN_EMAIL/ADMIN_PASSWORD when missing (also on start)
 docker compose exec db psql -U app app        # a psql shell (app_test for the test database)
+docker compose exec frontend npm test         # Vitest; also npm run lint, npm run format:check, npm run build
+docker compose exec frontend npm run api:generate   # frontend/src/app/core/types/api-types.ts after `composer openapi`; commit it
 docker compose down --volumes     # stop and delete the database; the init scripts run again on next start
 ```
 
@@ -33,6 +35,7 @@ docker compose down --volumes     # stop and delete the database; the init scrip
 
 - `compose.yaml`: the development stack. Every port binds to `127.0.0.1`. Settings come from `.env` (`.env.example` lists them, with the same defaults as `compose.yaml`).
 - `docker/postgres/initdb/`: runs once on an empty volume; creates `<DB_NAME>_test` and the `unaccent` extension. Migrations must also create any extension they rely on (`IF NOT EXISTS`), since production servers don't run these scripts.
+- `frontend/`: the Angular app, ported from Cartly's (`core/`, `shared/`, `features/<feature>/`). [`frontend/README.md`](frontend/README.md) describes the layout, the session and the error handling. Node commands run in the `frontend` container (or on the host with Node 24); `node_modules` is a Compose volume.
 - `backend/`: the Yii2 API, layout after yii2-app-advanced: `api/` (web app), `common/` (shared config and the `core/` framework layer), `console/` (`./yii`, migrations), `docker/` (the PHP image, the dev nginx config). [`backend/README.md`](backend/README.md) describes each folder.
 - PostgreSQL is pinned to major 18 (`postgres:18-alpine`); its data volume mounts `/var/lib/postgresql`, not `.../data`, as the 18+ images expect.
 
@@ -48,6 +51,8 @@ docker compose down --volumes     # stop and delete the database; the init scrip
 - Features live in `common/domain/<feature>/` (models, services, enums both apps use) and `api/modules/<feature>/` (`controllers/`, `requests/` input models, `searches/`). Permissions are `<resource>:<action>` cases of `common\domain\users\Permission`, granted to roles in `Role::permissions()`; an `ActiveController` with `$resource = 'x'` checks `x:read`/`x:write`. Run `./yii rbac/sync` after changing them.
 - Every endpoint is described with swagger-php attributes: the operation on the action (or on the class, for `ActiveController`'s actions), request and response shapes as `#[OA\Schema]` on the request model, the model, or a class in `api/modules/<feature>/resources/`; shared responses (`Components::NOT_FOUND`...) and parameters in `api/openapi/`. Then `composer openapi`. `OpenApiTest` fails on an undocumented action, `composer check` on a stale file.
 - A feature's error codes are an enum implementing `common\core\exceptions\ProblemCode`, thrown as `new ApiException($status, $code)`. Every `Yii::t('app'|'app/error', ...)` needs its pt-BR entry (`MessagesTest` fails otherwise).
+- Frontend: the access token lives only in `AuthService` (memory); never put a token in `localStorage`. Pages decide on the problem's `code` and status, show its `detail` (`problemMessage(error, 'fallback')`), and map a 422's fields with `fieldErrorsFrom`. Request and response types come from `ApiSchema<'Name'>` (generated), field names stay snake_case. `npm run lint` must pass (ESLint strictTypeChecked, Prettier, theme tokens only, the folder rules), and so must `npm test`.
+- Links the API emails carry their token in the URL fragment (`#token=…`), never the query string, and point at the frontend's `/auth/...` pages (`APP_URL`).
 - Never store a token in clear: refresh, confirmation and reset tokens are `OpaqueToken`s, saved as `OpaqueToken::hash()`. Anything that should end a user's sessions calls `User::endAllSessions()` (setting a password, disabling and deleting already do).
 - Tests never touch the development database: `YII_ENV=test` selects `<DB_NAME>_test`, and each test runs in a transaction that is rolled back. Test-only models and endpoints go in `tests/Support/App`, their tables in `tests/Support/Migrations`. In functional tests, `$I->amSignedInAs(Role::Admin)`, `$I->amSignedInWith('x:read')` and `$I->haveUser()` create real users.
 
