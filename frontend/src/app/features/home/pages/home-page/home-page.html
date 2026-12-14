@@ -1,0 +1,40 @@
+<div class="space-y-6">
+  <header>
+    <h1 class="text-2xl font-semibold tracking-tight">
+      Welcome{{ profile()?.name ? ', ' + profile()?.name : '' }}!
+    </h1>
+    @if (profile(); as profile) {
+      <p class="text-muted-foreground text-sm">Signed in as {{ profile.email }}</p>
+    }
+  </header>
+
+  <div class="grid gap-4 sm:grid-cols-2">
+    <section hlmCard>
+      <div hlmCardHeader>
+        <h2 hlmCardTitle>Your profile</h2>
+        <p hlmCardDescription>Your name and your password.</p>
+      </div>
+      <div hlmCardFooter>
+        <a hlmBtn variant="outline" routerLink="/profile">
+          Edit profile
+          <ng-icon name="lucideArrowRight" aria-hidden="true" />
+        </a>
+      </div>
+    </section>
+
+    @if (canManageUsers()) {
+      <section hlmCard>
+        <div hlmCardHeader>
+          <h2 hlmCardTitle>Users</h2>
+          <p hlmCardDescription>Everyone with an account.</p>
+        </div>
+        <div hlmCardFooter>
+          <a hlmBtn variant="outline" routerLink="/users">
+            Manage users
+            <ng-icon name="lucideArrowRight" aria-hidden="true" />
+          </a>
+        </div>
+      </section>
+    }
+  </div>
+</div>

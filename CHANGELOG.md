@@ -1,0 +1,15 @@
+# Changelog
+
+Releases follow [Semantic Versioning](https://semver.org/); each is a `release/<version>` branch merged into `main` and tagged `v<version>`.
+
+## 0.1.0 (2026-12-14)
+
+The first release of the template.
+
+- **API (Yii 2, PHP 8.5, PostgreSQL 18):** a core layer with CRUD controllers (pagination, sorting, accent-insensitive search, optimistic locking, soft delete, audit log), RFC 9457 problem details, English and pt-BR messages, request ids and JSON logs; environment-only configuration.
+- **Auth and users:** sign-up with email confirmation, JWT access tokens and rotating refresh tokens in an HttpOnly cookie, password reset and change, rate limits, roles and `<resource>:<action>` permissions, the users admin and `/api/users/me`.
+- **OpenAPI 3.1** generated from attributes and committed, browsable at `/api/docs` in development.
+- **Angular 22 app:** sign-in and account pages, profile, users admin; Signal Forms, Spartan UI on Tailwind 4, light and dark themes, URL-driven server-side tables, types generated from the API's description.
+- **Docker Compose** for development; production images (`web`: nginx with the built app; `api`: PHP-FPM) with a deploy Compose file, a migrate job and a smoke test.
+- **CI:** backend, frontend and image workflows, Gitflow and Conventional Commits checks, gitleaks, CodeQL, Dependabot; images pushed to GHCR from `main`.
+- **Docs:** getting started, a step-by-step feature guide, twelve ADRs, `USAGE.md`, `AGENTS.md`, and `scripts/rename-template.sh`.

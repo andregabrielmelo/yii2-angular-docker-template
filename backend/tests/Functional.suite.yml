@@ -1,0 +1,16 @@
+# HTTP-level tests of the API: requests go through the whole application (routing, filters,
+# controllers, the response handler) without a web server, inside a rolled-back transaction.
+actor: FunctionalTester
+suite_namespace: tests\Functional
+modules:
+    enabled:
+        - Asserts
+        - Yii2:
+              configFile: tests/_config/test.php
+              transaction: true
+              # Forget the previous request's signed-in user.
+              recreateComponents: [user]
+              cleanup: true
+        - REST:
+              depends: Yii2
+              part: Json

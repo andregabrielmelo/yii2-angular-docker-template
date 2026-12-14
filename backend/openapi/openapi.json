@@ -1,0 +1,1333 @@
+{
+    "openapi": "3.1.0",
+    "info": {
+        "title": "API",
+        "description": "Every error is RFC 9457 problem details (application/problem+json) with a machine-readable `code`. Messages follow Accept-Language (en-US, pt-BR).",
+        "version": "0.1.0"
+    },
+    "servers": [
+        {
+            "url": "/",
+            "description": "This origin: the frontend and the API share it"
+        }
+    ],
+    "paths": {
+        "/api/health-check": {
+            "get": {
+                "tags": [
+                    "system"
+                ],
+                "summary": "Health",
+                "description": "For load balancers and Compose healthchecks: 503 when the database is unreachable.",
+                "operationId": "healthCheck",
+                "responses": {
+                    "200": {
+                        "description": "Healthy.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HealthStatus"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Unhealthy.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HealthStatus"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
+            }
+        },
+        "/api/auth/register": {
+            "post": {
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Create an account",
+                "description": "The user is inactive until they follow the link emailed to them.",
+                "operationId": "register",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RegisterRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "202": {
+                        "description": "Created; the confirmation email is on its way."
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationFailed"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                },
+                "security": []
+            }
+        },
+        "/api/auth/confirm-email": {
+            "post": {
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Confirm an email address",
+                "operationId": "confirmEmail",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TokenRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "The account is active."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationFailed"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                },
+                "security": []
+            }
+        },
+        "/api/auth/resend-confirmation": {
+            "post": {
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Send the confirmation link again",
+                "description": "Always 202: it does not tell whether the address has an account.",
+                "operationId": "resendConfirmation",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EmailRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "202": {
+                        "description": "Sent, if there is an unconfirmed account."
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationFailed"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                },
+                "security": []
+            }
+        },
+        "/api/auth/login": {
+            "post": {
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Sign in",
+                "description": "Returns an access token and sets the refresh token cookie (HttpOnly, path /api/auth). 403 with code email_not_confirmed or account_disabled after a correct password.",
+                "operationId": "login",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LoginRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Signed in.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AccessTokenResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationFailed"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                },
+                "security": []
+            }
+        },
+        "/api/auth/refresh": {
+            "post": {
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Get a new access token",
+                "description": "Trades the refresh token (cookie, or body for cli clients) for a new access token and rotates it. The body must be JSON.",
+                "operationId": "refresh",
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RefreshRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "New tokens.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AccessTokenResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMediaType"
+                    }
+                },
+                "security": []
+            }
+        },
+        "/api/auth/logout": {
+            "post": {
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Sign out",
+                "description": "Revokes the session and clears the cookie. The body must be JSON.",
+                "operationId": "logout",
+                "requestBody": {
+                    "required": false,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RefreshRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "Signed out."
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMediaType"
+                    }
+                },
+                "security": []
+            }
+        },
+        "/api/auth/forgot-password": {
+            "post": {
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Email a password reset link",
+                "description": "Always 202: it does not tell whether the address has an account.",
+                "operationId": "forgotPassword",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EmailRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "202": {
+                        "description": "Sent, if there is an account."
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationFailed"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                },
+                "security": []
+            }
+        },
+        "/api/auth/reset-password": {
+            "post": {
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Set a new password from an email link",
+                "description": "Ends every session of the user.",
+                "operationId": "resetPassword",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ResetPasswordRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "Password changed; sign in again."
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationFailed"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
+                    }
+                },
+                "security": []
+            }
+        },
+        "/api/auth/change-password": {
+            "post": {
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Change the password",
+                "description": "Ends every other session and returns new tokens for this client.",
+                "operationId": "changePassword",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ChangePasswordRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Password changed; new tokens.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AccessTokenResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationFailed"
+                    }
+                }
+            }
+        },
+        "/api/users/me": {
+            "get": {
+                "tags": [
+                    "users"
+                ],
+                "summary": "The signed-in user, with their role and permissions",
+                "operationId": "getMe",
+                "responses": {
+                    "200": {
+                        "description": "The user.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CurrentUser"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    }
+                }
+            },
+            "patch": {
+                "tags": [
+                    "users"
+                ],
+                "summary": "Change the signed-in user's name",
+                "operationId": "updateMe",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateProfileRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The user.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CurrentUser"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Conflict"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationFailed"
+                    }
+                }
+            }
+        },
+        "/api/users": {
+            "get": {
+                "tags": [
+                    "users"
+                ],
+                "summary": "List users",
+                "description": "The users admin: /api/users and /api/users/{id}, behind users:read and users:write.\n`?expand=role,permissions` adds each user's role and permissions.",
+                "operationId": "listUsers",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/page"
+                    },
+                    {
+                        "$ref": "#/components/parameters/limit"
+                    },
+                    {
+                        "$ref": "#/components/parameters/sort"
+                    },
+                    {
+                        "$ref": "#/components/parameters/q"
+                    },
+                    {
+                        "$ref": "#/components/parameters/fields"
+                    },
+                    {
+                        "name": "expand",
+                        "in": "query",
+                        "description": "role, permissions",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "inactive",
+                                "active",
+                                "disabled"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "role",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "admin",
+                                "user"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "A page of users.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UserPage"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationFailed"
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "users"
+                ],
+                "summary": "Create a user",
+                "operationId": "createUser",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateUserRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Created.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/User"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationFailed"
+                    }
+                }
+            }
+        },
+        "/api/users/{id}": {
+            "get": {
+                "tags": [
+                    "users"
+                ],
+                "summary": "Get a user",
+                "operationId": "getUser",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/id"
+                    },
+                    {
+                        "$ref": "#/components/parameters/fields"
+                    },
+                    {
+                        "name": "expand",
+                        "in": "query",
+                        "description": "role, permissions",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The user.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/User"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "users"
+                ],
+                "summary": "Delete a user",
+                "description": "A soft delete: the user can no longer sign in and their email address is free again. 403 (own_account) for your own account.",
+                "operationId": "deleteUser",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/id"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Deleted."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    }
+                }
+            },
+            "patch": {
+                "tags": [
+                    "users"
+                ],
+                "summary": "Change a user",
+                "description": "Admins can't disable themselves or remove their own admin role (422).",
+                "operationId": "updateUser",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/id"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateUserRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The user.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/User"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Conflict"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationFailed"
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "HealthStatus": {
+                "required": [
+                    "status",
+                    "checks"
+                ],
+                "properties": {
+                    "status": {
+                        "description": "Endpoints that belong to no resource: the health check that Compose and the deployment probe.",
+                        "type": "string",
+                        "enum": [
+                            "ok",
+                            "unavailable"
+                        ]
+                    },
+                    "checks": {
+                        "type": "object",
+                        "example": {
+                            "db": "ok"
+                        },
+                        "additionalProperties": {
+                            "type": "string",
+                            "enum": [
+                                "ok",
+                                "failing"
+                            ]
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "ChangePasswordRequest": {
+                "required": [
+                    "current_password",
+                    "password"
+                ],
+                "properties": {
+                    "current_password": {
+                        "type": "string",
+                        "format": "password"
+                    },
+                    "password": {
+                        "type": "string",
+                        "format": "password",
+                        "maxLength": 72,
+                        "minLength": 8
+                    },
+                    "client": {
+                        "description": "cli: return the refresh token in the body instead of a cookie.",
+                        "type": "string",
+                        "enum": [
+                            "cli"
+                        ]
+                    }
+                },
+                "type": "object"
+            },
+            "EmailRequest": {
+                "description": "An email address (resend-confirmation, forgot-password).",
+                "required": [
+                    "email"
+                ],
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "format": "email"
+                    }
+                },
+                "type": "object"
+            },
+            "LoginRequest": {
+                "required": [
+                    "email",
+                    "password"
+                ],
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "format": "email"
+                    },
+                    "password": {
+                        "type": "string",
+                        "format": "password"
+                    },
+                    "client": {
+                        "description": "cli: return the refresh token in the body instead of a cookie.",
+                        "type": "string",
+                        "enum": [
+                            "cli"
+                        ]
+                    }
+                },
+                "type": "object"
+            },
+            "RefreshRequest": {
+                "description": "The body of refresh and logout: empty for browsers (the cookie carries the token), the\nrefresh token for cli clients.",
+                "properties": {
+                    "refresh_token": {
+                        "description": "cli clients only: the refresh token from login.",
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "RegisterRequest": {
+                "required": [
+                    "name",
+                    "email",
+                    "password"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email"
+                    },
+                    "password": {
+                        "type": "string",
+                        "format": "password",
+                        "maxLength": 72,
+                        "minLength": 8
+                    }
+                },
+                "type": "object"
+            },
+            "ResetPasswordRequest": {
+                "required": [
+                    "token",
+                    "password"
+                ],
+                "properties": {
+                    "token": {
+                        "description": "The token from the email link.",
+                        "type": "string"
+                    },
+                    "password": {
+                        "type": "string",
+                        "format": "password",
+                        "maxLength": 72,
+                        "minLength": 8
+                    }
+                },
+                "type": "object"
+            },
+            "TokenRequest": {
+                "description": "A token from an email link (confirm-email).",
+                "required": [
+                    "token"
+                ],
+                "properties": {
+                    "token": {
+                        "description": "The token from the email link.",
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "AccessTokenResponse": {
+                "required": [
+                    "access_token",
+                    "token_type",
+                    "expires_in"
+                ],
+                "properties": {
+                    "access_token": {
+                        "description": "Send it as `Authorization: Bearer <access_token>`.",
+                        "type": "string"
+                    },
+                    "token_type": {
+                        "type": "string",
+                        "enum": [
+                            "Bearer"
+                        ]
+                    },
+                    "expires_in": {
+                        "description": "Seconds until the access token expires.",
+                        "type": "integer",
+                        "example": 900
+                    },
+                    "refresh_token": {
+                        "description": "cli clients only.",
+                        "type": "string"
+                    },
+                    "refresh_expires_at": {
+                        "description": "cli clients only.",
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "type": "object"
+            },
+            "CreateUserRequest": {
+                "required": [
+                    "name",
+                    "email",
+                    "password"
+                ],
+                "properties": {
+                    "name": {
+                        "description": "POST /api/users (the User model's admin-create scenario validates it).",
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 255
+                    },
+                    "password": {
+                        "type": "string",
+                        "format": "password",
+                        "maxLength": 72,
+                        "minLength": 8
+                    },
+                    "status": {
+                        "type": "string",
+                        "default": "inactive",
+                        "enum": [
+                            "inactive",
+                            "active",
+                            "disabled"
+                        ]
+                    },
+                    "role": {
+                        "type": "string",
+                        "default": "user",
+                        "enum": [
+                            "admin",
+                            "user"
+                        ]
+                    }
+                },
+                "type": "object"
+            },
+            "UpdateProfileRequest": {
+                "properties": {
+                    "name": {
+                        "description": "PATCH /api/users/me.",
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "version": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "UpdateUserRequest": {
+                "properties": {
+                    "name": {
+                        "description": "PUT/PATCH /api/users/{id}: any of these. A password ends the user's sessions, as does\nstatus `disabled`.",
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 255
+                    },
+                    "password": {
+                        "type": "string",
+                        "format": "password",
+                        "maxLength": 72,
+                        "minLength": 8
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "inactive",
+                            "active",
+                            "disabled"
+                        ]
+                    },
+                    "role": {
+                        "type": "string",
+                        "enum": [
+                            "admin",
+                            "user"
+                        ]
+                    },
+                    "version": {
+                        "description": "The version read: a stale one is a 409.",
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "CurrentUser": {
+                "required": [
+                    "role",
+                    "permissions"
+                ],
+                "type": "object",
+                "allOf": [
+                    {
+                        "$ref": "#/components/schemas/User",
+                        "description": "GET /api/users/me: the user, with their role and permissions always present."
+                    }
+                ]
+            },
+            "UserPage": {
+                "required": [
+                    "items",
+                    "total",
+                    "_meta"
+                ],
+                "properties": {
+                    "items": {
+                        "description": "A page of users (common\\core\\rest\\Serializer's list shape).",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/User"
+                        }
+                    },
+                    "total": {
+                        "type": "integer"
+                    },
+                    "_meta": {
+                        "$ref": "#/components/schemas/PageMeta"
+                    }
+                },
+                "type": "object"
+            },
+            "PageMeta": {
+                "required": [
+                    "totalCount",
+                    "pageCount",
+                    "currentPage",
+                    "perPage"
+                ],
+                "properties": {
+                    "totalCount": {
+                        "description": "The `_meta` of a list response (common\\\\core\\\\rest\\\\Serializer).",
+                        "type": "integer"
+                    },
+                    "pageCount": {
+                        "type": "integer"
+                    },
+                    "currentPage": {
+                        "description": "From 1.",
+                        "type": "integer"
+                    },
+                    "perPage": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "ProblemDetails": {
+                "description": "RFC 9457 problem details: every error response.",
+                "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "requestId"
+                ],
+                "properties": {
+                    "type": {
+                        "description": "The body of every error response (common\\\\core\\\\web\\\\ResponseHandler).",
+                        "type": "string",
+                        "example": "about:blank"
+                    },
+                    "title": {
+                        "type": "string",
+                        "example": "Unprocessable entity"
+                    },
+                    "status": {
+                        "type": "integer",
+                        "example": 422
+                    },
+                    "detail": {
+                        "description": "For people: translated, safe to show.",
+                        "type": "string",
+                        "example": "The data is invalid."
+                    },
+                    "code": {
+                        "description": "For programs: validation_failed, not_found, invalid_credentials...",
+                        "type": "string",
+                        "example": "validation_failed"
+                    },
+                    "requestId": {
+                        "description": "The X-Request-ID of the request, also in the logs.",
+                        "type": "string"
+                    },
+                    "errors": {
+                        "description": "Messages for each invalid field (422 only).",
+                        "type": "object",
+                        "example": {
+                            "email": [
+                                "Email is not a valid email address."
+                            ]
+                        },
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "User": {
+                "description": "A user account. `role` and `permissions` come with `?expand=role,permissions`.",
+                "required": [
+                    "id",
+                    "email",
+                    "name",
+                    "status",
+                    "last_login_at",
+                    "version",
+                    "created_at",
+                    "updated_at",
+                    "created_by",
+                    "updated_by"
+                ],
+                "properties": {
+                    "id": {
+                        "description": "A user account. Signs in with email and password; requests carry an access token (JWT) whose\n`tv` claim must match token_version.\n\nSetting $password (or disabling, or deleting the user) ends every session: token_version is\nbumped, so access tokens stop working, and the refresh tokens are revoked.",
+                        "type": "integer"
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "inactive",
+                            "active",
+                            "disabled"
+                        ]
+                    },
+                    "last_login_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "version": {
+                        "description": "Send it back on update to catch conflicting changes (409).",
+                        "type": "integer"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "created_by": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "updated_by": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ]
+                    },
+                    "role": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "admin",
+                            "user",
+                            null
+                        ]
+                    },
+                    "permissions": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "type": "object"
+            }
+        },
+        "responses": {
+            "BadRequest": {
+                "description": "The request is malformed, or a link in it is invalid or expired.",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/ProblemDetails"
+                        }
+                    }
+                }
+            },
+            "Unauthorized": {
+                "description": "No valid access token (or session, for refresh).",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/ProblemDetails"
+                        }
+                    }
+                }
+            },
+            "Forbidden": {
+                "description": "Signed in, but not allowed.",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/ProblemDetails"
+                        }
+                    }
+                }
+            },
+            "NotFound": {
+                "description": "No such item.",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/ProblemDetails"
+                        }
+                    }
+                }
+            },
+            "Conflict": {
+                "description": "The item changed since it was read (stale `version`).",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/ProblemDetails"
+                        }
+                    }
+                }
+            },
+            "UnsupportedMediaType": {
+                "description": "The body must be JSON.",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/ProblemDetails"
+                        }
+                    }
+                }
+            },
+            "ValidationFailed": {
+                "description": "Invalid data: `errors` lists the messages of each field.",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/ProblemDetails"
+                        }
+                    }
+                }
+            },
+            "TooManyRequests": {
+                "description": "Too many attempts.",
+                "headers": {
+                    "Retry-After": {
+                        "description": "Seconds to wait.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                },
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/ProblemDetails"
+                        }
+                    }
+                }
+            }
+        },
+        "parameters": {
+            "page": {
+                "name": "page",
+                "in": "query",
+                "description": "Page number, from 1.",
+                "schema": {
+                    "type": "integer",
+                    "default": 1,
+                    "minimum": 1
+                }
+            },
+            "limit": {
+                "name": "limit",
+                "in": "query",
+                "description": "Items per page.",
+                "schema": {
+                    "type": "integer",
+                    "default": 20,
+                    "maximum": 100,
+                    "minimum": 1
+                }
+            },
+            "sort": {
+                "name": "sort",
+                "in": "query",
+                "description": "Comma-separated attributes, `-` for descending: `-created_at,name`.",
+                "schema": {
+                    "type": "string"
+                }
+            },
+            "q": {
+                "name": "q",
+                "in": "query",
+                "description": "Text search, ignoring case and accents.",
+                "schema": {
+                    "type": "string"
+                }
+            },
+            "fields": {
+                "name": "fields",
+                "in": "query",
+                "description": "Comma-separated fields to return (default: all).",
+                "schema": {
+                    "type": "string"
+                }
+            },
+            "id": {
+                "name": "id",
+                "in": "path",
+                "required": true,
+                "schema": {
+                    "type": "integer"
+                }
+            }
+        },
+        "securitySchemes": {
+            "bearerAuth": {
+                "type": "http",
+                "description": "An access token from POST /api/auth/login or /api/auth/refresh.",
+                "bearerFormat": "JWT",
+                "scheme": "bearer"
+            }
+        }
+    },
+    "security": [
+        {
+            "bearerAuth": []
+        }
+    ],
+    "tags": [
+        {
+            "name": "auth",
+            "description": "Sign-up, sign-in, sessions and passwords"
+        },
+        {
+            "name": "users",
+            "description": "The signed-in user and the users admin"
+        },
+        {
+            "name": "system",
+            "description": "Health"
+        }
+    ]
+}

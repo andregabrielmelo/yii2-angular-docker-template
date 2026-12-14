@@ -1,0 +1,12 @@
+# Unit tests of the core classes and services. Each test runs inside a transaction that is
+# rolled back afterwards, so tests can write to the test database freely.
+actor: UnitTester
+suite_namespace: tests\Unit
+modules:
+    enabled:
+        - Asserts
+        - Yii2:
+              configFile: tests/_config/test.php
+              part: [orm, email]
+              transaction: true
+              cleanup: true

@@ -1,0 +1,73 @@
+---
+applyTo: "backend/**"
+---
+
+# Backend instructions
+
+These extend [`AGENTS.md`](../../AGENTS.md); read it first. [Adding a feature, step by step](../../docs/adding-a-feature.md) shows every file of a complete feature; [`backend/README.md`](../../backend/README.md) describes the core layer.
+
+## A CRUD resource
+
+`ActiveController` gives list, view, create, update and delete with permission checks, pagination, `sort`, `fields`, optimistic locking and soft delete:
+
+```php
+/** @extends ActiveController<Project> */
+#[OA\Get(path: '/api/projects', operationId: 'listProjects', /* ... */)]
+// ...one #[OA\...] per action, on the class
+final class ProjectsController extends ActiveController
+{
+    #[Override]
+    public $modelClass = Project::class;
+    #[Override]
+    public ?string $searchModelClass = ProjectSearch::class;
+    #[Override]
+    public ?string $resource = 'projects';   // checks projects:read and projects:write
+}
+```
+
+- A rule about one record goes in `checkAccess()` (`UsersController` refuses deleting your own account), a filter on every query in `scope()`.
+- The route is a `yii\rest\UrlRule` in `api/config/routes.php` (`'prefix' => 'api', 'pluralize' => false`); the module is registered in `api/config/main.php`.
+- The search model extends `common\core\base\SearchModel`: `modelClass()`, the filters' `rules()`, `applySearch()` (use `unaccentLike()`) and `applyFilters()`. Query-string booleans arrive as `true`/`false` or `1`/`0`.
+
+## Any other endpoint
+
+Extend `common\core\rest\Controller`. Load and check the input with a request model in `requests/` (`$this->validate($model, $data)` throws the 422), call a service in `common/domain/<feature>/`, and return the model or a resource. Actions without a token are listed in `$noAuthActions`; give a public action that sends email or is costly a `RateLimitFilter`. Describe each action with `#[OA\Get]`/`#[OA\Post]`... on the method.
+
+## Models
+
+- Generate with `./yii gii/model --tableName=<table> --modelClass=<Name> --ns='common\domain\<feature>'`, then: strict types, `final`, return types, rules only for client-settable fields, labels through `Yii::t('app', ...)`, and an `#[OA\Schema]`.
+- Hide secrets and `deleted_at` in `fields()`; put relations in `extraFields()` for `?expand=`.
+- A model that shouldn't be audited sets `protected static bool $audited = false`.
+
+## Errors
+
+```php
+throw new ApiException(403, AuthError::OwnAccount);   // an enum implementing ProblemCode
+throw new NotFoundHttpException();                    // code not_found
+$this->validate($request, $data);                     // 422 with errors by field
+```
+
+A `ProblemCode` enum gives the `code` and the default message (through `Yii::t('app/error', ...)`).
+
+## Tests
+
+```php
+final class ProjectsCest
+{
+    public function readingOnlyCantChange(FunctionalTester $I): void
+    {
+        $I->amSignedInWith('projects:read');
+        $I->sendPost('/api/projects', ['name' => 'Garden']);
+
+        $I->seeResponseCodeIs(403);
+    }
+}
+```
+
+- `$I->amSignedInAs(Role::Admin)`, `$I->amSignedInWith('x:read')`, `$I->haveUser([...])`, `$I->grabJson()`, `$I->grabTokenFromLastEmail()`.
+- One `Cest` per resource in `tests/Functional/`, one `Test` per class in `tests/Unit/`; method names say the behavior (`aStaleUpdateIsAConflict`).
+- Test-only models, controllers and tables: `tests/Support/App`, `tests/Support/Migrations`.
+
+## Checks
+
+`composer check` (validate, PHP-CS-Fixer, PHPStan level 8, Rector, OpenAPI drift) and `composer test` must pass. `composer cs:fix` and `composer rector:fix` fix what they can.

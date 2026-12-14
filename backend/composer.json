@@ -1,0 +1,84 @@
+{
+    "name": "yii2-angular-docker-template/backend",
+    "description": "Yii2 REST API of the Angular + Yii2 Docker template",
+    "type": "project",
+    "license": "MIT",
+    "minimum-stability": "stable",
+    "require": {
+        "php": "^8.5",
+        "ext-intl": "*",
+        "ext-pdo_pgsql": "*",
+        "bizley/jwt": "^4.2",
+        "yiisoft/yii2": "~2.0.55",
+        "yiisoft/yii2-symfonymailer": "^4.0"
+    },
+    "require-dev": {
+        "codeception/codeception": "^5.4",
+        "codeception/module-asserts": "^3.3",
+        "codeception/module-rest": "^3.4",
+        "codeception/module-yii2": "^2.0",
+        "friendsofphp/php-cs-fixer": "^3.95",
+        "phpstan/phpstan": "^2.4",
+        "rector/rector": "^2.9",
+        "yiisoft/yii2-debug": "^2.1.28",
+        "yiisoft/yii2-gii": "^2.2.7",
+        "zircote/swagger-php": "^7.15"
+    },
+    "autoload": {
+        "psr-4": {
+            "api\\": "api/",
+            "common\\": "common/",
+            "console\\": "console/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "tests\\": "tests/"
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "yiisoft/yii2-composer": true
+        },
+        "process-timeout": 1800,
+        "sort-packages": true,
+        "fxp-asset": {
+            "enabled": false
+        }
+    },
+    "scripts": {
+        "cs": "php-cs-fixer fix --dry-run --diff",
+        "cs:fix": "php-cs-fixer fix",
+        "phpstan": [
+            "codecept build --quiet",
+            "phpstan analyse --memory-limit=1G"
+        ],
+        "rector": "rector process --dry-run",
+        "rector:fix": "rector process",
+        "check": [
+            "@composer validate --strict",
+            "@cs",
+            "@phpstan",
+            "@rector",
+            "@openapi:check"
+        ],
+        "openapi": "@php yii openapi/export",
+        "openapi:check": "@php yii openapi/check",
+        "test": [
+            "@putenv YII_ENV=test",
+            "@php yii migrate --interactive=0",
+            "@php yii rbac/sync",
+            "codecept build --quiet",
+            "codecept run"
+        ]
+    },
+    "repositories": [
+        {
+            "type": "composer",
+            "url": "https://asset-packagist.org"
+        }
+    ],
+    "scripts-descriptions": {
+        "phpstan": "PHPStan, after generating the Codeception tester classes it reads (tests/Support/_generated, not committed)."
+    }
+}
