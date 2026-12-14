@@ -1,0 +1,3 @@
+/vendor/
+# Tool caches (PHPStan, Rector, PHP-CS-Fixer); the apps' own runtime folders keep a .gitignore.
+/runtime/

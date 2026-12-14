@@ -1,0 +1,29 @@
+parameters:
+    # Raise this, never lower it. Errors that can't be fixed yet go to a baseline
+    # (vendor/bin/phpstan --generate-baseline), which shrinks over time.
+    level: 8
+
+    paths:
+        - api
+        - common
+        - console
+        - yii
+
+    excludePaths:
+        analyse:
+            - api/runtime
+            - api/web/assets
+            - console/runtime
+
+    bootstrapFiles:
+        - phpstan-bootstrap.php
+
+    # Set from the environment at runtime (common/config/constants.php): either branch can run.
+    dynamicConstantNames:
+        - YII_DEBUG
+        - YII_ENV
+        - YII_ENV_DEV
+        - YII_ENV_PROD
+        - YII_ENV_TEST
+
+    tmpDir: runtime/phpstan

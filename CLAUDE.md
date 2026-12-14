@@ -8,14 +8,18 @@ A project template: an **Angular** frontend and a **Yii2 REST API** (PHP) on **P
 
 [`PLAN.md`](PLAN.md) is the source of truth while the template is being built: where each part comes from (the Cartly frontend, yii2-app-advanced, forecho/yii2-rest-api, seonsfenix's `api/core`), the settled decisions (section 1), the target layout (section 2) and the build order (section 10). Read it before adding anything, and keep it up to date when a decision changes.
 
-**Current state: phase 1, the repository skeleton.** Only the development Compose stack exists (`db`, `mailpit`). `backend/`, `frontend/`, `deploy/` and `.github/` arrive in later phases.
+**Current state: phases 1 and 2 are done.** The development stack runs `db`, `mailpit`, and the Yii2 API skeleton (`api` + `nginx`) with one endpoint, `GET /api/health-check`. Next is phase 3, the `common/core` layer. `frontend/`, `deploy/` and `.github/` arrive in later phases.
 
 ## Commands
 
 ```bash
 docker compose up -d              # start the stack (reads .env; every variable has a default)
 docker compose ps                 # db should report "healthy"
-docker compose logs -f db
+curl localhost:8080/api/health-check
+docker compose logs -f api
+docker compose exec api composer check        # validate + PHP-CS-Fixer + PHPStan (level 8) + Rector; must pass
+docker compose exec api composer cs:fix       # fix code style
+docker compose exec api ./yii migrate         # also runs when the api container starts
 docker compose exec db psql -U app app        # a psql shell (app_test for the test database)
 docker compose down --volumes     # stop and delete the database; the init scripts run again on next start
 ```
@@ -24,9 +28,16 @@ docker compose down --volumes     # stop and delete the database; the init scrip
 
 - `compose.yaml`: the development stack. Every port binds to `127.0.0.1`. Settings come from `.env` (`.env.example` lists them, with the same defaults as `compose.yaml`).
 - `docker/postgres/initdb/`: runs once on an empty volume; creates `<DB_NAME>_test` and the `unaccent` extension. Migrations must also create any extension they rely on (`IF NOT EXISTS`), since production servers don't run these scripts.
+- `backend/`: the Yii2 API, layout after yii2-app-advanced: `api/` (web app), `common/` (shared config and the `core/` framework layer), `console/` (`./yii`, migrations), `docker/` (the PHP image, the dev nginx config). [`backend/README.md`](backend/README.md) describes each folder.
 - PostgreSQL is pinned to major 18 (`postgres:18-alpine`); its data volume mounts `/var/lib/postgresql`, not `.../data`, as the 18+ images expect.
 
 ## Conventions
+
+- Run PHP, Composer and `./yii` inside the `api` container (`docker compose exec api …`): the host's PHP is a different version.
+- Backend settings come only from environment variables through `common\core\helpers\Env`; add a new one to `compose.yaml` (development) and, once it exists, `deploy/env.template` (production). No dotenv, no `*-local.php`.
+- Every PHP file starts with `declare(strict_types=1)`. Get components with their type, `Instance::ensure('db', Connection::class)`, not `Yii::$app->db` (PHPStan types `Yii::$app` as nullable).
+- Migrations are namespaced: `console\migrations\M<yymmddhhmmss><Name>` (`./yii migrate/create 'console\migrations\CreatePostTable'`). A migration that needs a PostgreSQL extension creates it itself (`CREATE EXTENSION IF NOT EXISTS`).
+- Routes are explicit rules in `api/config/routes.php`, all under `api/`; URL parsing is strict, so an unlisted URL is a 404.
 
 - Line endings are LF everywhere (`.gitattributes`, `.editorconfig`); PHP uses four-space indents, everything else two.
 - Never commit `.env` or real credentials. Development defaults (`app`/`app`) are fine in `compose.yaml` and `.env.example`; production secrets only ever come from the environment.
