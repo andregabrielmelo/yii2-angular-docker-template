@@ -8,6 +8,7 @@ Run PHP, Composer and `./yii` **inside the `api` container**, so they use its PH
 docker compose exec api composer install
 docker compose exec api composer check          # composer validate + code style + PHPStan + Rector (what CI runs)
 docker compose exec api composer test           # migrate the test database, run the Unit and Functional suites
+docker compose exec api composer openapi        # write openapi/openapi.json from the attributes (commit it)
 docker compose exec api composer cs:fix         # fix code style (PHP-CS-Fixer, PER-CS)
 docker compose exec api composer rector:fix     # apply Rector's changes
 docker compose exec api ./yii migrate           # apply migrations (also done when the container starts)
@@ -25,6 +26,7 @@ docker compose exec api ./yii token/prune       # delete expired and revoked ref
 | `common/` | What every application shares: `config/` (`main.php`: db, cache, mailer, log, i18n, auth; `params.php`), `core/` (the generic framework layer, below), `domain/<feature>/` (models, services and enums of a feature: `users/`), `mail/` (email views) |
 | `console/` | The console application (`./yii`): `config/`, `controllers/` (`rbac`, `seed`, `token`), `migrations/` (namespaced, `console\migrations\M<yymmddhhmmss><Name>`) |
 | `tests/` | Codeception: `Unit/`, `Functional/`, and `Support/` (testers, test-only models and endpoints in `App/`, their tables in `Migrations/`) |
+| `openapi/` | `openapi.json`, the OpenAPI 3.1 description (generated; the frontend's types come from it) |
 | `docker/` | The PHP image (`Dockerfile`, targets `base` and `dev`), PHP and FPM settings, the dev entrypoint, the dev nginx config |
 
 Classes autoload through Composer's PSR-4 map (`api\`, `common\`, `console\`, and `tests\` in development); the `@api`, `@common` and `@console` aliases (`common/config/bootstrap.php`) are for files. `common` never uses anything from `api` or `console`.
@@ -86,6 +88,16 @@ Requests carry an access token, `Authorization: Bearer <jwt>`: HS256 with `JWT_S
 `refresh` and `logout` only accept a JSON body (CSRF protection for the cookie). Clients that aren't browsers send `"client": "cli"` to `login` (or `change-password`) and get `refresh_token` in the body, then send it as `refresh_token` to `refresh` and `logout`.
 
 Users have one role (`common\domain\users\Role`: `admin`, `user`), each a set of permissions (`Permission`: `users:read`, `users:write`). `GET /api/users/me` returns the profile with `role` and `permissions`; `PATCH /api/users/me` changes the name. `/api/users` is the admin (users:read, users:write): list with `q`, `status`, `role`, `?expand=role,permissions`; create and update take `name`, `email`, `password`, `status`, `role`.
+
+### OpenAPI
+
+`openapi/openapi.json` describes every endpoint. It is generated from [swagger-php](https://zircote.github.io/swagger-php/) attributes and committed, so a change to the API shows up in review, and the frontend generates its types from it:
+
+- operations (`#[OA\Get]`, `#[OA\Post]`...) on the controller actions; for `ActiveController`, on the controller class;
+- shapes (`#[OA\Schema]`) on the models and request models, or on a class in `api/modules/<feature>/resources/` when the response is not a model;
+- the root, `ProblemDetails`, `PageMeta` and the shared responses and parameters in `api/openapi/` (`ref: Components::NOT_FOUND`, `ref: '#/components/parameters/page'`).
+
+Run `composer openapi` after changing an endpoint. `composer check` fails when the file is out of date (and on any swagger-php warning); `OpenApiTest` fails when an action has no operation, or an operation reaches no action. In development the API reference is at <http://localhost:8080/api/docs> (Scalar), built live from the code.
 
 ### Logs
 

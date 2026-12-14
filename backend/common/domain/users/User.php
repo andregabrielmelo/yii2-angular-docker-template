@@ -10,6 +10,7 @@ use common\core\auth\RefreshTokenService;
 use common\core\db\ActiveQuery;
 use common\core\db\ActiveRecord;
 use common\core\web\CurrentUser;
+use OpenApi\Attributes as OA;
 use Yii;
 use yii\base\NotSupportedException;
 use yii\base\Security;
@@ -41,6 +42,26 @@ use yii\web\IdentityInterface;
  * @property int|null $updated_by
  * @property string|null $deleted_at
  */
+#[OA\Schema(
+    schema: 'User',
+    description: 'A user account. `role` and `permissions` come with `?expand=role,permissions`.',
+    required: ['id', 'email', 'name', 'status', 'last_login_at', 'version', 'created_at', 'updated_at', 'created_by', 'updated_by'],
+    properties: [
+        new OA\Property(property: 'id', type: 'integer'),
+        new OA\Property(property: 'email', type: 'string', format: 'email'),
+        new OA\Property(property: 'name', type: 'string'),
+        new OA\Property(property: 'status', type: 'string', enum: UserStatus::class),
+        new OA\Property(property: 'last_login_at', type: 'string', format: 'date-time', nullable: true),
+        new OA\Property(property: 'version', description: 'Send it back on update to catch conflicting changes (409).', type: 'integer'),
+        new OA\Property(property: 'created_at', type: 'string', format: 'date-time'),
+        new OA\Property(property: 'updated_at', type: 'string', format: 'date-time'),
+        new OA\Property(property: 'created_by', type: 'integer', nullable: true),
+        new OA\Property(property: 'updated_by', type: 'integer', nullable: true),
+        new OA\Property(property: 'role', type: ['string', 'null'], enum: ['admin', 'user', null]),
+        new OA\Property(property: 'permissions', type: 'array', items: new OA\Items(type: 'string')),
+    ],
+    type: 'object',
+)]
 class User extends ActiveRecord implements IdentityInterface
 {
     /** Someone signs up (/api/auth/register). */

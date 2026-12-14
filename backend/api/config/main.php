@@ -95,6 +95,10 @@ if (YII_ENV_DEV) {
         'allowedIPs' => $devAllowedIps,
     ];
     $config['bootstrap'][] = 'gii';
+    // The API reference (Scalar) and the live OpenAPI description: api\controllers\DocsController.
+    $config['components']['urlManager']['rules']['GET,HEAD api/docs'] = 'docs/index';
+    $config['components']['urlManager']['rules']['GET,HEAD api/docs/openapi.json'] = 'docs/spec';
+
     $config['modules']['gii'] = [
         'class' => GiiModule::class,
         'allowedIPs' => $devAllowedIps,

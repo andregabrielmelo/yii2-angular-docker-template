@@ -22,8 +22,10 @@ final class FrozenClock implements ClockInterface
         return $this->now;
     }
 
+    /** Moves the clock; a negative number moves it back. */
     public function advance(int $seconds): void
     {
-        $this->now = $this->now->add(new DateInterval("PT{$seconds}S"));
+        $interval = new DateInterval('PT' . abs($seconds) . 'S');
+        $this->now = $seconds < 0 ? $this->now->sub($interval) : $this->now->add($interval);
     }
 }
