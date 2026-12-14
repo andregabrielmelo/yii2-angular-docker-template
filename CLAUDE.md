@@ -8,7 +8,7 @@ A project template: an **Angular** frontend and a **Yii2 REST API** (PHP) on **P
 
 [`PLAN.md`](PLAN.md) is the source of truth while the template is being built: where each part comes from (the Cartly frontend, yii2-app-advanced, forecho/yii2-rest-api, seonsfenix's `api/core`), the settled decisions (section 1), the target layout (section 2) and the build order (section 10). Read it before adding anything, and keep it up to date when a decision changes.
 
-**Current state: phases 1 and 2 are done.** The development stack runs `db`, `mailpit`, and the Yii2 API skeleton (`api` + `nginx`) with one endpoint, `GET /api/health-check`. Next is phase 3, the `common/core` layer. `frontend/`, `deploy/` and `.github/` arrive in later phases.
+**Current state: phases 1 to 3 are done.** The development stack runs `db`, `mailpit`, and the Yii2 API (`api` + `nginx`) with one endpoint, `GET /api/health-check`, on top of the `common/core` layer (problem-details errors, request IDs and JSON logs, base `ActiveRecord`/`ActiveController`/`SearchModel`) and its Codeception tests. Next is phase 4, auth and users. `frontend/`, `deploy/` and `.github/` arrive in later phases.
 
 ## Commands
 
@@ -19,6 +19,8 @@ curl localhost:8080/api/health-check
 docker compose logs -f api
 docker compose exec api composer check        # validate + PHP-CS-Fixer + PHPStan (level 8) + Rector; must pass
 docker compose exec api composer cs:fix       # fix code style
+docker compose exec api composer test         # migrate the test database, then run the Unit and Functional suites; must pass
+docker compose exec api vendor/bin/codecept run Functional ActiveControllerCest   # one suite or test
 docker compose exec api ./yii migrate         # also runs when the api container starts
 docker compose exec db psql -U app app        # a psql shell (app_test for the test database)
 docker compose down --volumes     # stop and delete the database; the init scripts run again on next start
@@ -38,6 +40,9 @@ docker compose down --volumes     # stop and delete the database; the init scrip
 - Every PHP file starts with `declare(strict_types=1)`. Get components with their type, `Instance::ensure('db', Connection::class)`, not `Yii::$app->db` (PHPStan types `Yii::$app` as nullable).
 - Migrations are namespaced: `console\migrations\M<yymmddhhmmss><Name>` (`./yii migrate/create 'console\migrations\CreatePostTable'`). A migration that needs a PostgreSQL extension creates it itself (`CREATE EXTENSION IF NOT EXISTS`).
 - Routes are explicit rules in `api/config/routes.php`, all under `api/`; URL parsing is strict, so an unlisted URL is a 404.
+- Controllers extend `common\core\rest\Controller` (or `ActiveController` for CRUD); models extend `common\core\db\ActiveRecord`, which picks its behaviors from the table's columns (`created_at`, `created_by`, `deleted_at`, `version`...). `backend/README.md` describes the conventions.
+- Errors are exceptions, never hand-built error arrays: `ResponseHandler` turns them into problem details. Invalid input is a `ValidationException` (`$this->validate($model, $data)` in a controller). A message the client sees goes through `Yii::t('app/error', ...)` (or `app`), with its pt-BR translation in `common/core/messages/pt-BR/`.
+- Tests never touch the development database: `YII_ENV=test` selects `<DB_NAME>_test`, and each test runs in a transaction that is rolled back. Test-only models and endpoints go in `tests/Support/App`, their tables in `tests/Support/Migrations`.
 
 - Line endings are LF everywhere (`.gitattributes`, `.editorconfig`); PHP uses four-space indents, everything else two.
 - Never commit `.env` or real credentials. Development defaults (`app`/`app`) are fine in `compose.yaml` and `.env.example`; production secrets only ever come from the environment.
