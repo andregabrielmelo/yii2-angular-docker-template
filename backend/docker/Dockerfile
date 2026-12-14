@@ -5,10 +5,9 @@
 #   prod: the code and its production dependencies baked in, opcache without timestamp checks,
 #         run as www-data; also runs the migrations (app-migrate, deploy/compose.prod.yaml)
 
-# 8.5 until Yii supports 8.6 (yiisoft/yii2 2.0.55 predates it).
-ARG PHP_VERSION=8.5
-
-FROM php:${PHP_VERSION}-fpm-alpine AS base
+# 8.5 until Yii supports 8.6 (yiisoft/yii2 2.0.55 predates it); Dependabot ignores 8.6+.
+# The version is written in the FROM line, where Dependabot can read and bump it.
+FROM php:8.5-fpm-alpine AS base
 
 COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
 RUN install-php-extensions intl opcache pdo_pgsql

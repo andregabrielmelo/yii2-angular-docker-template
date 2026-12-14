@@ -5,12 +5,10 @@
 #   build: the production build (dist/frontend/browser), each file also gzipped
 #   web:   nginx serving that build and passing /api to the api container (deploy/compose.prod.yaml)
 
-# 24: Angular 22 needs ^22.22.3 or ^24.15.0, and package-lock.json is npm 12's, which Node 22's
-# npm 10 can't read (Node 24's npm 11 can).
-ARG NODE_VERSION=24
-ARG NGINX_VERSION=1.30
-
-FROM node:${NODE_VERSION}-alpine AS dev
+# Node 24: Angular 22 needs ^22.22.3 or ^24.15.0, and package-lock.json is npm 12's, which Node
+# 22's npm 10 can't read (Node 24's npm 11 can). Versions are written in the FROM lines, where
+# Dependabot can read and bump them; it leaves Node's major to us.
+FROM node:24-alpine AS dev
 
 ARG UID=1000
 ARG GID=1000
@@ -36,7 +34,7 @@ ENTRYPOINT ["app-entrypoint"]
 CMD ["npx", "ng", "serve", "--host", "0.0.0.0", "--port", "4200"]
 
 
-FROM node:${NODE_VERSION}-alpine AS build
+FROM node:24-alpine AS build
 
 WORKDIR /app
 # The dependencies first, in a layer of their own: it's rebuilt only when the lock file changes.
@@ -49,7 +47,7 @@ RUN npx ng build \
         -exec gzip -9 -k {} +
 
 
-FROM nginx:${NGINX_VERSION}-alpine AS web
+FROM nginx:1.30-alpine AS web
 
 # Where /api goes (FastCGI): the api service's PHP-FPM.
 ENV API_UPSTREAM=api:9000 \
