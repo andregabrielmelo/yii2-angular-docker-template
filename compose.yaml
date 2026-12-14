@@ -53,7 +53,7 @@ services:
       MAILER_DSN: smtp://mailpit:1025
       MAILER_FROM: ${MAILER_FROM:-no-reply@example.com}
       # Where the frontend runs: links in emails point there.
-      APP_URL: ${APP_URL:-http://localhost:4200}
+      APP_URL: ${APP_URL:-http://localhost:${FRONTEND_HOST_PORT:-4200}}
       # Development only: production gets its own secret (openssl rand -base64 48).
       JWT_SECRET: ${JWT_SECRET:-development-only-jwt-secret-change-me-in-production}
       # The refresh cookie is Secure in production; plain-HTTP localhost needs it off.
@@ -87,6 +87,30 @@ services:
       - api
     restart: unless-stopped
 
+  frontend:
+    # The Angular dev server (frontend/): http://localhost:4200, the app's only origin. It passes
+    # /api to nginx, so the browser needs no CORS. Starting it runs `npm ci` when node_modules
+    # (a volume) is missing or stale (frontend/docker/entrypoint-dev.sh).
+    build:
+      context: ./frontend
+      target: dev
+      args:
+        # Your user's ids, so files the container writes in frontend/ are yours.
+        UID: ${HOST_UID:-1000}
+        GID: ${HOST_GID:-1000}
+    environment:
+      # proxy.conf.mjs: where /api goes.
+      API_URL: http://nginx:8080
+    volumes:
+      - ./frontend:/app
+      - frontend-node-modules:/app/node_modules
+      - npm-cache:/home/node/.npm
+    ports:
+      - 127.0.0.1:${FRONTEND_HOST_PORT:-4200}:4200
+    depends_on:
+      - nginx
+    restart: unless-stopped
+
   mailpit:
     # Catches every email the API sends; read them at http://localhost:8025.
     image: axllent/mailpit:v1.35
@@ -101,3 +125,5 @@ services:
 volumes:
   db-data:
   composer-cache:
+  frontend-node-modules:
+  npm-cache:
