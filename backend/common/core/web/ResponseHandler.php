@@ -7,6 +7,7 @@ namespace common\core\web;
 use common\core\components\RequestId;
 use common\core\exceptions\ErrorCode;
 use common\core\exceptions\HasErrorCode;
+use common\core\exceptions\ProblemCode;
 use common\core\exceptions\ValidationException;
 use Throwable;
 use Yii;
@@ -79,7 +80,7 @@ final class ResponseHandler extends Behavior
             'title' => Response::$httpStatuses[$status] ?? 'Error',
             'status' => $status,
             'detail' => $this->detail($exception, $errorCode, $data),
-            'code' => $errorCode instanceof ErrorCode ? $errorCode->value : $errorCode,
+            'code' => $errorCode instanceof ProblemCode ? (string) $errorCode->value : $errorCode,
             'requestId' => Instance::ensure('requestId', RequestId::class)->getId(),
         ];
         if ($errors !== []) {
@@ -100,7 +101,7 @@ final class ResponseHandler extends Behavior
     /**
      * @param array<string, list<string>> $errors
      */
-    private function errorCode(int $status, ?Throwable $exception, array $errors): ErrorCode|string
+    private function errorCode(int $status, ?Throwable $exception, array $errors): ProblemCode|string
     {
         return match (true) {
             $exception instanceof HasErrorCode => $exception->getErrorCode(),
@@ -111,13 +112,13 @@ final class ResponseHandler extends Behavior
         };
     }
 
-    private function detail(?Throwable $exception, ErrorCode|string $errorCode, mixed $data): string
+    private function detail(?Throwable $exception, ProblemCode|string $errorCode, mixed $data): string
     {
         // Messages of HTTP exceptions (and other UserExceptions) are written for clients.
         if ($exception instanceof UserException && $exception->getMessage() !== '') {
             return $exception->getMessage();
         }
-        if ($errorCode instanceof ErrorCode) {
+        if ($errorCode instanceof ProblemCode) {
             return $errorCode->message();
         }
         if (\is_array($data) && isset($data['message']) && \is_string($data['message']) && $data['message'] !== '') {

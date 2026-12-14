@@ -8,13 +8,17 @@ declare(strict_types=1);
  * *-local.php files to copy.
  */
 
+use common\core\auth\JwtIssuer;
+use common\core\auth\RefreshTokenService;
 use common\core\components\RequestId;
 use common\core\helpers\Env;
 use common\core\log\JsonStreamTarget;
 use common\core\web\RequestLogBehavior;
+use common\domain\users\UserService;
 use yii\caching\FileCache;
 use yii\db\Connection;
 use yii\i18n\PhpMessageSource;
+use yii\rbac\DbManager;
 use yii\symfonymailer\Mailer;
 
 return [
@@ -27,9 +31,35 @@ return [
         '@bower' => '@vendor/bower-asset',
         '@npm' => '@vendor/npm-asset',
     ],
+    'container' => [
+        'singletons' => [
+            UserService::class => [
+                // Email links point to the frontend.
+                'appUrl' => rtrim(Env::string('APP_URL', 'http://localhost:4200'), '/'),
+            ],
+        ],
+    ],
     'components' => [
         'cache' => [
             'class' => FileCache::class,
+        ],
+        // Access tokens (JWT). JWT_SECRET is required: at least 32 bytes, `openssl rand -base64 48`.
+        'jwt' => [
+            'class' => JwtIssuer::class,
+            'secret' => Env::string('JWT_SECRET'),
+            'issuer' => Env::string('JWT_ISSUER', 'app'),
+            'audience' => Env::string('JWT_AUDIENCE', 'app'),
+            'ttl' => Env::int('ACCESS_TOKEN_TTL', 900),
+        ],
+        'refreshTokens' => [
+            'class' => RefreshTokenService::class,
+            'ttl' => Env::int('REFRESH_TOKEN_TTL', 1_209_600),
+            'maxTtl' => Env::int('REFRESH_TOKEN_MAX_TTL', 2_592_000),
+        ],
+        // Roles and permissions: common\domain\users\Role and Permission, synced by ./yii rbac/sync.
+        'authManager' => [
+            'class' => DbManager::class,
+            'cache' => 'cache',
         ],
         'db' => [
             'class' => Connection::class,

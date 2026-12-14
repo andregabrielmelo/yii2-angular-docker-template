@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace tests\Functional;
 
-use tests\Support\App\TestIdentity;
 use tests\Support\App\TestItem;
 use tests\Support\FunctionalTester;
 
@@ -30,7 +29,7 @@ final class ActiveControllerCest
 
     public function readersCanListButNotWrite(FunctionalTester $I): void
     {
-        $I->amAuthenticatedAs(TestIdentity::READER_TOKEN);
+        $I->amSignedInWith('test-items:read');
         $I->sendGet('/api/test-items');
         $I->seeResponseCodeIs(200);
 
@@ -41,7 +40,7 @@ final class ActiveControllerCest
 
     public function listsAreEnvelopedAndPaginated(FunctionalTester $I): void
     {
-        $I->amAuthenticatedAs(TestIdentity::ADMIN_TOKEN);
+        $I->amSignedInWith('test-items:read', 'test-items:write');
         $I->sendGet('/api/test-items', ['limit' => 2, 'page' => 2, 'sort' => 'name']);
 
         $I->seeResponseCodeIs(200);
@@ -54,7 +53,7 @@ final class ActiveControllerCest
 
     public function aPagePastTheEndIsEmpty(FunctionalTester $I): void
     {
-        $I->amAuthenticatedAs(TestIdentity::ADMIN_TOKEN);
+        $I->amSignedInWith('test-items:read', 'test-items:write');
         $I->sendGet('/api/test-items', ['limit' => 2, 'page' => 9]);
 
         $I->assertSame([], $I->grabJson()['items']);
@@ -62,7 +61,7 @@ final class ActiveControllerCest
 
     public function searchIgnoresCaseAndAccents(FunctionalTester $I): void
     {
-        $I->amAuthenticatedAs(TestIdentity::ADMIN_TOKEN);
+        $I->amSignedInWith('test-items:read', 'test-items:write');
         $I->sendGet('/api/test-items', ['q' => 'ACAI', 'sort' => 'name']);
 
         $I->assertSame(['Açaí bowl'], array_column($I->grabJson()['items'], 'name'));
@@ -73,7 +72,7 @@ final class ActiveControllerCest
 
     public function filtersComeFromTheSearchModel(FunctionalTester $I): void
     {
-        $I->amAuthenticatedAs(TestIdentity::ADMIN_TOKEN);
+        $I->amSignedInWith('test-items:read', 'test-items:write');
         $I->sendGet('/api/test-items', ['active' => '0']);
 
         $I->assertSame(['Banana'], array_column($I->grabJson()['items'], 'name'));
@@ -81,7 +80,7 @@ final class ActiveControllerCest
 
     public function unknownFieldsOrExpandsAreRejected(FunctionalTester $I): void
     {
-        $I->amAuthenticatedAs(TestIdentity::ADMIN_TOKEN);
+        $I->amSignedInWith('test-items:read', 'test-items:write');
         $I->sendGet('/api/test-items', ['fields' => 'name,password', 'expand' => 'tags,owner']);
 
         $I->seeResponseCodeIs(422);
@@ -93,7 +92,7 @@ final class ActiveControllerCest
 
     public function fieldsAndExpandShapeTheItems(FunctionalTester $I): void
     {
-        $I->amAuthenticatedAs(TestIdentity::ADMIN_TOKEN);
+        $I->amSignedInWith('test-items:read', 'test-items:write');
         $I->sendGet('/api/test-items', ['fields' => 'id,name', 'expand' => 'tags', 'limit' => 1]);
 
         $I->seeResponseCodeIs(200);
@@ -102,14 +101,14 @@ final class ActiveControllerCest
 
     public function createAnswersTheNewItem(FunctionalTester $I): void
     {
-        $I->amAuthenticatedAs(TestIdentity::ADMIN_TOKEN);
+        $admin = $I->amSignedInWith('test-items:read', 'test-items:write');
         $I->sendPost('/api/test-items', ['name' => 'Goiabada', 'active' => '1', 'secret_token' => 's3cret']);
 
         $I->seeResponseCodeIs(201);
         $item = $I->grabJson();
         $I->assertSame('Goiabada', $item['name']);
         $I->assertTrue($item['active']);
-        $I->assertSame(1, $item['created_by']);
+        $I->assertSame($admin->id, $item['created_by']);
         $I->assertMatchesRegularExpression('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/', $item['created_at']);
         $I->assertArrayNotHasKey('secret_token', $item);
         $I->seeHttpHeader('Location', 'http://localhost/api/test-items/' . $item['id']);
@@ -117,7 +116,7 @@ final class ActiveControllerCest
 
     public function createRejectsInvalidData(FunctionalTester $I): void
     {
-        $I->amAuthenticatedAs(TestIdentity::ADMIN_TOKEN);
+        $I->amSignedInWith('test-items:read', 'test-items:write');
         $I->sendPost('/api/test-items', ['name' => '']);
 
         $I->seeResponseCodeIs(422);
@@ -127,7 +126,7 @@ final class ActiveControllerCest
     public function updateChangesTheItem(FunctionalTester $I): void
     {
         $id = $this->idOf($I, 'Banana');
-        $I->amAuthenticatedAs(TestIdentity::ADMIN_TOKEN);
+        $I->amSignedInWith('test-items:read', 'test-items:write');
         $I->sendPatch("/api/test-items/{$id}", ['name' => 'Banana-prata', 'version' => 0]);
 
         $I->seeResponseCodeIs(200);
@@ -137,7 +136,7 @@ final class ActiveControllerCest
     public function updatingAStaleVersionIsAConflict(FunctionalTester $I): void
     {
         $id = $this->idOf($I, 'Banana');
-        $I->amAuthenticatedAs(TestIdentity::ADMIN_TOKEN);
+        $I->amSignedInWith('test-items:read', 'test-items:write');
         $I->sendPatch("/api/test-items/{$id}", ['name' => 'First', 'version' => 0]);
         $I->sendPatch("/api/test-items/{$id}", ['name' => 'Second', 'version' => 0]);
 
@@ -149,7 +148,7 @@ final class ActiveControllerCest
     public function deleteHidesTheItemAndKeepsTheRow(FunctionalTester $I): void
     {
         $id = $this->idOf($I, 'Café');
-        $I->amAuthenticatedAs(TestIdentity::ADMIN_TOKEN);
+        $I->amSignedInWith('test-items:read', 'test-items:write');
         $I->sendDelete("/api/test-items/{$id}");
         $I->seeResponseCodeIs(204);
 

@@ -147,6 +147,20 @@ Endpoints (all under `/api`):
 - **Mail**: `yii2-symfonymailer`; Mailpit in development so confirmation and reset emails are visible at `localhost:8025`.
 - **Seeding**: `yii seed/admin` creates the first admin from `.env`.
 
+**As built (phase 4)**, the differences from the list above:
+
+- `register`, `resend-confirmation` and `forgot-password` answer **202** (an email may be on its way); `confirm-email`, `reset-password` and `logout` answer 204. Registering an address that is taken is a 422 on `email`; sign-in still never says whether an address exists (unknown address and wrong password are the same 401, and take the same time).
+- Error codes of this feature: `invalid_credentials` (401), `email_not_confirmed` and `account_disabled` (403, only after a correct password), `invalid_link` (400), `session_expired` (401 from refresh), `own_account` (403), plus the core's `too_many_requests` (429) and `unsupported_media_type` (415). Feature codes are their own enum implementing `common\core\exceptions\ProblemCode`, thrown with `ApiException`.
+- The `user` table has no `auth_key` (no sessions or cookie logins). `status` is a string (`inactive`, `active`, `disabled`). Confirmation and reset tokens are stored as SHA-256 hashes with their own expiry columns (3 days, 1 hour), and are single-use. An email address is unique among users that aren't deleted.
+- Setting a password, disabling or deleting a user bumps `token_version` and revokes their refresh tokens, in `User` itself, so every path (reset, change, admin edit) gets it. A password reset also activates an unconfirmed user (the link proves the address).
+- Refresh grace window: a token presented again within 30 seconds of its rotation returns a new access token but **no new refresh token** (the concurrent request already set the cookie). After 30 seconds it revokes the family.
+- `change-password` revokes every family, then starts a new one for the calling client.
+- One role per user (`admin` or `user`); `Role` and `Permission` enums in `common/domain/users`, written to the tables by `./yii rbac/sync`. The RBAC tables come from a namespaced migration with Yii's PostgreSQL schema. `/users/me` and `?expand=role,permissions` give the role and the flattened permissions.
+- `PATCH /users/me` changes the name only; changing the email address (it needs a confirmation) is left for a project that needs it. Admins can't disable, demote or delete themselves.
+- The refresh token classes (`JwtIssuer`, `RefreshTokenService`, `RefreshCookie`, the `RefreshToken` model) are in `common/core/auth`, generic and keyed by user id; the user model and flows are in `common/domain/users`.
+- Rate limits (`common\core\filters\RateLimitFilter`, cache-backed): login 10 per 15 minutes per IP and email; register 10 per hour per IP; resend and forgot 5 per hour per IP and email; email links 20 per 15 minutes per IP.
+- In development the `api` container also runs `./yii rbac/sync` and `./yii seed/admin` on start (admin `admin@example.com` / `admin12345` unless `.env` says otherwise). `./yii token/prune` deletes dead refresh tokens (production runs it daily).
+
 ## 5. Frontend: port from Cartly
 
 Copy `cartly/frontend` and remove what is Cartly-specific:
@@ -221,7 +235,7 @@ Each phase ends with something that runs, and is its own PR into `develop`:
 1. **Repo skeleton** ✅: git init with `main`/`develop`, licence, `.gitignore`/`.gitattributes`/`.editorconfig` (LF), `CLAUDE.md` stub, Compose with `db` + `mailpit`.
 2. **Backend skeleton** ✅: Composer project (`yiisoft/yii2`, symfonymailer, dev tools), `api`/`common`/`console` configs read from environment variables (`common\core\helpers\Env`; no dotenv, Compose passes them), `api` Docker image + dev `nginx`, `/api/health-check`, namespaced migrations, CS/PHPStan (level 8)/Rector passing.
 3. **Core layer** ✅: port and test `common/core` (section 3); `ResponseHandler` problem details; request ID and logging; Codeception `Unit` and `Functional` suites (`composer test`).
-4. **Auth and users**: migrations, RBAC sync, seed, the endpoints in section 4, `Functional` tests for all of them.
+4. **Auth and users** ✅: migrations, RBAC sync, seed, the endpoints in section 4, `Functional` tests for all of them.
 5. **OpenAPI**: attributes, export command, docs UI, committed `openapi.json`.
 6. **Frontend port**: copy, strip, adapt (section 5); generated types; specs green; runs in Compose against the API.
 7. **Production images and deploy Compose**: nginx `web` image, `api` image, migrate job, `env.template`; a smoke test that starts the prod stack in CI and logs in.

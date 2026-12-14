@@ -12,15 +12,18 @@ docker compose exec api composer cs:fix         # fix code style (PHP-CS-Fixer, 
 docker compose exec api composer rector:fix     # apply Rector's changes
 docker compose exec api ./yii migrate           # apply migrations (also done when the container starts)
 docker compose exec api ./yii migrate/create 'console\migrations\CreatePostTable'
+docker compose exec api ./yii rbac/sync         # write the Role and Permission enums to the RBAC tables
+docker compose exec api ./yii seed/admin        # create the admin (ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME) when missing
+docker compose exec api ./yii token/prune       # delete expired and revoked refresh tokens (daily in production)
 ```
 
 ## Layout
 
 | Folder | What goes there |
 | --- | --- |
-| `api/` | The web application: `config/` (`main.php`, `routes.php`), `controllers/`, later `modules/<feature>/`; `web/index.php` is its entry point |
-| `common/` | What every application shares: `config/` (`main.php`: db, cache, mailer, log, i18n; `params.php`), `core/` (the generic framework layer, below) |
-| `console/` | The console application (`./yii`): `config/`, `migrations/` (namespaced, `console\migrations\M<yymmddhhmmss><Name>`) |
+| `api/` | The web application: `config/` (`main.php`, `routes.php`), `controllers/`, `modules/<feature>/` (`auth`, `users`: `controllers/`, `requests/` input models, `searches/`); `web/index.php` is its entry point |
+| `common/` | What every application shares: `config/` (`main.php`: db, cache, mailer, log, i18n, auth; `params.php`), `core/` (the generic framework layer, below), `domain/<feature>/` (models, services and enums of a feature: `users/`), `mail/` (email views) |
+| `console/` | The console application (`./yii`): `config/`, `controllers/` (`rbac`, `seed`, `token`), `migrations/` (namespaced, `console\migrations\M<yymmddhhmmss><Name>`) |
 | `tests/` | Codeception: `Unit/`, `Functional/`, and `Support/` (testers, test-only models and endpoints in `App/`, their tables in `Migrations/`) |
 | `docker/` | The PHP image (`Dockerfile`, targets `base` and `dev`), PHP and FPM settings, the dev entrypoint, the dev nginx config |
 
@@ -32,14 +35,15 @@ Generic code every feature builds on. Nothing in it knows about a product.
 
 | Folder | What it gives you |
 | --- | --- |
+| `auth/` | `JwtIssuer` (access tokens), `RefreshTokenService` (rotation, reuse detection), `RefreshCookie`, `OpaqueToken` (random tokens, stored hashed) |
 | `rest/` | `Controller`: JSON only, bearer-token auth except for `$noAuthActions`, `validate($model, $data)`. `ActiveController`: index/view/create/update/delete for one model, with `<resource>:read`/`:write` permissions, a `scope()` hook, pagination (`page`, `limit` ≤ 100), `sort=-name,id`, and a search model. `Serializer`: lists as `{items, total, _meta}` |
 | `base/` | `SearchModel`: `q` (text search, `unaccentLike()` ignores case and accents), `fields`/`expand` checked against the model, filters in `applyFilters()` |
 | `db/` | `ActiveRecord`: behaviors chosen by column (below). `ActiveQuery`: `notDeleted()`, `onlyDeleted()`. `Migration`: `timestampColumns()`, `blameColumns()`, `softDeleteColumns()`, `versionColumns()` |
 | `behaviors/` | `SoftDeleteBehavior`, `AuditLogBehavior` (to `audit_log`), `BooleanTypecastBehavior` |
-| `exceptions/` | `ErrorCode` (the `code` of a problem), `ValidationException` (422), `StaleRecordException` (409) |
+| `exceptions/` | `ProblemCode` (an error code enum: the problem's `code` and default message), `ErrorCode` (the core's codes), `ApiException` (any status with a code), `ValidationException` (422), `StaleRecordException` (409) |
 | `web/` | `ResponseHandler` (every error as problem details), `RequestLogBehavior` (one log line per request), `CurrentUser` |
 | `components/`, `log/` | `RequestId` (`X-Request-ID`), `JsonStreamTarget` (JSON lines on stderr) |
-| `helpers/`, `validators/`, `filters/` | `Env`, `ModelLoader` (nested request data → models), `CorsHelper`; `ArrayValidator`; `PermissionFilter` |
+| `helpers/`, `validators/`, `filters/` | `Env`, `ModelLoader` (nested request data → models), `CorsHelper`; `ArrayValidator`; `PermissionFilter`, `RateLimitFilter` (429), `RequireJsonFilter` (415) |
 | `messages/` | pt-BR translations of the `app` and `app/error` categories (English is the source) |
 
 ### Models
@@ -64,6 +68,24 @@ Every error response is [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) probl
 ```
 
 Throw an exception; don't build the response. Messages a client sees go through `Yii::t()` and follow `Accept-Language` (`en-US`, `pt-BR`). An unexpected error is a 500 whose message is never sent (it is in the logs, under the same `requestId`).
+
+### Auth
+
+Requests carry an access token, `Authorization: Bearer <jwt>`: HS256 with `JWT_SECRET`, valid 15 minutes, claims `sub` (user id) and `tv` (the user's `token_version`). The user is looked up on every request, so a disabled user, or one whose `token_version` moved on (password set, disabled, deleted), is signed out on their next request.
+
+| Endpoint (POST, under `/api/auth`) | What it does |
+| --- | --- |
+| `register` → 202 | Creates an inactive user and emails a confirmation link (`APP_URL/confirm-email?token=…`) |
+| `confirm-email` → 204, `resend-confirmation` → 202 | Activates the user; sends the link again (always 202) |
+| `login` → 200 | `{access_token, token_type, expires_in}`, and the refresh token as an HttpOnly cookie (path `/api/auth`, `SameSite=Strict`) |
+| `refresh` → 200 | Trades the cookie for a new access token and a new cookie (rotation). A rotated token used again after 30 seconds revokes its whole family |
+| `logout` → 204 | Revokes the session's refresh tokens and clears the cookie |
+| `forgot-password` → 202, `reset-password` → 204 | Emails a one-hour reset link (always 202); sets the password and ends every session |
+| `change-password` → 200 | Signed in: checks `current_password`, ends every other session, returns new tokens |
+
+`refresh` and `logout` only accept a JSON body (CSRF protection for the cookie). Clients that aren't browsers send `"client": "cli"` to `login` (or `change-password`) and get `refresh_token` in the body, then send it as `refresh_token` to `refresh` and `logout`.
+
+Users have one role (`common\domain\users\Role`: `admin`, `user`), each a set of permissions (`Permission`: `users:read`, `users:write`). `GET /api/users/me` returns the profile with `role` and `permissions`; `PATCH /api/users/me` changes the name. `/api/users` is the admin (users:read, users:write): list with `q`, `status`, `role`, `?expand=role,permissions`; create and update take `name`, `email`, `password`, `status`, `role`.
 
 ### Logs
 

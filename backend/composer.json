@@ -8,6 +8,7 @@
         "php": "^8.5",
         "ext-intl": "*",
         "ext-pdo_pgsql": "*",
+        "bizley/jwt": "^4.2",
         "yiisoft/yii2": "~2.0.55",
         "yiisoft/yii2-symfonymailer": "^4.0"
     },
@@ -59,6 +60,7 @@
         "test": [
             "@putenv YII_ENV=test",
             "@php yii migrate --interactive=0",
+            "@php yii rbac/sync",
             "codecept build --quiet",
             "codecept run"
         ]

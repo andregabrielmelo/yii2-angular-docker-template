@@ -2,13 +2,13 @@
 
 A starting point for new projects: an **Angular** single-page app and a **Yii2 REST API** on **PostgreSQL**, run locally and shipped with **Docker Compose**.
 
-> **Status: under construction.** The plan, the decisions behind it and the build order are in [PLAN.md](PLAN.md). Phases 1 (repository skeleton), 2 (backend skeleton) and 3 (the API's core layer: errors, logging, CRUD base classes, tests) are done; auth and the frontend come next.
+> **Status: under construction.** The plan, the decisions behind it and the build order are in [PLAN.md](PLAN.md). Phases 1 to 4 are done: the repository and Docker setup, the Yii2 API with its core layer (errors, logging, CRUD base classes), and auth and users (JWT sign-in, refresh tokens, email confirmation, password reset, roles and permissions, the users admin). The OpenAPI description and the Angular frontend come next.
 
 ## What runs today
 
 | Service | What it is | Address |
 | --- | --- | --- |
-| `nginx` + `api` | The Yii2 API (PHP 8.5, FPM) behind nginx | <http://localhost:8080/api/health-check>; debug panel at <http://localhost:8080/debug> |
+| `nginx` + `api` | The Yii2 API (PHP 8.5, FPM) behind nginx | <http://localhost:8080/api/health-check>; debug panel at <http://localhost:8080/debug>. Sign in as `admin@example.com` / `admin12345` |
 | `db` | PostgreSQL 18, with `app` and `app_test` databases | `localhost:5432` (user and password `app`) |
 | `mailpit` | Catches outgoing email | SMTP `localhost:1025`, inbox at <http://localhost:8025> |
 
@@ -23,7 +23,14 @@ docker compose ps      # db should be "healthy"
 curl http://localhost:8080/api/health-check   # {"status":"ok","checks":{"db":"ok"}}
 ```
 
-The first start takes a little longer: the API container installs its Composer packages into `backend/vendor/` and applies the migrations. [backend/README.md](backend/README.md) has the backend's day-to-day commands.
+The first start takes a little longer: the API container installs its Composer packages into `backend/vendor/`, applies the migrations, and creates the development admin (`ADMIN_EMAIL`, `ADMIN_PASSWORD`).
+
+```bash
+curl -s -H 'Content-Type: application/json' -d '{"email":"admin@example.com","password":"admin12345"}' \
+  http://localhost:8080/api/auth/login          # {"access_token": "...", "token_type": "Bearer", "expires_in": 900}
+curl -s -H "Authorization: Bearer <access_token>" http://localhost:8080/api/users/me
+```
+ [backend/README.md](backend/README.md) has the backend's day-to-day commands.
 
 If another project already uses port 8080, 5432, 1025 or 8025, set `API_HOST_PORT`, `DB_HOST_PORT`, `MAILPIT_SMTP_PORT` or `MAILPIT_UI_PORT` in `.env`.
 

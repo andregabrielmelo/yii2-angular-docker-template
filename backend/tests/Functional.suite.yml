@@ -8,6 +8,8 @@ modules:
         - Yii2:
               configFile: tests/_config/test.php
               transaction: true
+              # Forget the previous request's signed-in user.
+              recreateComponents: [user]
               cleanup: true
         - REST:
               depends: Yii2
