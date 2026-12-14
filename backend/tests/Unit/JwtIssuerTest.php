@@ -24,15 +24,27 @@ final class JwtIssuerTest extends Unit
         $this->assertSame(['42', 7], [$claims->userId, $claims->tokenVersion]);
     }
 
-    public function testAnExpiredTokenIsRejected(): void
+    public function testAnExpiredTokenIsRejectedOnceTheLeewayIsOver(): void
     {
         $clock = new FrozenClock();
         $issuer = $this->issuer(clock: $clock);
         $token = $issuer->issue(1, 0)->value;
 
-        $clock->advance(899);
+        $clock->advance(900 + 29);
         $this->assertNotNull($issuer->parse($token));
-        $clock->advance(2);
+        $clock->advance(1);
+        $this->assertNull($issuer->parse($token));
+    }
+
+    public function testATokenSurvivesTheClockSteppingBack(): void
+    {
+        $clock = new FrozenClock();
+        $issuer = $this->issuer(clock: $clock);
+        $token = $issuer->issue(1, 0)->value;
+
+        $clock->advance(-1);
+        $this->assertNotNull($issuer->parse($token), 'a resynced clock must not make a fresh token "not yet valid"');
+        $clock->advance(-30);
         $this->assertNull($issuer->parse($token));
     }
 

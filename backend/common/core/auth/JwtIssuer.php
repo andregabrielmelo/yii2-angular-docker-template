@@ -31,8 +31,12 @@ final class JwtIssuer extends Component
     public string $audience = 'app';
     /** Lifetime in seconds. */
     public int $ttl = 900;
-    /** Seconds of clock difference tolerated when checking iat, nbf and exp. */
-    public int $leeway = 0;
+    /**
+     * Seconds of clock difference tolerated when checking iat, nbf and exp: clocks drift between
+     * servers and step backwards when they resync, and without it a token issued just before a
+     * step is "not yet valid".
+     */
+    public int $leeway = 30;
     public ?ClockInterface $clock = null;
 
     private Jwt $jwt;
