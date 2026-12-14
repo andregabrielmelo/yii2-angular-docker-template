@@ -15,11 +15,18 @@ use common\core\helpers\Env;
 use common\core\log\JsonStreamTarget;
 use common\core\web\RequestLogBehavior;
 use common\domain\users\UserService;
+use yii\base\InvalidConfigException;
 use yii\caching\FileCache;
 use yii\db\Connection;
 use yii\i18n\PhpMessageSource;
 use yii\rbac\DbManager;
 use yii\symfonymailer\Mailer;
+
+$jwtSecret = Env::string('JWT_SECRET');
+if (YII_ENV_PROD && str_contains($jwtSecret, 'development-only')) {
+    // compose.yaml's default, copied to a server: anyone with this repository could sign tokens.
+    throw new InvalidConfigException('JWT_SECRET is the development default: set your own (openssl rand -base64 48).');
+}
 
 return [
     'name' => Env::string('APP_NAME', 'App'),
@@ -46,7 +53,7 @@ return [
         // Access tokens (JWT). JWT_SECRET is required: at least 32 bytes, `openssl rand -base64 48`.
         'jwt' => [
             'class' => JwtIssuer::class,
-            'secret' => Env::string('JWT_SECRET'),
+            'secret' => $jwtSecret,
             'issuer' => Env::string('JWT_ISSUER', 'app'),
             'audience' => Env::string('JWT_AUDIENCE', 'app'),
             'ttl' => Env::int('ACCESS_TOKEN_TTL', 900),
