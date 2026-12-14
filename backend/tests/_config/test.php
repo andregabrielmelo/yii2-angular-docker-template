@@ -4,16 +4,14 @@ declare(strict_types=1);
 
 /*
  * The application the Unit and Functional suites run: the API's configuration on the test
- * database, plus test-only users, permissions and endpoints (tests/Support/App).
+ * database, plus test-only endpoints (tests/Support/App).
  */
 
-use tests\Support\App\TestAccessChecker;
 use tests\Support\App\TestErrorsController;
-use tests\Support\App\TestIdentity;
 use tests\Support\App\TestItemsController;
+use yii\caching\ArrayCache;
 use yii\helpers\ArrayHelper;
 use yii\rest\UrlRule;
-use yii\web\User;
 
 return ArrayHelper::merge(
     require __DIR__ . '/../../common/config/main.php',
@@ -28,12 +26,12 @@ return ArrayHelper::merge(
             'request' => [
                 'hostInfo' => 'http://localhost',
             ],
-            'user' => [
-                'class' => User::class,
-                'identityClass' => TestIdentity::class,
-                'enableSession' => false,
-                'loginUrl' => null,
-                'accessChecker' => TestAccessChecker::class,
+            // Per test: rate limit counts and RBAC data never leak from one test to the next.
+            'cache' => [
+                'class' => ArrayCache::class,
+            ],
+            'authManager' => [
+                'cache' => null,
             ],
             'log' => [
                 'targets' => [

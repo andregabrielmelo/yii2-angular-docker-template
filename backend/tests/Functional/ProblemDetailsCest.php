@@ -62,7 +62,7 @@ final class ProblemDetailsCest
 
     public function aWrongMethodIsAMethodNotAllowedProblem(FunctionalTester $I): void
     {
-        $I->amAuthenticatedAs('admin-token');
+        $I->amSignedInWith('test-items:read', 'test-items:write');
         $I->sendPatch('/api/test-items');
 
         $I->seeResponseCodeIsClientError();
