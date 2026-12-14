@@ -1,0 +1,89 @@
+version: 2
+updates:
+  - package-ecosystem: composer
+    directory: "/backend"
+    target-branch: develop # gitflow: dependency bumps land in develop and ship with the next release
+    schedule:
+      interval: weekly
+    commit-message: # Conventional Commits: build(deps): ... / build(deps-dev): ...
+      prefix: build
+      include: scope
+    open-pull-requests-limit: 10
+    groups: # packages released together are bumped in one PR (first matching group wins)
+      yii:
+        patterns: ["yiisoft/*"]
+      codeception:
+        patterns: ["codeception/*"]
+      static-analysis:
+        patterns: ["phpstan/*", "rector/*", "friendsofphp/php-cs-fixer"]
+
+  - package-ecosystem: npm
+    directory: "/frontend"
+    target-branch: develop
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    open-pull-requests-limit: 10
+    groups:
+      angular:
+        patterns: ["@angular/*", "@angular-devkit/*", "angular-eslint"]
+      spartan:
+        patterns: ["@spartan-ng/*"]
+      lint:
+        patterns: ["eslint", "@eslint/*", "typescript-eslint", "prettier"]
+      tailwind:
+        patterns: ["tailwindcss", "@tailwindcss/*", "postcss"]
+      tests:
+        patterns: ["vitest", "jsdom"]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    target-branch: develop
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    open-pull-requests-limit: 10
+    groups:
+      actions: # one PR bumps every pinned action SHA together
+        patterns: ["*"]
+
+  # The base images in the Dockerfiles' FROM lines (tags such as 8.5-fpm-alpine, 24-alpine,
+  # 1.30-alpine): new nginx stable lines are proposed; a new Node major (Angular's supported
+  # versions) and PHP 8.6 (once Yii supports it) are moved by hand.
+  - package-ecosystem: docker
+    directories: ["/backend/docker", "/frontend"]
+    target-branch: develop
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "php"
+        versions: [">= 8.6"]
+    groups:
+      base-images:
+        patterns: ["*"]
+
+  # postgres (and mailpit) in compose.yaml and deploy/compose.prod.yaml. A new PostgreSQL major
+  # needs a dump and restore, so only minors and patches are proposed.
+  - package-ecosystem: docker-compose
+    directories: ["/", "/deploy"]
+    target-branch: develop
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      compose-images:
+        patterns: ["*"]
