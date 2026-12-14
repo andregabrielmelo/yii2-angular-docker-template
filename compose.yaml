@@ -20,13 +20,60 @@ services:
       # Runs once, when the volume is empty: creates the test database and the extensions.
       - ./docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
     ports:
-      - 127.0.0.1:${DB_PORT:-5432}:5432
+      - 127.0.0.1:${DB_HOST_PORT:-5432}:5432
     healthcheck:
       test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
       interval: 5s
       timeout: 5s
       retries: 10
       start_period: 10s
+    restart: unless-stopped
+
+  api:
+    # PHP-FPM running the Yii2 API (backend/). Starting it installs Composer packages when
+    # vendor/ is missing and applies migrations (backend/docker/entrypoint-dev.sh).
+    build:
+      context: ./backend
+      dockerfile: docker/Dockerfile
+      target: dev
+      args:
+        # Your user's ids, so files the container writes in backend/ are yours.
+        UID: ${HOST_UID:-1000}
+        GID: ${HOST_GID:-1000}
+    environment:
+      YII_ENV: dev
+      YII_DEBUG: 1
+      APP_NAME: ${APP_NAME:-App}
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-app}
+      DB_USER: ${DB_USER:-app}
+      DB_PASSWORD: ${DB_PASSWORD:-app}
+      MAILER_DSN: smtp://mailpit:1025
+      MAILER_FROM: ${MAILER_FROM:-no-reply@example.com}
+      # off, or debug (step debugging), coverage, profile...
+      XDEBUG_MODE: ${XDEBUG_MODE:-off}
+    volumes:
+      - ./backend:/app
+      - composer-cache:/tmp/composer/cache
+    extra_hosts:
+      # Lets Xdebug reach your IDE on Linux too.
+      - host.docker.internal:host-gateway
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  nginx:
+    # The API's web server: http://localhost:8080/api/health-check, the debug panel at /debug.
+    image: nginx:1.30-alpine
+    volumes:
+      - ./backend/docker/nginx/dev.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./backend/api/web:/app/api/web:ro
+    ports:
+      - 127.0.0.1:${API_HOST_PORT:-8080}:8080
+    depends_on:
+      - api
     restart: unless-stopped
 
   mailpit:
@@ -42,3 +89,4 @@ services:
 
 volumes:
   db-data:
+  composer-cache:
