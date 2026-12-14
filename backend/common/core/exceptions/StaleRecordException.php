@@ -18,7 +18,7 @@ final class StaleRecordException extends ConflictHttpException implements HasErr
         parent::__construct($message ?? ErrorCode::StaleRecord->message(), 0, $previous);
     }
 
-    public function getErrorCode(): ErrorCode
+    public function getErrorCode(): ProblemCode
     {
         return ErrorCode::StaleRecord;
     }

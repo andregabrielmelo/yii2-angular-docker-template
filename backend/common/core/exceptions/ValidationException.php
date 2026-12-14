@@ -43,7 +43,7 @@ final class ValidationException extends UnprocessableEntityHttpException impleme
         return $errors;
     }
 
-    public function getErrorCode(): ErrorCode
+    public function getErrorCode(): ProblemCode
     {
         return ErrorCode::ValidationFailed;
     }
