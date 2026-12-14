@@ -17,6 +17,15 @@ $config = [
             'migrationPath' => null,
             'migrationNamespaces' => ['console\migrations'],
             'migrationTable' => '{{%migration}}',
+            // Strict types, final classes on common\core\db\Migration (console/views/migrations).
+            'templateFile' => '@console/views/migrations/migration.php',
+            'generatorTemplateFiles' => [
+                'create_table' => '@console/views/migrations/createTable.php',
+                'drop_table' => '@yii/views/dropTableMigration.php',
+                'add_column' => '@yii/views/addColumnMigration.php',
+                'drop_column' => '@yii/views/dropColumnMigration.php',
+                'create_junction' => '@yii/views/createJunctionMigration.php',
+            ],
         ],
     ],
 ];
