@@ -2,18 +2,20 @@
 
 Releases follow [Semantic Versioning](https://semver.org/); each is a `release/<version>` (or, for a fix, `hotfix/<version>`) branch merged into `main` and tagged `v<version>`.
 
-## Unreleased
+## 0.2.0 (2026-12-24)
+
+- **Breaking: the backend is one Yii application** ([ADR 013](docs/adr/013-one-yii-application.md)). `api/`, `common/` and `console/` are gone. In their place are `config/` (`common.php`, `web.php`, `console.php`), `controllers/`, `modules/`, `domain/`, `core/` (now with `openapi/`), `commands/`, `migrations/` (templates in `migrations/templates/`), `mail/`, `web/` and one `runtime/`. Every class moved to the `app\` namespace. To keep an existing database, rename its migration history once:
+
+  ```sql
+  UPDATE migration SET version = replace(version, 'console\migrations\', 'app\migrations\') WHERE version LIKE 'console%';
+  ```
 
 - **`CloneableBehavior`**: copies a record and the records it owns (nested, in order) in one transaction; an invalid copy is a 422 and saves nothing. `ActiveController::$cloneable` adds `POST /<resource>/{id}/clone`.
 - **`PositionBehavior`**: a 1..n order per group, kept on insert, move, group change, delete, soft delete and restore, with an advisory lock per group; `Migration::positionColumn()` and `addPositionConstraint()` (unique, deferred to commit).
 - **Soft-deleted rows on request:** `ActiveQuery::filterDeleted()`, and `deleted=only|with` on a search model that sets `$deletedFilter`.
 - Soft delete and restore run in a transaction, events included; a record with a `TransactionalBehavior` runs every save and delete in one.
 - PHP-CS-Fixer imports the fully qualified class names Rector writes.
-- **Breaking: the backend is one Yii application** ([ADR 013](docs/adr/013-one-yii-application.md)). `api/`, `common/` and `console/` are gone. In their place are `config/` (`common.php`, `web.php`, `console.php`), `controllers/`, `modules/`, `domain/`, `core/` (now with `openapi/`), `commands/`, `migrations/` (templates in `migrations/templates/`), `mail/`, `web/` and one `runtime/`. Every class moved to the `app\` namespace. To keep an existing database, rename its migration history once:
-
-  ```sql
-  UPDATE migration SET version = replace(version, 'console\migrations\', 'app\migrations\') WHERE version LIKE 'console%';
-  ```
+- Dependency updates (Angular, Yii's debug, Gii and Symfony Mailer 5, Rector, PHPStan, nginx 1.31, actions). TypeScript stays on 6.0, the version Angular 22 supports; Dependabot no longer proposes TypeScript minor or major updates.
 
 ## 0.1.1 (2026-12-24)
 

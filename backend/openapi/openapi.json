@@ -3,7 +3,7 @@
     "info": {
         "title": "API",
         "description": "Every error is RFC 9457 problem details (application/problem+json) with a machine-readable `code`. Messages follow Accept-Language (en-US, pt-BR).",
-        "version": "0.1.0"
+        "version": "0.2.0"
     },
     "servers": [
         {
