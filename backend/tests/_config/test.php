@@ -14,8 +14,8 @@ use yii\helpers\ArrayHelper;
 use yii\rest\UrlRule;
 
 return ArrayHelper::merge(
-    require __DIR__ . '/../../common/config/main.php',
-    require __DIR__ . '/../../api/config/main.php',
+    require __DIR__ . '/../../config/common.php',
+    require __DIR__ . '/../../config/web.php',
     [
         'id' => 'app-test',
         'controllerMap' => [

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace tests\Unit;
 
+use app\core\validators\ArrayValidator;
 use Codeception\Test\Unit;
-use common\core\validators\ArrayValidator;
 use yii\base\DynamicModel;
 
 final class ArrayValidatorTest extends Unit

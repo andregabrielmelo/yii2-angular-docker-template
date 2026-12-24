@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace app\core\components;
+
+use Yii;
+use yii\base\Component;
+use yii\web\Application as WebApplication;
+
+/**
+ * The id that ties together a request's log lines and its response (the X-Request-ID header,
+ * the `requestId` of a problem). An id sent by the client or a proxy is kept when it looks like
+ * one, so a request can be followed across services; otherwise one is generated.
+ *
+ * @property-read string $id
+ */
+final class RequestId extends Component
+{
+    public string $headerName = 'X-Request-ID';
+
+    private ?string $id = null;
+
+    public function getId(): string
+    {
+        return $this->id ??= $this->fromRequest() ?? bin2hex(random_bytes(16));
+    }
+
+    private function fromRequest(): ?string
+    {
+        if (!Yii::$app instanceof WebApplication) {
+            return null;
+        }
+        $value = Yii::$app->getRequest()->getHeaders()->get($this->headerName);
+
+        return \is_string($value) && preg_match('/^[A-Za-z0-9._:-]{1,128}$/', $value) === 1 ? $value : null;
+    }
+}

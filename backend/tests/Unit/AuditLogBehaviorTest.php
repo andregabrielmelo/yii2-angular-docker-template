@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace tests\Unit;
 
+use app\core\behaviors\AuditLogBehavior;
 use Codeception\Test\Unit;
-use common\core\behaviors\AuditLogBehavior;
 use tests\Support\App\TestItem;
 use tests\Support\App\TestTag;
 use tests\Support\UnitTester;

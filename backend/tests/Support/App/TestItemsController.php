@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace tests\Support\App;
 
-use common\core\rest\ActiveController;
+use app\core\rest\ActiveController;
 use Override;
 
 /**

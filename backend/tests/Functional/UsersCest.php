@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace tests\Functional;
 
-use common\domain\users\Role;
-use common\domain\users\User;
-use common\domain\users\UserStatus;
+use app\domain\users\Role;
+use app\domain\users\User;
+use app\domain\users\UserStatus;
 use tests\Support\FunctionalTester;
 
 /**

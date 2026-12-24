@@ -5,8 +5,8 @@ The rules for any coding agent (Claude Code, GitHub Copilot, Cursor, Codex...) w
 ## 1. Before changing anything
 
 - Read the ADR for the area you're touching before adding a library, a pattern or an abstraction. If a change contradicts one, stop and say so, or write the ADR that supersedes it.
-- Build new things the way [Adding a feature, step by step](docs/adding-a-feature.md) does. The `users` feature (`common/domain/users`, `api/modules/users`, `frontend/src/app/features/users`) is the reference in the code.
-- Search before assuming something is missing: auth, permissions, problem details, soft delete, optimistic locking, auditing, rate limiting, pagination and search already exist in `backend/common/core` and `frontend/src/app/shared`.
+- Build new things the way [Adding a feature, step by step](docs/adding-a-feature.md) does. The `users` feature (`domain/users`, `modules/users`, `frontend/src/app/features/users`) is the reference in the code.
+- Search before assuming something is missing: auth, permissions, problem details, soft delete, optimistic locking, auditing, rate limiting, pagination and search already exist in `backend/core` and `frontend/src/app/shared`.
 - Keep changes small and focused; don't refactor unrelated code on the way.
 - The template stays generic: no product features, names or company-specific code.
 
@@ -25,15 +25,15 @@ When two designs both work, choose the simpler one and say which principle decid
 - PHP, Composer and `./yii` run in the `api` container (`docker compose exec api ...`), never on the host.
 - Every PHP file starts with `declare(strict_types=1)`. Classes are `final` unless they're meant to be extended. Closed sets are native `enum`s.
 - Get components with their type, `Instance::ensure('db', Connection::class)`, not `Yii::$app->db` (PHPStan types `Yii::$app` as nullable).
-- Settings come only from environment variables through `common\core\helpers\Env`. A new one goes in `compose.yaml`, `deploy/compose.prod.yaml` (the `x-api-environment` block) and `deploy/env.template`; one production must have gets no default there (`${VAR:?message}`). No dotenv, no `*-local.php` ([ADR 010](docs/adr/010-configuration-from-the-environment.md)).
-- `common` never uses `api` or `console`. A feature's models, services and enums live in `common/domain/<feature>/`; its web code in `api/modules/<feature>/` (`controllers/`, `requests/`, `searches/`, `resources/`).
-- Models extend `common\core\db\ActiveRecord`, which turns behaviors on by column (`created_at`, `created_by`, `deleted_at`, `version`). Their rules cover only what a client may set. Generate them with `./yii gii/model` and tidy them.
-- Migrations are namespaced (`./yii migrate/create 'console\migrations\Create<Name>Table'`), extend `common\core\db\Migration`, and create any PostgreSQL extension they use (`IF NOT EXISTS`).
-- Routes are explicit rules in `api/config/routes.php`, all under `api/`; an unlisted URL is a 404.
-- Controllers extend `common\core\rest\Controller`, or `ActiveController` for CRUD. Business rules live in models and services, not controllers.
-- Permissions are `<resource>:<action>` cases of `common\domain\users\Permission`, granted to roles in `Role::permissions()`; `./yii rbac/sync` after changing them. The frontend's `Permission` mirrors the enum.
+- Settings come only from environment variables through `app\core\helpers\Env`. A new one goes in `compose.yaml`, `deploy/compose.prod.yaml` (the `x-api-environment` block) and `deploy/env.template`; one production must have gets no default there (`${VAR:?message}`). No dotenv, no `*-local.php` ([ADR 010](docs/adr/010-configuration-from-the-environment.md)).
+- Code the console also runs (`domain/`, `core/`) never reaches for web-only components (`request`, `response`, the signed-in `user`); controllers pass those in. A feature's models, services and enums live in `domain/<feature>/`; its web code in `modules/<feature>/` (`controllers/`, `requests/`, `searches/`, `resources/`).
+- Models extend `app\core\db\ActiveRecord`, which turns behaviors on by column (`created_at`, `created_by`, `deleted_at`, `version`). Their rules cover only what a client may set. Generate them with `./yii gii/model` and tidy them.
+- Migrations are namespaced (`./yii migrate/create 'app\migrations\Create<Name>Table'`), extend `app\core\db\Migration`, and create any PostgreSQL extension they use (`IF NOT EXISTS`).
+- Routes are explicit rules in `config/routes.php`, all under `api/`; an unlisted URL is a 404.
+- Controllers extend `app\core\rest\Controller`, or `ActiveController` for CRUD. Business rules live in models and services, not controllers.
+- Permissions are `<resource>:<action>` cases of `app\domain\users\Permission`, granted to roles in `Role::permissions()`; `./yii rbac/sync` after changing them. The frontend's `Permission` mirrors the enum.
 - Errors are exceptions, never hand-built arrays: `ApiException($status, $code)`, `ValidationException` (`$this->validate($model, $data)`), Yii's `HttpException`s. A feature's codes are an enum implementing `ProblemCode` ([ADR 003](docs/adr/003-problem-details-errors.md)).
-- Every message a client sees goes through `Yii::t('app' | 'app/error', ...)`, with its pt-BR entry in `common/core/messages/pt-BR/` ([ADR 009](docs/adr/009-english-and-pt-br.md)).
+- Every message a client sees goes through `Yii::t('app' | 'app/error', ...)`, with its pt-BR entry in `core/messages/pt-BR/` ([ADR 009](docs/adr/009-english-and-pt-br.md)).
 - Every endpoint is described with swagger-php attributes; run `composer openapi` and commit `openapi/openapi.json` ([ADR 011](docs/adr/011-committed-openapi-and-generated-types.md)).
 - JSON field names are the snake_case attribute names ([ADR 005](docs/adr/005-snake-case-json.md)).
 - The production image installs without dev packages, so swagger-php, Gii, the debug module and Codeception aren't there: code that runs in production can't use them.

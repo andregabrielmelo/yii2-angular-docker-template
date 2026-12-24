@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace tests\Unit;
 
+use app\core\helpers\Env;
 use Codeception\Test\Unit;
-use common\core\helpers\Env;
 use yii\base\InvalidConfigException;
 
 final class EnvTest extends Unit

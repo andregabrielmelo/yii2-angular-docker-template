@@ -7,7 +7,7 @@ namespace tests\Functional;
 use tests\Support\FunctionalTester;
 
 /**
- * Every error answers RFC 9457 problem details (common\core\web\ResponseHandler).
+ * Every error answers RFC 9457 problem details (app\core\web\ResponseHandler).
  */
 final class ProblemDetailsCest
 {

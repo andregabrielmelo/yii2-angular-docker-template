@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace tests\Support\App;
 
-use common\core\db\ActiveQuery;
-use common\core\db\ActiveRecord;
+use app\core\db\ActiveQuery;
+use app\core\db\ActiveRecord;
 
 /**
  * @property int $id

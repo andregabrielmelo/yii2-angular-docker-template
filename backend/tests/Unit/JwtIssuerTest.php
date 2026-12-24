@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace tests\Unit;
 
+use app\core\auth\JwtIssuer;
 use Codeception\Test\Unit;
-use common\core\auth\JwtIssuer;
 use tests\Support\FrozenClock;
 use yii\base\InvalidConfigException;
 

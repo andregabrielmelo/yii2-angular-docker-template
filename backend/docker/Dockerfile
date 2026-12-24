@@ -57,9 +57,16 @@ COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-interaction --no-progress --no-scripts --no-autoloader --prefer-dist
 
 COPY yii ./
-COPY api api
-COPY common common
-COPY console console
+# One line per folder: COPY with several sources copies their contents, not the folders.
+COPY commands commands
+COPY config config
+COPY controllers controllers
+COPY core core
+COPY domain domain
+COPY mail mail
+COPY migrations migrations
+COPY modules modules
+COPY web web
 # Every class is in the classmap: no filesystem lookups for classes at run time.
 RUN composer dump-autoload --no-dev --classmap-authoritative --no-interaction
 
@@ -77,8 +84,8 @@ COPY docker/migrate.sh /usr/local/bin/app-migrate
 
 # Root owns the code, so the app can't change it; it writes only its runtime folders (the cache).
 COPY --from=vendor /app /app
-RUN mkdir -p api/runtime console/runtime api/web/assets \
-    && chown -R www-data:www-data api/runtime console/runtime api/web/assets
+RUN mkdir -p runtime web/assets \
+    && chown -R www-data:www-data runtime web/assets
 
 USER www-data
 

@@ -1,9 +1,7 @@
 # The images copy only what they run: never the host's vendor/, caches, tests or secrets.
 vendor
 runtime
-api/runtime/*
-console/runtime/*
-api/web/assets/*
+web/assets/*
 tests
 openapi
 .env

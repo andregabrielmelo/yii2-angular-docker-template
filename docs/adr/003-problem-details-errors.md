@@ -8,7 +8,7 @@ Yii's default error response is its own shape, and its REST layer answers valida
 
 ## Decision
 
-Every error is `application/problem+json` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)), written by `common\core\web\ResponseHandler` from the exception: `type`, `title`, `status`, `detail`, a stable string `code` (a `ProblemCode` enum, or the status's name: `validation_failed`, `stale_record`, `unauthorized`...), and the `requestId` that's also in the logs. Invalid input is **422** with `errors: { field: [messages] }`, keyed by the request's field names.
+Every error is `application/problem+json` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)), written by `app\core\web\ResponseHandler` from the exception: `type`, `title`, `status`, `detail`, a stable string `code` (a `ProblemCode` enum, or the status's name: `validation_failed`, `stale_record`, `unauthorized`...), and the `requestId` that's also in the logs. Invalid input is **422** with `errors: { field: [messages] }`, keyed by the request's field names.
 
 Code throws (`ApiException`, `ValidationException`, Yii's `HttpException`s); it never builds an error response. An unexpected exception is a 500 whose message is never sent.
 
