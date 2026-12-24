@@ -47,7 +47,7 @@ RUN npx ng build \
         -exec gzip -9 -k {} +
 
 
-FROM nginx:1.30-alpine AS web
+FROM nginx:1.31-alpine AS web
 
 # Where /api goes (FastCGI): the api service's PHP-FPM.
 ENV API_UPSTREAM=api:9000 \
