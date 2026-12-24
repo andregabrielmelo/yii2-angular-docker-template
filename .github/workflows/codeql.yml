@@ -31,6 +31,7 @@ jobs:
     timeout-minutes: 20
 
     permissions:
+      actions: read # the analyzer looks up its own workflow run (required in private repositories)
       contents: read
       security-events: write # upload the results to code scanning
 
