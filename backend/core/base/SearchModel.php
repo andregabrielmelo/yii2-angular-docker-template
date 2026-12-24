@@ -22,15 +22,24 @@ use yii\db\Expression;
  * - `fields` and `expand`: checked against the model's fields() and extraFields() (an unknown
  *   name is a 422, not silently ignored), and `expand`ed relations are eager-loaded.
  *
- * Soft-deleted rows are left out. Pagination and sorting are the controller's (ActiveController).
+ * Soft-deleted rows are left out, unless the subclass sets $deletedFilter: then `deleted=only` lists
+ * just them and `deleted=with` lists every row. Pagination and sorting are the controller's (ActiveController).
  *
  * @template T of ActiveRecord
  */
 abstract class SearchModel extends Model
 {
     public ?string $q = null;
+    /** `only` lists soft-deleted rows, `with` lists every row; needs $deletedFilter. */
+    public ?string $deleted = null;
     public ?string $fields = null;
     public ?string $expand = null;
+
+    /**
+     * Whether the list accepts `deleted` (only/with). Off by default: soft-deleted rows stay
+     * hidden unless a subclass, typically an admin list, opts in.
+     */
+    protected bool $deletedFilter = false;
 
     /**
      * @return class-string<T>
@@ -53,6 +62,8 @@ abstract class SearchModel extends Model
             [['fields', 'expand'], 'string', 'max' => 1000],
             [['fields'], 'validateNames', 'params' => ['allowed' => 'fieldNames']],
             [['expand'], 'validateNames', 'params' => ['allowed' => 'expandNames']],
+            [['deleted'], 'in', 'range' => ['only', 'with'], 'when' => fn(): bool => $this->deletedFilter],
+            [['deleted'], 'validateDeletedFilter'],
         ];
     }
 
@@ -69,7 +80,11 @@ abstract class SearchModel extends Model
             throw ValidationException::fromModel($this);
         }
 
-        $query = $this->modelClass()::find()->notDeleted();
+        $query = $this->modelClass()::find()->filterDeleted(match ($this->deleted) {
+            'only' => true,
+            'with' => null,
+            default => false,
+        });
         foreach ($this->expandRoots() as $relation) {
             $query->with($relation);
         }
@@ -115,6 +130,13 @@ abstract class SearchModel extends Model
         }
 
         return $condition;
+    }
+
+    public function validateDeletedFilter(string $attribute): void
+    {
+        if (!$this->deletedFilter && $this->$attribute !== null && $this->$attribute !== '') {
+            $this->addError($attribute, Yii::t('app/error', 'This list does not filter by {attribute}.', ['attribute' => $attribute]));
+        }
     }
 
     /**
