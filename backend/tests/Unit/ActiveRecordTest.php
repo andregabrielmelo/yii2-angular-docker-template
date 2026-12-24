@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace tests\Unit;
 
+use app\core\behaviors\SoftDeleteBehavior;
 use Codeception\Test\Unit;
 use tests\Support\App\TestItem;
 use tests\Support\App\TestTag;
@@ -68,7 +69,7 @@ final class ActiveRecordTest extends Unit
         $this->assertNotNull(TestItem::findOne($item->id), 'find() itself does not filter');
 
         $softDelete = $item->getBehavior('softDelete');
-        $this->assertInstanceOf(\app\core\behaviors\SoftDeleteBehavior::class, $softDelete);
+        $this->assertInstanceOf(SoftDeleteBehavior::class, $softDelete);
         $this->assertSame(1, $softDelete->restore());
         $this->assertNotNull(TestItem::find()->notDeleted()->andWhere(['id' => $item->id])->one());
     }

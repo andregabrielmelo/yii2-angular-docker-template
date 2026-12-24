@@ -1458,3 +1458,11 @@ docker compose exec frontend npm run build
 ```
 
 These are what CI runs (`.github/workflows/README.md`). Commit on a `feature/<name>` branch, in Conventional Commits (`feat(projects): ...`), and open the PR into `develop`.
+
+## Going further
+
+- **An ordered list** (a project's tasks): a `position` column (`$this->positionColumn()` and `$this->addPositionConstraint(...)` in the migration), `PositionBehavior` with the parent's id as its group, and `position` in the model's rules. Clients reorder with `PATCH {"position": n}`.
+- **Copying** ("duplicate this project with its tasks"): `CloneableBehavior` on the model, listing the relations to copy, and `$cloneable = true` on the controller with the `POST {id}/clone` pattern in its route. Document the endpoint with OpenAPI attributes like the others.
+- **A trash view**: set `protected bool $deletedFilter = true;` on the search model, and `?deleted=only` lists the soft-deleted rows.
+
+The [backend README](../backend/README.md#copying-and-ordering-records) has the details.

@@ -39,6 +39,21 @@ class ActiveQuery extends \yii\db\ActiveQuery
     }
 
     /**
+     * notDeleted() for false, onlyDeleted() for true, every row for null: a filter that comes
+     * from a request (SearchModel's `deleted`).
+     *
+     * @return $this
+     */
+    public function filterDeleted(?bool $deleted): static
+    {
+        return match ($deleted) {
+            false => $this->notDeleted(),
+            true => $this->onlyDeleted(),
+            null => $this,
+        };
+    }
+
+    /**
      * The deleted-at column, qualified with the query's alias so joins stay unambiguous.
      */
     private function deletedAtColumn(): ?string

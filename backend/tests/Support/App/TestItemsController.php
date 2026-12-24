@@ -18,4 +18,6 @@ final class TestItemsController extends ActiveController
     public ?string $searchModelClass = TestItemSearch::class;
     #[Override]
     public ?string $resource = 'test-items';
+    #[Override]
+    public bool $cloneable = true;
 }

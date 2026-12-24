@@ -14,7 +14,9 @@ use yii\base\ModelEvent;
 /**
  * Soft delete for a model with a `deleted_at` column: ActiveRecord::delete() calls softDelete(),
  * which sets the column instead of removing the row; restore() clears it. Each raises a before
- * event (cancellable through ModelEvent::$isValid) and an after event, which the audit log uses.
+ * event (cancellable through ModelEvent::$isValid) and an after event, which the audit log and
+ * PositionBehavior use. Both run in a transaction, events included: what the handlers write
+ * commits or rolls back with the row.
  *
  * @extends Behavior<ActiveRecord>
  */
@@ -59,6 +61,15 @@ final class SoftDeleteBehavior extends Behavior
      * @return 1|false
      */
     private function change(?string $value, string $beforeEvent, string $afterEvent): false|int
+    {
+        /** @var 1|false */
+        return $this->record()::getDb()->transaction(fn(): false|int => $this->changeNow($value, $beforeEvent, $afterEvent));
+    }
+
+    /**
+     * @return 1|false
+     */
+    private function changeNow(?string $value, string $beforeEvent, string $afterEvent): false|int
     {
         $event = new ModelEvent();
         $this->record()->trigger($beforeEvent, $event);

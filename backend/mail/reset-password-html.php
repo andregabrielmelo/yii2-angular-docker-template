@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 /**
- * @var yii\web\View $this
- * @var app\domain\users\User $user
+ * @var View $this
+ * @var User $user
  * @var string $url
  */
 
+use app\domain\users\User;
 use yii\helpers\Html;
+use yii\web\View;
 
 ?>
 <p><?= Html::encode(Yii::t('app', 'Hello {name},', ['name' => $user->name])) ?></p>
