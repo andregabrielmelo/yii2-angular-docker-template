@@ -46,10 +46,10 @@ Generic code every feature builds on. Nothing in it knows about a product.
 | Folder | What it gives you |
 | --- | --- |
 | `auth/` | `JwtIssuer` (access tokens), `RefreshTokenService` (rotation, reuse detection), `RefreshCookie`, `OpaqueToken` (random tokens, stored hashed) |
-| `rest/` | `Controller`: JSON only, bearer-token auth except for `$noAuthActions`, `validate($model, $data)`. `ActiveController`: index/view/create/update/delete for one model, with `<resource>:read`/`:write` permissions, a `scope()` hook, pagination (`page`, `limit` ≤ 100), `sort=-name,id`, and a search model. `Serializer`: lists as `{items, total, _meta}` |
-| `base/` | `SearchModel`: `q` (text search, `unaccentLike()` ignores case and accents), `fields`/`expand` checked against the model, filters in `applyFilters()` |
-| `db/` | `ActiveRecord`: behaviors chosen by column (below). `ActiveQuery`: `notDeleted()`, `onlyDeleted()`. `Migration`: `timestampColumns()`, `blameColumns()`, `softDeleteColumns()`, `versionColumns()` |
-| `behaviors/` | `SoftDeleteBehavior`, `AuditLogBehavior` (to `audit_log`), `BooleanTypecastBehavior` |
+| `rest/` | `Controller`: JSON only, bearer-token auth except for `$noAuthActions`, `validate($model, $data)`. `ActiveController`: index/view/create/update/delete for one model, with `<resource>:read`/`:write` permissions, a `scope()` hook, pagination (`page`, `limit` ≤ 100), `sort=-name,id`, a search model, and `clone` when `$cloneable` is on. `CloneAction`: `POST /<resource>/{id}/clone`. `Serializer`: lists as `{items, total, _meta}` |
+| `base/` | `SearchModel`: `q` (text search, `unaccentLike()` ignores case and accents), `fields`/`expand` checked against the model, filters in `applyFilters()`, and `deleted=only\|with` when a subclass sets `$deletedFilter` |
+| `db/` | `ActiveRecord`: behaviors chosen by column (below). `ActiveQuery`: `notDeleted()`, `onlyDeleted()`, `filterDeleted()`. `Migration`: `timestampColumns()`, `blameColumns()`, `softDeleteColumns()`, `versionColumns()`, `positionColumn()`, `addPositionConstraint()` |
+| `behaviors/` | `SoftDeleteBehavior`, `AuditLogBehavior` (to `audit_log`), `BooleanTypecastBehavior`, `CloneableBehavior` (copy a record and what it owns), `PositionBehavior` (a 1..n order per group) |
 | `exceptions/` | `ProblemCode` (an error code enum: the problem's `code` and default message), `ErrorCode` (the core's codes), `ApiException` (any status with a code), `ValidationException` (422), `StaleRecordException` (409) |
 | `web/` | `ResponseHandler` (every error as problem details), `RequestLogBehavior` (one log line per request), `CurrentUser` |
 | `components/`, `log/` | `RequestId` (`X-Request-ID`), `JsonStreamTarget` (JSON lines on stderr) |
@@ -67,6 +67,26 @@ Generate a model with Gii, `./yii gii/model --tableName=project --modelClass=Pro
 | `deleted_at` | `delete()` sets it instead of deleting; `forceDelete()` deletes; `restore()` through the `softDelete` behavior |
 | `version` | Optimistic locking: an update with an old `version` fails, and the API answers 409 |
 | (any) | Every insert, update and delete is written to `audit_log`, unless the model sets `protected static bool $audited = false` |
+
+### Copying and ordering records
+
+Two behaviors a model attaches itself, in `behaviors()`:
+
+```php
+public function behaviors(): array
+{
+    return [
+        ...parent::behaviors(),
+        // $step->moveFirst(), or a PATCH {"position": 1}: the other steps of the checklist shift.
+        'position' => ['class' => PositionBehavior::class, 'groupAttributes' => ['checklist_id']],
+        // $step->cloneRecord(['name' => 'Copy']): the step and its notes, in one transaction.
+        'cloneable' => ['class' => CloneableBehavior::class, 'relations' => ['notes']],
+    ];
+}
+```
+
+- **`PositionBehavior`** keeps `position` as 1..n within each group: a new row goes where it asks or last; a saved `position` moves it, shifting the rows in between; a delete closes the gap. Its column is `$this->positionColumn()` in the migration, with `$this->addPositionConstraint('{{%step}}', ['checklist_id'])` (unique, checked at commit) to catch any duplicate. Each change runs in a transaction with an advisory lock on the group. Rows it shifts don't get a new `version`.
+- **`CloneableBehavior`** copies the columns (not the primary key, timestamps, blame, `deleted_at`, `version`, the position, or `$except`) and the records of each relation in `$relations`, which must point at this record's key. Related records with their own behavior bring theirs. An invalid copy throws a 422 and saves nothing. On the API, set `public bool $cloneable = true;` on the controller and add `'extraPatterns' => ['POST {id}/clone' => 'clone']` to its route: it needs `<resource>:write`, takes the copy's changes in the body, and answers 201.
 
 ### Errors
 
