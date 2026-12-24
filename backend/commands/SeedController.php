@@ -42,7 +42,7 @@ final class SeedController extends Controller
 
             return ExitCode::OK;
         }
-        if (User::findByEmail($email) instanceof \app\domain\users\User) {
+        if (User::findByEmail($email) instanceof User) {
             $this->stdout("{$email} already exists.\n");
 
             return ExitCode::OK;

@@ -75,7 +75,7 @@ final class UserService extends Component
     public function resendConfirmation(string $email): void
     {
         $user = User::findByEmail($email);
-        if (!$user instanceof \app\domain\users\User || $user->status !== UserStatus::Inactive->value) {
+        if (!$user instanceof User || $user->status !== UserStatus::Inactive->value) {
             return;
         }
         $token = $this->newConfirmationToken($user);
@@ -91,7 +91,7 @@ final class UserService extends Component
     public function authenticate(string $email, string $password): User
     {
         $user = User::findByEmail($email);
-        if (!$user instanceof \app\domain\users\User) {
+        if (!$user instanceof User) {
             // Spend the time a password check takes, so response times don't tell who exists.
             $this->security()->validatePassword($password, '$2y$13$' . str_repeat('a', 53));
 
@@ -118,7 +118,7 @@ final class UserService extends Component
     public function requestPasswordReset(string $email): void
     {
         $user = User::findByEmail($email);
-        if (!$user instanceof \app\domain\users\User || $user->status === UserStatus::Disabled->value) {
+        if (!$user instanceof User || $user->status === UserStatus::Disabled->value) {
             return;
         }
         $token = OpaqueToken::generate();

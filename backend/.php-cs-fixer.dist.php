@@ -24,6 +24,8 @@ return new Config()
         'no_unused_imports' => true,
         'ordered_imports' => ['imports_order' => ['class', 'function', 'const'], 'sort_algorithm' => 'alpha'],
         'global_namespace_import' => ['import_classes' => true, 'import_functions' => false, 'import_constants' => false],
+        // Imports the fully qualified names Rector writes (\app\domain\users\User in code).
+        'fully_qualified_strict_types' => ['import_symbols' => true],
         'single_quote' => true,
         'no_superfluous_phpdoc_tags' => ['allow_mixed' => true],
         'phpdoc_trim' => true,

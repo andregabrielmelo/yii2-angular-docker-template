@@ -3,6 +3,9 @@
 
 declare(strict_types=1);
 
+use yii\console\Application;
+use yii\helpers\ArrayHelper;
+
 /*
  * The console entry point: ./yii migrate, ./yii help, ...
  * In development, run it in the api container: docker compose exec api ./yii <command>
@@ -13,9 +16,9 @@ require __DIR__ . '/config/constants.php';
 require __DIR__ . '/vendor/yiisoft/yii2/Yii.php';
 require __DIR__ . '/config/bootstrap.php';
 
-$config = yii\helpers\ArrayHelper::merge(
+$config = ArrayHelper::merge(
     require __DIR__ . '/config/common.php',
     require __DIR__ . '/config/console.php',
 );
 
-exit(new yii\console\Application($config)->run());
+exit(new Application($config)->run());

@@ -9,6 +9,7 @@ use app\core\db\ActiveQuery;
 use app\domain\users\Role;
 use app\domain\users\User;
 use app\domain\users\UserStatus;
+use yii\db\Query;
 
 /**
  * The users list: `q` searches name and email; filters `status` and `role`.
@@ -44,7 +45,7 @@ final class UserSearch extends SearchModel
         $query->andFilterWhere(['status' => $this->status]);
         if (\is_string($this->role) && $this->role !== '') {
             // auth_assignment.user_id is text (Yii's schema).
-            $query->andWhere(['in', 'CAST(id AS varchar)', new \yii\db\Query()
+            $query->andWhere(['in', 'CAST(id AS varchar)', new Query()
                 ->select('user_id')
                 ->from('{{%auth_assignment}}')
                 ->where(['item_name' => $this->role])]);

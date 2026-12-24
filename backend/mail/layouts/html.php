@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 /**
- * @var yii\web\View $this
- * @var yii\mail\MessageInterface $message
+ * @var View $this
+ * @var MessageInterface $message
  * @var string $content
  */
 
 use yii\helpers\Html;
+use yii\mail\MessageInterface;
+use yii\web\View;
 
 ?>
 <?php $this->beginPage() ?>

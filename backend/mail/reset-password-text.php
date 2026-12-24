@@ -1,9 +1,10 @@
 <?php
 
 declare(strict_types=1);
+use app\domain\users\User;
 
 /**
- * @var app\domain\users\User $user
+ * @var User $user
  * @var string $url
  */
 echo Yii::t('app', 'Hello {name},', ['name' => $user->name]), "\n\n";

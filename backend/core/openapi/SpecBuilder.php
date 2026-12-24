@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\core\openapi;
 
+use OpenApi\Annotations\OpenApi;
 use OpenApi\Generator;
 use Psr\Log\AbstractLogger;
 use RuntimeException;
@@ -43,7 +44,7 @@ final class SpecBuilder
         $openApi = new Generator($logger)
             ->setVersion('3.1.0')
             ->generate([$root . '/controllers', $root . '/modules', $root . '/core/openapi', $root . '/domain']);
-        if ($logger->problems !== [] || !$openApi instanceof \OpenApi\Annotations\OpenApi) {
+        if ($logger->problems !== [] || !$openApi instanceof OpenApi) {
             throw new RuntimeException("The OpenAPI attributes have problems:\n- " . implode("\n- ", $logger->problems));
         }
 

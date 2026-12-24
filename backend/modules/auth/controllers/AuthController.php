@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace app\modules\auth\controllers;
 
+use app\core\auth\IssuedRefreshToken;
 use app\core\auth\JwtIssuer;
 use app\core\auth\RefreshCookie;
 use app\core\auth\RefreshTokenService;
+use app\core\auth\Rotation;
 use app\core\exceptions\ApiException;
 use app\core\filters\RateLimitFilter;
 use app\core\filters\RequireJsonFilter;
@@ -193,15 +195,15 @@ final class AuthController extends Controller
         $fromBody = $this->request()->getBodyParam('refresh_token');
         $token = \is_string($fromBody) && $fromBody !== '' ? $fromBody : $this->cookie()->read($this->request());
         $rotation = $token === null ? null : $this->refreshTokens()->rotate($token, $this->request()->getUserAgent(), $this->request()->getUserIP());
-        $user = $rotation instanceof \app\core\auth\Rotation ? User::findIdentity($rotation->userId) : null;
-        if (!$rotation instanceof \app\core\auth\Rotation || !$user instanceof \app\domain\users\User) {
+        $user = $rotation instanceof Rotation ? User::findIdentity($rotation->userId) : null;
+        if (!$rotation instanceof Rotation || !$user instanceof User) {
             $this->cookie()->clear($this->response());
 
             throw new ApiException(401, AuthError::SessionExpired);
         }
 
         $result = $this->accessToken($user);
-        if ($rotation->next instanceof \app\core\auth\IssuedRefreshToken) {
+        if ($rotation->next instanceof IssuedRefreshToken) {
             if (\is_string($fromBody) && $fromBody !== '') {
                 $result['refresh_token'] = $rotation->next->value;
                 $result['refresh_expires_at'] = $rotation->next->expiresAt->format(DATE_ATOM);
