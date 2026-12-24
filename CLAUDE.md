@@ -8,7 +8,7 @@ A project template: an **Angular** frontend and a **Yii2 REST API** (PHP) on **P
 
 [`PLAN.md`](PLAN.md) records how the template was built: where each part comes from (the Cartly frontend, yii2-app-advanced, forecho/yii2-rest-api, seonsfenix's `api/core`), the settled decisions (section 1), the target layout (section 2) and the build order (section 10). The decisions themselves live in [`docs/adr/`](docs/adr/README.md): a new or changed decision gets an ADR.
 
-**Current state: the template is complete (phases 1 to 9).** The development stack runs `db`, `mailpit`, the Yii2 API (`api` + `nginx`) and the Angular dev server (`frontend`, ported from Cartly): the `common/core` layer (problem-details errors, request IDs and JSON logs, base `ActiveRecord`/`ActiveController`/`SearchModel`, JWT and refresh tokens), auth (`/api/auth/*`) and users (`/api/users`, `/api/users/me`) with roles and permissions, all covered by Codeception tests, and described by `backend/openapi/openapi.json` (OpenAPI 3.1, browsable at `/api/docs` in development); the Angular app at <http://localhost:4200> covers sign-in and the account pages, the profile and the users admin. Production runs `deploy/compose.prod.yaml` (images: `backend/docker/Dockerfile` target `prod`, `frontend/Dockerfile` target `web`), checked end to end by `scripts/smoke-test.sh`. CI is in `.github/` (below). [`docs/`](docs/README.md) has getting started, the step-by-step feature guide and the ADRs; [`USAGE.md`](USAGE.md) every command; `scripts/rename-template.sh` turns a copy into a named project.
+**Current state: the template is complete (phases 1 to 9).** The development stack runs `db`, `mailpit`, the Yii2 API (`api` + `nginx`) and the Angular dev server (`frontend`, ported from Cartly): the `core` layer (problem-details errors, request IDs and JSON logs, base `ActiveRecord`/`ActiveController`/`SearchModel`, JWT and refresh tokens), auth (`/api/auth/*`) and users (`/api/users`, `/api/users/me`) with roles and permissions, all covered by Codeception tests, and described by `backend/openapi/openapi.json` (OpenAPI 3.1, browsable at `/api/docs` in development); the Angular app at <http://localhost:4200> covers sign-in and the account pages, the profile and the users admin. Production runs `deploy/compose.prod.yaml` (images: `backend/docker/Dockerfile` target `prod`, `frontend/Dockerfile` target `web`), checked end to end by `scripts/smoke-test.sh`. CI is in `.github/` (below). [`docs/`](docs/README.md) has getting started, the step-by-step feature guide and the ADRs; [`USAGE.md`](USAGE.md) every command; `scripts/rename-template.sh` turns a copy into a named project.
 
 ## Commands
 
@@ -23,8 +23,8 @@ docker compose exec api composer test         # migrate the test database, then 
 docker compose exec api composer openapi      # rewrite backend/openapi/openapi.json after changing an endpoint; commit it
 docker compose exec api vendor/bin/codecept run Functional ActiveControllerCest   # one suite or test
 docker compose exec api ./yii migrate         # also runs when the api container starts
-docker compose exec api ./yii migrate/create 'console\migrations\CreatePostTable'   # a table with the core columns
-docker compose exec api ./yii gii/model --tableName=post --modelClass=Post --ns='common\domain\posts'
+docker compose exec api ./yii migrate/create 'app\migrations\CreatePostTable'   # a table with the core columns
+docker compose exec api ./yii gii/model --tableName=post --modelClass=Post --ns='app\domain\posts'
 docker compose exec api ./yii rbac/sync       # write the Role/Permission enums to the RBAC tables (also on start)
 docker compose exec api ./yii seed/admin      # create the admin from ADMIN_EMAIL/ADMIN_PASSWORD when missing (also on start)
 docker compose exec db psql -U app app        # a psql shell (app_test for the test database)
@@ -41,7 +41,7 @@ scripts/smoke-test.sh             # build the production images, start deploy/co
 - `frontend/`: the Angular app, ported from Cartly's (`core/`, `shared/`, `features/<feature>/`). [`frontend/README.md`](frontend/README.md) describes the layout, the session and the error handling. Node commands run in the `frontend` container (or on the host with Node 24); `node_modules` is a Compose volume.
 - `docs/`: getting started, [Adding a feature, step by step](docs/adding-a-feature.md) (follow it for new resources), the ADRs. `USAGE.md`: every command. `AGENTS.md`: the rules. `scripts/`: `smoke-test.sh`, and `rename-template.sh` (deletes itself once run).
 - `deploy/`: production. `compose.prod.yaml` (`web`, `api`, the one-shot `migrate`, `db`), `env.template` (every setting; required ones have no value), and [`deploy/README.md`](deploy/README.md) (first deploy, TLS, updates, backups). The `web` image's nginx config is in `frontend/docker/nginx/`.
-- `backend/`: the Yii2 API, layout after yii2-app-advanced: `api/` (web app), `common/` (shared config and the `core/` framework layer), `console/` (`./yii`, migrations), `docker/` (the PHP image, the dev nginx config). [`backend/README.md`](backend/README.md) describes each folder.
+- `backend/`: the Yii2 API, one application with a web and a console entry point (ADR 013): `config/`, `controllers/`, `modules/<feature>/`, `domain/<feature>/`, `core/` (the framework layer), `commands/`, `migrations/`, `mail/`, `web/`, `tests/`, `docker/` (the PHP image, the dev nginx config). [`backend/README.md`](backend/README.md) describes each folder.
 - PostgreSQL is pinned to major 18 (`postgres:18-alpine`); its data volume mounts `/var/lib/postgresql`, not `.../data`, as the 18+ images expect.
 
 ## Rules

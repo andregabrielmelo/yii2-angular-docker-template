@@ -2,6 +2,14 @@
 
 Releases follow [Semantic Versioning](https://semver.org/); each is a `release/<version>` (or, for a fix, `hotfix/<version>`) branch merged into `main` and tagged `v<version>`.
 
+## Unreleased
+
+- **Breaking: the backend is one Yii application** ([ADR 013](docs/adr/013-one-yii-application.md)). `api/`, `common/` and `console/` are gone. In their place are `config/` (`common.php`, `web.php`, `console.php`), `controllers/`, `modules/`, `domain/`, `core/` (now with `openapi/`), `commands/`, `migrations/` (templates in `migrations/templates/`), `mail/`, `web/` and one `runtime/`. Every class moved to the `app\` namespace. To keep an existing database, rename its migration history once:
+
+  ```sql
+  UPDATE migration SET version = replace(version, 'console\migrations\', 'app\migrations\') WHERE version LIKE 'console%';
+  ```
+
 ## 0.1.1 (2026-12-24)
 
 Fixes for what failed on the first CI run on GitHub.

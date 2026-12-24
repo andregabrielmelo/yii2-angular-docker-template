@@ -8,7 +8,7 @@ A version in every URL (`/api/v1/users`) costs a prefix and a decision on every 
 
 ## Decision
 
-Routes have no version: `/api/users`. When an endpoint needs an incompatible change that existing clients can't follow, its new version gets a `v2` prefix of its own in `api/config/routes.php`, next to the old route.
+Routes have no version: `/api/users`. When an endpoint needs an incompatible change that existing clients can't follow, its new version gets a `v2` prefix of its own in `config/routes.php`, next to the old route.
 
 ## Consequences
 

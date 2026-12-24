@@ -33,6 +33,8 @@ Left out of the template (Seons-specific or heavy): the company/membership tenan
 
 ## 2. Repository layout
 
+> Since 0.2.0 the backend is one application (`config/`, `controllers/`, `modules/`, `domain/`, `core/`, `commands/`, `migrations/`, `web/`), not the `api/`, `common/` and `console/` split below: see [ADR 013](docs/adr/013-one-yii-application.md). The paths in this plan are as it was built.
+
 ```
 yii2-angular-docker-template/
 ├── backend/

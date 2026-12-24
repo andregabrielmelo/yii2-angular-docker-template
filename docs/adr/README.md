@@ -16,5 +16,6 @@ Each record is one decision: the situation, what was decided, and what follows f
 | [010](010-configuration-from-the-environment.md) | Configuration only from environment variables | Accepted |
 | [011](011-committed-openapi-and-generated-types.md) | A committed OpenAPI description and generated frontend types | Accepted |
 | [012](012-docker-compose-everywhere.md) | Docker Compose for development and production | Accepted |
+| [013](013-one-yii-application.md) | One Yii application, with a web and a console entry point | Accepted |
 
 A new record copies the shape of these (Status, Context, Decision, Consequences), takes the next number, and is added to this table.
