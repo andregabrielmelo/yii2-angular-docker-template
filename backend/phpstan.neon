@@ -4,24 +4,29 @@ parameters:
     level: 8
 
     paths:
-        - api
-        - common
-        - console
+        - commands
+        - config
+        - controllers
+        - core
+        - domain
+        - mail
+        - migrations
+        - modules
         - tests
+        - web
         - yii
 
     excludePaths:
         analyse:
-            - api/runtime
-            - api/web/assets
-            - console/runtime
+            - runtime
+            - web/assets
             - tests/_output
             - tests/Support/_generated
 
     bootstrapFiles:
         - phpstan-bootstrap.php
 
-    # Set from the environment at runtime (common/config/constants.php): either branch can run.
+    # Set from the environment at runtime (config/constants.php): either branch can run.
     dynamicConstantNames:
         - YII_DEBUG
         - YII_ENV

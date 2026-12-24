@@ -8,7 +8,7 @@ use tests\Support\App\TestItem;
 use tests\Support\FunctionalTester;
 
 /**
- * The CRUD endpoints of common\core\rest\ActiveController, on /api/test-items.
+ * The CRUD endpoints of app\core\rest\ActiveController, on /api/test-items.
  */
 final class ActiveControllerCest
 {

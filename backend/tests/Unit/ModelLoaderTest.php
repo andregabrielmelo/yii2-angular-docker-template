@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace tests\Unit;
 
+use app\core\helpers\ModelLoader;
 use Codeception\Test\Unit;
-use common\core\helpers\ModelLoader;
 use tests\Support\App\TestItem;
 use tests\Support\App\TestTag;
 use yii\web\BadRequestHttpException;

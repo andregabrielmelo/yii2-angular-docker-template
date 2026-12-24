@@ -68,7 +68,7 @@ final class ActiveRecordTest extends Unit
         $this->assertNotNull(TestItem::findOne($item->id), 'find() itself does not filter');
 
         $softDelete = $item->getBehavior('softDelete');
-        $this->assertInstanceOf(\common\core\behaviors\SoftDeleteBehavior::class, $softDelete);
+        $this->assertInstanceOf(\app\core\behaviors\SoftDeleteBehavior::class, $softDelete);
         $this->assertSame(1, $softDelete->restore());
         $this->assertNotNull(TestItem::find()->notDeleted()->andWhere(['id' => $item->id])->one());
     }

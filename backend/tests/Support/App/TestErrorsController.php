@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace tests\Support\App;
 
-use common\core\rest\Controller;
+use app\core\rest\Controller;
 use Override;
 use yii\base\DynamicModel;
 use yii\di\Instance;

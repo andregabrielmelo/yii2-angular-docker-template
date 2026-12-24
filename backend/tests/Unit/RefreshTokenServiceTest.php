@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace tests\Unit;
 
+use app\core\auth\OpaqueToken;
+use app\core\auth\RefreshToken;
+use app\core\auth\RefreshTokenService;
+use app\domain\users\User;
+use app\domain\users\UserStatus;
 use Codeception\Test\Unit;
-use common\core\auth\OpaqueToken;
-use common\core\auth\RefreshToken;
-use common\core\auth\RefreshTokenService;
-use common\domain\users\User;
-use common\domain\users\UserStatus;
 use tests\Support\FrozenClock;
 
 final class RefreshTokenServiceTest extends Unit

@@ -26,9 +26,12 @@
     },
     "autoload": {
         "psr-4": {
-            "api\\": "api/",
-            "common\\": "common/",
-            "console\\": "console/"
+            "app\\commands\\": "commands/",
+            "app\\controllers\\": "controllers/",
+            "app\\core\\": "core/",
+            "app\\domain\\": "domain/",
+            "app\\migrations\\": "migrations/",
+            "app\\modules\\": "modules/"
         }
     },
     "autoload-dev": {

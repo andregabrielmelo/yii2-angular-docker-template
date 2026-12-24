@@ -975,7 +975,7 @@
                 ],
                 "properties": {
                     "items": {
-                        "description": "A page of users (common\\core\\rest\\Serializer's list shape).",
+                        "description": "A page of users (app\\core\\rest\\Serializer's list shape).",
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/User"
@@ -999,7 +999,7 @@
                 ],
                 "properties": {
                     "totalCount": {
-                        "description": "The `_meta` of a list response (common\\\\core\\\\rest\\\\Serializer).",
+                        "description": "The `_meta` of a list response (app\\\\core\\\\rest\\\\Serializer).",
                         "type": "integer"
                     },
                     "pageCount": {
@@ -1027,7 +1027,7 @@
                 ],
                 "properties": {
                     "type": {
-                        "description": "The body of every error response (common\\\\core\\\\web\\\\ResponseHandler).",
+                        "description": "The body of every error response (app\\\\core\\\\web\\\\ResponseHandler).",
                         "type": "string",
                         "example": "about:blank"
                     },

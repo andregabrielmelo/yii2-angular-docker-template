@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace tests\Support\App;
 
-use common\core\base\SearchModel;
-use common\core\db\ActiveQuery;
+use app\core\base\SearchModel;
+use app\core\db\ActiveQuery;
 
 /**
  * @extends SearchModel<TestItem>

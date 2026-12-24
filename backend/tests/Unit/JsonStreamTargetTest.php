@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace tests\Unit;
 
+use app\core\log\JsonStreamTarget;
 use Codeception\Test\Unit;
-use common\core\log\JsonStreamTarget;
 use RuntimeException;
 use yii\log\Logger;
 

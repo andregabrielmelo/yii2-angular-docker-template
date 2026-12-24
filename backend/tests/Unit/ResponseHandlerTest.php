@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace tests\Unit;
 
+use app\core\exceptions\StaleRecordException;
+use app\core\exceptions\ValidationException;
+use app\core\web\ResponseHandler;
 use Codeception\Test\Unit;
-use common\core\exceptions\StaleRecordException;
-use common\core\exceptions\ValidationException;
-use common\core\web\ResponseHandler;
 use RuntimeException;
 use Throwable;
 use yii\base\Event;

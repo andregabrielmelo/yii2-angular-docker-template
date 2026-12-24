@@ -398,13 +398,13 @@ export interface components {
     };
     CurrentUser: WithRequired<components['schemas']['User'], 'role' | 'permissions'>;
     UserPage: {
-      /** @description A page of users (common\core\rest\Serializer's list shape). */
+      /** @description A page of users (app\core\rest\Serializer's list shape). */
       items: components['schemas']['User'][];
       total: number;
       _meta: components['schemas']['PageMeta'];
     };
     PageMeta: {
-      /** @description The `_meta` of a list response (common\\core\\rest\\Serializer). */
+      /** @description The `_meta` of a list response (app\\core\\rest\\Serializer). */
       totalCount: number;
       pageCount: number;
       /** @description From 1. */
@@ -414,7 +414,7 @@ export interface components {
     /** @description RFC 9457 problem details: every error response. */
     ProblemDetails: {
       /**
-       * @description The body of every error response (common\\core\\web\\ResponseHandler).
+       * @description The body of every error response (app\\core\\web\\ResponseHandler).
        * @example about:blank
        */
       type: string;
