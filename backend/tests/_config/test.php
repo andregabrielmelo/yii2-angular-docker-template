@@ -49,6 +49,7 @@ return ArrayHelper::merge(
                         'prefix' => 'api',
                         'pluralize' => false,
                         'controller' => ['test-items' => 'test-items'],
+                        'extraPatterns' => ['POST {id}/clone' => 'clone'],
                     ],
                     'GET api/test-errors/<action:[\w-]+>' => 'test-errors/<action>',
                     'POST api/test-errors/<action:[\w-]+>' => 'test-errors/<action>',

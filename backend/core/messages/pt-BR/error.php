@@ -22,6 +22,7 @@ return [
     'The request could not be completed.' => 'Não foi possível concluir a solicitação.',
     'This account is disabled.' => 'Esta conta está desativada.',
     'This email address is already in use.' => 'Este endereço de email já está em uso.',
+    'This item can\'t be copied.' => 'Este item não pode ser copiado.',
     'This link is invalid or has expired.' => 'Este link é inválido ou expirou.',
     'Too many attempts. Wait a few minutes and try again.' => 'Tentativas demais. Aguarde alguns minutos e tente novamente.',
     'Unknown name in {attribute}: {name}.' => 'Nome desconhecido em {attribute}: {name}.',

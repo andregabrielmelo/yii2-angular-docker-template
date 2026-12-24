@@ -7,6 +7,7 @@ namespace app\core\db;
 use app\core\behaviors\AuditLogBehavior;
 use app\core\behaviors\BooleanTypecastBehavior;
 use app\core\behaviors\SoftDeleteBehavior;
+use app\core\behaviors\TransactionalBehavior;
 use app\core\web\CurrentUser;
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -118,6 +119,25 @@ abstract class ActiveRecord extends \yii\db\ActiveRecord
         }
 
         return $behaviors;
+    }
+
+    /**
+     * Also true for every operation when a TransactionalBehavior is attached.
+     *
+     * @param int $operation one of the OP_ constants
+     */
+    public function isTransactional($operation): bool
+    {
+        if ((bool) parent::isTransactional($operation)) {
+            return true;
+        }
+        foreach ($this->getBehaviors() as $behavior) {
+            if ($behavior instanceof TransactionalBehavior) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function optimisticLock(): ?string

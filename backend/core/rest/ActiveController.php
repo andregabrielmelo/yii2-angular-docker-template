@@ -32,6 +32,8 @@ use yii\web\User;
  * - Permissions: `<resource>:read` for index and view, `<resource>:write` for the rest
  *   (permissionActions() changes the mapping). Without a $resource every action is forbidden.
  * - scope(): narrows every query (list and single item), the place for ownership or tenancy.
+ * - $cloneable: adds `clone` (POST /<resource>/{id}/clone, CloneAction), for a model with a
+ *   CloneableBehavior; its route needs `'extraPatterns' => ['POST {id}/clone' => 'clone']`.
  *
  * @template T of ActiveRecord
  */
@@ -48,6 +50,9 @@ abstract class ActiveController extends Controller
 
     /** The permission prefix: `users` gives users:read and users:write. */
     public ?string $resource = null;
+
+    /** Whether to add the clone action (the model needs a CloneableBehavior). */
+    public bool $cloneable = false;
 
     public string $createScenario = Model::SCENARIO_DEFAULT;
     public string $updateScenario = Model::SCENARIO_DEFAULT;
@@ -71,7 +76,7 @@ abstract class ActiveController extends Controller
     {
         $common = ['modelClass' => $this->modelClass, 'checkAccess' => $this->checkAccess(...)];
 
-        return [
+        $actions = [
             'index' => [
                 'class' => IndexAction::class,
                 ...$common,
@@ -88,6 +93,16 @@ abstract class ActiveController extends Controller
             'delete' => ['class' => DeleteAction::class, ...$common, 'findModel' => $this->findModel(...)],
             'options' => ['class' => OptionsAction::class],
         ];
+        if ($this->cloneable) {
+            $actions['clone'] = [
+                'class' => CloneAction::class,
+                ...$common,
+                'scenario' => $this->createScenario,
+                'findModel' => $this->findModel(...),
+            ];
+        }
+
+        return $actions;
     }
 
     public function prepareDataProvider(IndexAction $action): ActiveDataProvider
@@ -171,6 +186,7 @@ abstract class ActiveController extends Controller
             'create' => 'write',
             'update' => 'write',
             'delete' => 'write',
+            'clone' => 'write',
         ];
     }
 
@@ -210,6 +226,7 @@ abstract class ActiveController extends Controller
             'create' => ['POST'],
             'update' => ['PUT', 'PATCH'],
             'delete' => ['DELETE'],
+            'clone' => ['POST'],
         ];
     }
 }

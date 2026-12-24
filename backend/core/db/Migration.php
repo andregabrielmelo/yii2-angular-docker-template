@@ -57,6 +57,34 @@ abstract class Migration extends \yii\db\Migration
     }
 
     /**
+     * position: a row's place in its group, kept by PositionBehavior (null while soft-deleted).
+     */
+    protected function positionColumn(): ColumnSchemaBuilder
+    {
+        return $this->integer()->null();
+    }
+
+    /**
+     * A unique (group columns..., position) constraint, checked when the transaction commits:
+     * PositionBehavior shifts rows one statement at a time, so positions can repeat in between.
+     * Group columns should be NOT NULL (two NULLs are never equal to a unique constraint).
+     *
+     * @param list<string> $groupColumns
+     */
+    protected function addPositionConstraint(string $table, array $groupColumns, string $column = 'position'): void
+    {
+        $db = $this->getDb();
+        $columns = array_map($db->quoteColumnName(...), [...$groupColumns, $column]);
+        $name = $db->getSchema()->getRawTableName($table) . '_' . $column . '_key';
+        $this->execute(\sprintf(
+            'ALTER TABLE %s ADD CONSTRAINT %s UNIQUE (%s) DEFERRABLE INITIALLY DEFERRED',
+            $db->quoteTableName($table),
+            $db->quoteColumnName($name),
+            implode(', ', $columns),
+        ));
+    }
+
+    /**
      * version: optimistic locking.
      *
      * @return array<string, ColumnSchemaBuilder>

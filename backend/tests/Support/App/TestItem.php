@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace tests\Support\App;
 
+use app\core\behaviors\CloneableBehavior;
 use app\core\db\ActiveQuery;
 use app\core\db\ActiveRecord;
 
@@ -19,6 +20,10 @@ use app\core\db\ActiveRecord;
  * @property int|null $updated_by
  * @property string|null $deleted_at
  * @property-read list<TestTag> $tags
+ * @property-read TestDetail|null $detail
+ * @property-read list<TestStep> $steps
+ *
+ * @mixin CloneableBehavior
  */
 final class TestItem extends ActiveRecord
 {
@@ -35,6 +40,14 @@ final class TestItem extends ActiveRecord
             [['active'], 'boolean'],
             [['secret_token'], 'string', 'max' => 100],
             [['version'], 'integer'],
+        ];
+    }
+
+    public function behaviors(): array
+    {
+        return [
+            ...parent::behaviors(),
+            'cloneable' => ['class' => CloneableBehavior::class, 'relations' => ['tags', 'detail', 'steps']],
         ];
     }
 
@@ -61,5 +74,23 @@ final class TestItem extends ActiveRecord
     {
         /** @var ActiveQuery<TestTag> */
         return $this->hasMany(TestTag::class, ['item_id' => 'id']);
+    }
+
+    /**
+     * @return ActiveQuery<TestDetail>
+     */
+    public function getDetail(): ActiveQuery
+    {
+        /** @var ActiveQuery<TestDetail> */
+        return $this->hasOne(TestDetail::class, ['item_id' => 'id']);
+    }
+
+    /**
+     * @return ActiveQuery<TestStep>
+     */
+    public function getSteps(): ActiveQuery
+    {
+        /** @var ActiveQuery<TestStep> */
+        return $this->hasMany(TestStep::class, ['item_id' => 'id'])->orderBy(['position' => SORT_ASC]);
     }
 }
