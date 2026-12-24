@@ -12,8 +12,8 @@ docker compose exec api composer openapi        # write openapi/openapi.json fro
 docker compose exec api composer cs:fix         # fix code style (PHP-CS-Fixer, PER-CS)
 docker compose exec api composer rector:fix     # apply Rector's changes
 docker compose exec api ./yii migrate           # apply migrations (also done when the container starts)
-docker compose exec api ./yii migrate/create 'console\migrations\CreatePostTable'   # a table with the core columns
-docker compose exec api ./yii gii/model --tableName=post --modelClass=Post --ns='common\domain\posts'
+docker compose exec api ./yii migrate/create 'app\migrations\CreatePostTable'   # a table with the core columns
+docker compose exec api ./yii gii/model --tableName=post --modelClass=Post --ns='app\domain\posts'
 docker compose exec api ./yii rbac/sync         # write the Role and Permission enums to the RBAC tables
 docker compose exec api ./yii seed/admin        # create the admin (ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME) when missing
 docker compose exec api ./yii token/prune       # delete expired and revoked refresh tokens (daily in production)
@@ -23,26 +23,33 @@ docker compose exec api ./yii token/prune       # delete expired and revoked ref
 
 | Folder | What goes there |
 | --- | --- |
-| `api/` | The web application: `config/` (`main.php`, `routes.php`), `controllers/`, `modules/<feature>/` (`auth`, `users`: `controllers/`, `requests/` input models, `searches/`); `web/index.php` is its entry point |
-| `common/` | What every application shares: `config/` (`main.php`: db, cache, mailer, log, i18n, auth; `params.php`), `core/` (the generic framework layer, below), `domain/<feature>/` (models, services and enums of a feature: `users/`), `mail/` (email views) |
-| `console/` | The console application (`./yii`): `config/`, `controllers/` (`rbac`, `seed`, `token`), `migrations/` (namespaced, `console\migrations\M<yymmddhhmmss><Name>`) |
+| `config/` | `common.php` (shared by both applications: db, cache, mailer, log, i18n, auth), `web.php` (the API), `console.php` (`./yii`), `routes.php`, `params.php`, `gii.php`; `constants.php` and `bootstrap.php` run before either application |
+| `controllers/` | The API's own controllers (`site`, `docs`) |
+| `modules/<feature>/` | A feature's web code (`auth`, `users`): `controllers/`, `requests/` input models, `searches/`, `resources/` |
+| `domain/<feature>/` | A feature's models, services and enums (`users/`), used by the API and the console alike |
+| `core/` | The generic framework layer (below), including `openapi/` (the spec builder and its shared schemas) |
+| `commands/` | The console's controllers (`./yii openapi`, `rbac`, `seed`, `token`) |
+| `migrations/` | Namespaced migrations (`app\migrations\M<yymmddhhmmss><Name>`); `templates/` holds what `./yii migrate/create` writes |
+| `mail/` | Email views |
+| `web/` | `index.php`, the API's entry point (`yii` is the console's) |
+| `runtime/` | Logs, caches and the debug panel's data (not committed) |
 | `tests/` | Codeception: `Unit/`, `Functional/`, and `Support/` (testers, test-only models and endpoints in `App/`, their tables in `Migrations/`) |
 | `openapi/` | `openapi.json`, the OpenAPI 3.1 description (generated; the frontend's types come from it) |
 | `docker/` | The PHP image (`Dockerfile`: targets `dev`, and `prod` for production), PHP and FPM settings, the dev entrypoint, the production `migrate.sh`, the dev nginx config |
 
-Classes autoload through Composer's PSR-4 map (`api\`, `common\`, `console\`, and `tests\` in development); the `@api`, `@common` and `@console` aliases (`common/config/bootstrap.php`) are for files. `common` never uses anything from `api` or `console`.
+One application, two entry points: `web/index.php` merges `config/common.php` with `config/web.php`, and `yii` merges it with `config/console.php` ([ADR 013](../docs/adr/013-one-yii-application.md)). Everything is in the `app\` namespace, autoloaded through Composer's PSR-4 map (`tests\` in development); `@app` is the backend folder. Code the console runs (`domain/`, `core/`) never uses web-only classes such as `Yii::$app->request`.
 
-## The core layer (`common/core`)
+## The core layer (`core`)
 
 Generic code every feature builds on. Nothing in it knows about a product.
 
 | Folder | What it gives you |
 | --- | --- |
 | `auth/` | `JwtIssuer` (access tokens), `RefreshTokenService` (rotation, reuse detection), `RefreshCookie`, `OpaqueToken` (random tokens, stored hashed) |
-| `rest/` | `Controller`: JSON only, bearer-token auth except for `$noAuthActions`, `validate($model, $data)`. `ActiveController`: index/view/create/update/delete for one model, with `<resource>:read`/`:write` permissions, a `scope()` hook, pagination (`page`, `limit` ≤ 100), `sort=-name,id`, and a search model. `Serializer`: lists as `{items, total, _meta}` |
-| `base/` | `SearchModel`: `q` (text search, `unaccentLike()` ignores case and accents), `fields`/`expand` checked against the model, filters in `applyFilters()` |
-| `db/` | `ActiveRecord`: behaviors chosen by column (below). `ActiveQuery`: `notDeleted()`, `onlyDeleted()`. `Migration`: `timestampColumns()`, `blameColumns()`, `softDeleteColumns()`, `versionColumns()` |
-| `behaviors/` | `SoftDeleteBehavior`, `AuditLogBehavior` (to `audit_log`), `BooleanTypecastBehavior` |
+| `rest/` | `Controller`: JSON only, bearer-token auth except for `$noAuthActions`, `validate($model, $data)`. `ActiveController`: index/view/create/update/delete for one model, with `<resource>:read`/`:write` permissions, a `scope()` hook, pagination (`page`, `limit` ≤ 100), `sort=-name,id`, a search model, and `clone` when `$cloneable` is on. `CloneAction`: `POST /<resource>/{id}/clone`. `Serializer`: lists as `{items, total, _meta}` |
+| `base/` | `SearchModel`: `q` (text search, `unaccentLike()` ignores case and accents), `fields`/`expand` checked against the model, filters in `applyFilters()`, and `deleted=only\|with` when a subclass sets `$deletedFilter` |
+| `db/` | `ActiveRecord`: behaviors chosen by column (below). `ActiveQuery`: `notDeleted()`, `onlyDeleted()`, `filterDeleted()`. `Migration`: `timestampColumns()`, `blameColumns()`, `softDeleteColumns()`, `versionColumns()`, `positionColumn()`, `addPositionConstraint()` |
+| `behaviors/` | `SoftDeleteBehavior`, `AuditLogBehavior` (to `audit_log`), `BooleanTypecastBehavior`, `CloneableBehavior` (copy a record and what it owns), `PositionBehavior` (a 1..n order per group) |
 | `exceptions/` | `ProblemCode` (an error code enum: the problem's `code` and default message), `ErrorCode` (the core's codes), `ApiException` (any status with a code), `ValidationException` (422), `StaleRecordException` (409) |
 | `web/` | `ResponseHandler` (every error as problem details), `RequestLogBehavior` (one log line per request), `CurrentUser` |
 | `components/`, `log/` | `RequestId` (`X-Request-ID`), `JsonStreamTarget` (JSON lines on stderr) |
@@ -51,7 +58,7 @@ Generic code every feature builds on. Nothing in it knows about a product.
 
 ### Models
 
-Generate a model with Gii, `./yii gii/model --tableName=project --modelClass=Project --ns='common\domain\projects'` (or the Model Generator at <http://localhost:8080/gii>): it extends `common\core\db\ActiveRecord`. Keep only the rules for what a client may set ([the feature guide](../docs/adding-a-feature.md), step 2). The base class looks at the table's columns:
+Generate a model with Gii, `./yii gii/model --tableName=project --modelClass=Project --ns='app\domain\projects'` (or the Model Generator at <http://localhost:8080/gii>): it extends `app\core\db\ActiveRecord`. Keep only the rules for what a client may set ([the feature guide](../docs/adding-a-feature.md), step 2). The base class looks at the table's columns:
 
 | Column(s) | Behavior |
 | --- | --- |
@@ -60,6 +67,26 @@ Generate a model with Gii, `./yii gii/model --tableName=project --modelClass=Pro
 | `deleted_at` | `delete()` sets it instead of deleting; `forceDelete()` deletes; `restore()` through the `softDelete` behavior |
 | `version` | Optimistic locking: an update with an old `version` fails, and the API answers 409 |
 | (any) | Every insert, update and delete is written to `audit_log`, unless the model sets `protected static bool $audited = false` |
+
+### Copying and ordering records
+
+Two behaviors a model attaches itself, in `behaviors()`:
+
+```php
+public function behaviors(): array
+{
+    return [
+        ...parent::behaviors(),
+        // $step->moveFirst(), or a PATCH {"position": 1}: the other steps of the checklist shift.
+        'position' => ['class' => PositionBehavior::class, 'groupAttributes' => ['checklist_id']],
+        // $step->cloneRecord(['name' => 'Copy']): the step and its notes, in one transaction.
+        'cloneable' => ['class' => CloneableBehavior::class, 'relations' => ['notes']],
+    ];
+}
+```
+
+- **`PositionBehavior`** keeps `position` as 1..n within each group: a new row goes where it asks or last; a saved `position` moves it, shifting the rows in between; a delete closes the gap. Its column is `$this->positionColumn()` in the migration, with `$this->addPositionConstraint('{{%step}}', ['checklist_id'])` (unique, checked at commit) to catch any duplicate. Each change runs in a transaction with an advisory lock on the group. Rows it shifts don't get a new `version`.
+- **`CloneableBehavior`** copies the columns (not the primary key, timestamps, blame, `deleted_at`, `version`, the position, or `$except`) and the records of each relation in `$relations`, which must point at this record's key. Related records with their own behavior bring theirs. An invalid copy throws a 422 and saves nothing. On the API, set `public bool $cloneable = true;` on the controller and add `'extraPatterns' => ['POST {id}/clone' => 'clone']` to its route: it needs `<resource>:write`, takes the copy's changes in the body, and answers 201.
 
 ### Errors
 
@@ -88,15 +115,15 @@ Requests carry an access token, `Authorization: Bearer <jwt>`: HS256 with `JWT_S
 
 `refresh` and `logout` only accept a JSON body (CSRF protection for the cookie). Clients that aren't browsers send `"client": "cli"` to `login` (or `change-password`) and get `refresh_token` in the body, then send it as `refresh_token` to `refresh` and `logout`.
 
-Users have one role (`common\domain\users\Role`: `admin`, `user`), each a set of permissions (`Permission`: `users:read`, `users:write`). `GET /api/users/me` returns the profile with `role` and `permissions`; `PATCH /api/users/me` changes the name. `/api/users` is the admin (users:read, users:write): list with `q`, `status`, `role`, `?expand=role,permissions`; create and update take `name`, `email`, `password`, `status`, `role`.
+Users have one role (`app\domain\users\Role`: `admin`, `user`), each a set of permissions (`Permission`: `users:read`, `users:write`). `GET /api/users/me` returns the profile with `role` and `permissions`; `PATCH /api/users/me` changes the name. `/api/users` is the admin (users:read, users:write): list with `q`, `status`, `role`, `?expand=role,permissions`; create and update take `name`, `email`, `password`, `status`, `role`.
 
 ### OpenAPI
 
 `openapi/openapi.json` describes every endpoint. It is generated from [swagger-php](https://zircote.github.io/swagger-php/) attributes and committed, so a change to the API shows up in review, and the frontend generates its types from it:
 
 - operations (`#[OA\Get]`, `#[OA\Post]`...) on the controller actions; for `ActiveController`, on the controller class;
-- shapes (`#[OA\Schema]`) on the models and request models, or on a class in `api/modules/<feature>/resources/` when the response is not a model;
-- the root, `ProblemDetails`, `PageMeta` and the shared responses and parameters in `api/openapi/` (`ref: Components::NOT_FOUND`, `ref: '#/components/parameters/page'`).
+- shapes (`#[OA\Schema]`) on the models and request models, or on a class in `modules/<feature>/resources/` when the response is not a model;
+- the root, `ProblemDetails`, `PageMeta` and the shared responses and parameters in `core/openapi/` (`ref: Components::NOT_FOUND`, `ref: '#/components/parameters/page'`).
 
 Run `composer openapi` after changing an endpoint. `composer check` fails when the file is out of date (and on any swagger-php warning); `OpenApiTest` fails when an action has no operation, or an operation reaches no action. In development the API reference is at <http://localhost:8080/api/docs> (Scalar), built live from the code.
 
@@ -106,9 +133,9 @@ The API logs JSON lines on stderr (`docker compose logs api`): one `request` lin
 
 ## Configuration
 
-Settings come only from environment variables, read with `common\core\helpers\Env` (`string`, `int`, `bool`, `list`). In development `compose.yaml` passes them to the container; a variable without a default is required, and the app refuses to start without it. There are no `*-local.php` files and no `.env` inside `backend/`.
+Settings come only from environment variables, read with `app\core\helpers\Env` (`string`, `int`, `bool`, `list`). In development `compose.yaml` passes them to the container; a variable without a default is required, and the app refuses to start without it. There are no `*-local.php` files and no `.env` inside `backend/`.
 
-`YII_ENV` (`dev`, `test`, `prod`) and `YII_DEBUG` come from the environment too (`common/config/constants.php`); without them the app runs as production. In `dev`, the debug panel (`/debug`) and Gii (`/gii`) are on.
+`YII_ENV` (`dev`, `test`, `prod`) and `YII_DEBUG` come from the environment too (`config/constants.php`); without them the app runs as production. In `dev`, the debug panel (`/debug`) and Gii (`/gii`) are on.
 
 ## Tests
 

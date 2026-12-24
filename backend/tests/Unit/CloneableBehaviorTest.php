@@ -1,0 +1,171 @@
+<?php
+
+declare(strict_types=1);
+
+namespace tests\Unit;
+
+use app\core\behaviors\CloneableBehavior;
+use app\core\behaviors\CloneEvent;
+use app\core\exceptions\ValidationException;
+use Codeception\Test\Unit;
+use tests\Support\App\TestDetail;
+use tests\Support\App\TestItem;
+use tests\Support\App\TestNote;
+use tests\Support\App\TestStep;
+use tests\Support\App\TestTag;
+use tests\Support\UnitTester;
+use yii\base\InvalidConfigException;
+
+final class CloneableBehaviorTest extends Unit
+{
+    protected UnitTester $tester;
+
+    public function testItCopiesTheColumnsButNotTheOnesTheBaseRecordFills(): void
+    {
+        $item = new TestItem(['name' => 'Checklist', 'active' => false, 'secret_token' => 'abc']);
+        $item->save();
+        $item->name = 'Checklist v2';
+        $item->save();
+
+        $copy = $item->cloneRecord(['name' => 'Checklist (copy)']);
+
+        $this->assertInstanceOf(TestItem::class, $copy);
+        $this->assertNotSame($item->id, $copy->id);
+        $this->assertSame('Checklist (copy)', $copy->name);
+        $this->assertFalse($copy->active);
+        $this->assertSame('abc', $copy->secret_token);
+        $this->assertSame(0, TestItem::findOne($copy->id)?->version);
+        $this->assertSame('Checklist v2', TestItem::findOne($item->id)?->name);
+    }
+
+    public function testItCopiesTheRecordsItOwnsAndTheirsInOrder(): void
+    {
+        $item = $this->itemWithEverything();
+
+        $copy = $item->cloneRecord();
+        $this->assertInstanceOf(TestItem::class, $copy);
+
+        $this->assertSame(['red', 'green'], array_column(TestTag::find()->where(['item_id' => $copy->id])->orderBy('id')->asArray()->all(), 'label'));
+        $this->assertSame('Details', TestDetail::findOne(['item_id' => $copy->id])?->body);
+
+        $steps = TestStep::find()->where(['item_id' => $copy->id])->orderBy('position')->all();
+        $this->assertSame(['Second', 'First'], array_map(static fn(TestStep $step): string => $step->name, $steps));
+        $this->assertSame([1, 2], array_map(static fn(TestStep $step): ?int => $step->position, $steps));
+        $this->assertSame(['a', 'b'], array_column(TestNote::find()->where(['step_id' => $steps[1]->id])->orderBy('id')->asArray()->all(), 'body'));
+
+        // The original is untouched, the soft-deleted step stayed behind.
+        $this->assertSame(3, (int) TestStep::find()->where(['item_id' => $item->id])->count());
+        $this->assertSame(2, (int) TestStep::find()->where(['item_id' => $copy->id])->count());
+    }
+
+    public function testACopyThatGoesInTheSameGroupGoesLast(): void
+    {
+        $item = $this->itemWithEverything();
+        $first = TestStep::findOne(['item_id' => $item->id, 'name' => 'First']);
+        $this->assertInstanceOf(TestStep::class, $first);
+
+        $copy = $first->cloneRecord(['name' => 'First again']);
+
+        $this->assertInstanceOf(TestStep::class, $copy);
+        $this->assertSame(3, TestStep::findOne($copy->id)?->position);
+        $this->assertSame(2, (int) TestNote::find()->where(['step_id' => $copy->id])->count());
+    }
+
+    public function testAnInvalidCopyRollsEverythingBack(): void
+    {
+        $item = $this->itemWithEverything();
+        $before = $this->counts();
+
+        try {
+            $item->cloneRecord(['name' => '']);
+            $this->fail('An empty name should not be saved.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('name', $e->errors);
+        }
+        $this->assertSame($before, $this->counts());
+    }
+
+    public function testAnInvalidRelatedCopyRollsEverythingBackAndSaysWhere(): void
+    {
+        $item = $this->itemWithEverything();
+        $first = TestStep::findOne(['item_id' => $item->id, 'name' => 'First']);
+        $note = new TestNote(['step_id' => $first?->id, 'body' => str_repeat('x', 30)]);
+        $note->save(false);
+        $before = $this->counts();
+
+        try {
+            $item->cloneRecord();
+            $this->fail('A note that is too long should not be copied.');
+        } catch (ValidationException $e) {
+            $this->assertSame(['steps.1.notes.2.body'], array_keys($e->errors));
+        }
+        $this->assertSame($before, $this->counts());
+    }
+
+    public function testABeforeCloneHandlerCanCancel(): void
+    {
+        $item = $this->itemWithEverything();
+        $item->on(CloneableBehavior::EVENT_BEFORE_CLONE, static function (CloneEvent $event): void {
+            $event->isValid = false;
+        });
+        $before = $this->counts();
+
+        $this->assertNull($item->cloneRecord());
+        $this->assertSame($before, $this->counts());
+    }
+
+    public function testARelationItDoesNotOwnIsAConfigurationError(): void
+    {
+        $item = $this->itemWithEverything();
+        $step = TestStep::findOne(['item_id' => $item->id, 'name' => 'First']);
+        $this->assertInstanceOf(TestStep::class, $step);
+        $behavior = $step->attachBehavior('copyWithItem', ['class' => CloneableBehavior::class, 'relations' => ['item']]);
+        $this->assertInstanceOf(CloneableBehavior::class, $behavior);
+        $before = $this->counts();
+
+        $this->expectException(InvalidConfigException::class);
+        try {
+            $behavior->cloneRecord();
+        } finally {
+            $this->assertSame($before, $this->counts());
+        }
+    }
+
+    /**
+     * An item with two tags, a detail, and steps "Second", "First" (in that order; "First" has
+     * notes a and b) plus a soft-deleted "Gone".
+     */
+    private function itemWithEverything(): TestItem
+    {
+        $item = new TestItem(['name' => 'Checklist']);
+        $item->save();
+        foreach (['red', 'green'] as $label) {
+            new TestTag(['item_id' => $item->id, 'label' => $label])->save();
+        }
+        new TestDetail(['item_id' => $item->id, 'body' => 'Details'])->save();
+        $first = new TestStep(['item_id' => $item->id, 'name' => 'First']);
+        $first->save();
+        new TestStep(['item_id' => $item->id, 'name' => 'Second', 'position' => 1])->save();
+        $gone = new TestStep(['item_id' => $item->id, 'name' => 'Gone']);
+        $gone->save();
+        $gone->delete();
+        foreach (['a', 'b'] as $body) {
+            new TestNote(['step_id' => $first->id, 'body' => $body])->save();
+        }
+
+        return $item;
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function counts(): array
+    {
+        $counts = [];
+        foreach ([TestItem::class, TestTag::class, TestDetail::class, TestStep::class, TestNote::class] as $class) {
+            $counts[$class] = (int) $class::find()->count();
+        }
+
+        return $counts;
+    }
+}

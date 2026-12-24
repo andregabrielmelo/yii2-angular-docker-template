@@ -14,8 +14,8 @@ use yii\helpers\ArrayHelper;
 use yii\rest\UrlRule;
 
 return ArrayHelper::merge(
-    require __DIR__ . '/../../common/config/main.php',
-    require __DIR__ . '/../../api/config/main.php',
+    require __DIR__ . '/../../config/common.php',
+    require __DIR__ . '/../../config/web.php',
     [
         'id' => 'app-test',
         'controllerMap' => [
@@ -49,6 +49,7 @@ return ArrayHelper::merge(
                         'prefix' => 'api',
                         'pluralize' => false,
                         'controller' => ['test-items' => 'test-items'],
+                        'extraPatterns' => ['POST {id}/clone' => 'clone'],
                     ],
                     'GET api/test-errors/<action:[\w-]+>' => 'test-errors/<action>',
                     'POST api/test-errors/<action:[\w-]+>' => 'test-errors/<action>',

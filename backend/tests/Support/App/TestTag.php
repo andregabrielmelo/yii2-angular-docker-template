@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace tests\Support\App;
 
-use common\core\db\ActiveRecord;
+use app\core\db\ActiveRecord;
 use Override;
 
 /**

@@ -31,8 +31,10 @@ final class OpenApiTest extends Unit
 
     public function testEveryActionIsDocumented(): void
     {
+        $routes = $this->apiRoutes();
+        $this->assertNotEmpty($routes, 'No controllers found: is apiRoutes() looking in the right folders?');
         $documented = array_map(fn(array $operation): ?string => $this->resolve(...$operation), $this->operations());
-        $undocumented = array_values(array_diff($this->apiRoutes(), $documented, self::UNDOCUMENTED));
+        $undocumented = array_values(array_diff($routes, $documented, self::UNDOCUMENTED));
 
         $this->assertSame([], $undocumented, 'Add OpenAPI attributes for these, then ./yii openapi/export');
     }
@@ -84,13 +86,13 @@ final class OpenApiTest extends Unit
     }
 
     /**
-     * Every route of the controllers in api/controllers and api/modules/<module>/controllers.
+     * Every route of the controllers in controllers/ and modules/<module>/controllers/.
      *
      * @return list<string>
      */
     private function apiRoutes(): array
     {
-        $root = \dirname(__DIR__, 2) . '/api';
+        $root = \dirname(__DIR__, 2);
         $routes = [];
         $files = [...glob("{$root}/controllers/*Controller.php") ?: [], ...glob("{$root}/modules/*/controllers/*Controller.php") ?: []];
         foreach ($files as $file) {

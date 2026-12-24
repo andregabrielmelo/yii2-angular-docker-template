@@ -10,7 +10,7 @@
         "ext-pdo_pgsql": "*",
         "bizley/jwt": "^4.2",
         "yiisoft/yii2": "~2.0.56",
-        "yiisoft/yii2-symfonymailer": "^4.0"
+        "yiisoft/yii2-symfonymailer": "^5.0"
     },
     "require-dev": {
         "codeception/codeception": "^5.4",
@@ -26,9 +26,12 @@
     },
     "autoload": {
         "psr-4": {
-            "api\\": "api/",
-            "common\\": "common/",
-            "console\\": "console/"
+            "app\\commands\\": "commands/",
+            "app\\controllers\\": "controllers/",
+            "app\\core\\": "core/",
+            "app\\domain\\": "domain/",
+            "app\\migrations\\": "migrations/",
+            "app\\modules\\": "modules/"
         }
     },
     "autoload-dev": {

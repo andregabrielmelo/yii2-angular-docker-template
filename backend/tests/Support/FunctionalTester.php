@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace tests\Support;
 
+use app\core\auth\JwtIssuer;
+use app\domain\users\Rbac;
+use app\domain\users\Role;
+use app\domain\users\User;
+use app\domain\users\UserStatus;
 use Codeception\Actor;
-use common\core\auth\JwtIssuer;
-use common\domain\users\Rbac;
-use common\domain\users\Role;
-use common\domain\users\User;
-use common\domain\users\UserStatus;
 use yii\di\Instance;
+use yii\symfonymailer\Message;
 
 final class FunctionalTester extends Actor
 {
@@ -114,7 +115,7 @@ final class FunctionalTester extends Actor
     public function grabTokenFromLastEmail(): string
     {
         $message = $this->grabLastSentEmail();
-        $this->assertInstanceOf(\yii\symfonymailer\Message::class, $message);
+        $this->assertInstanceOf(Message::class, $message);
         $text = (string) $message->getSymfonyEmail()->getTextBody();
         $this->assertSame(1, preg_match('~/auth/[a-z-]+#token=([A-Za-z0-9_-]+)~', $text, $matches), $text);
 

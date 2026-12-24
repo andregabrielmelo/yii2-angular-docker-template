@@ -6,10 +6,10 @@ Follow it with your own resource's name in place of *project*. The commands run 
 
 | Step | Where | What |
 | --- | --- | --- |
-| 1 | `backend/console/migrations/` | The table |
-| 2 | `backend/common/domain/projects/` | The model, from Gii |
-| 3 | `backend/common/domain/users/` | The permissions |
-| 4 | `backend/api/modules/projects/` | Search model, controller, module, route |
+| 1 | `backend/migrations/` | The table |
+| 2 | `backend/domain/projects/` | The model, from Gii |
+| 3 | `backend/domain/users/` | The permissions |
+| 4 | `backend/modules/projects/` | Search model, controller, module, route |
 | 5 | the same | The OpenAPI description |
 | 6 | `backend/tests/Functional/` | The API's tests |
 | 7 | `frontend/src/app/core/` | Types and permissions |
@@ -20,21 +20,21 @@ Follow it with your own resource's name in place of *project*. The commands run 
 ## 1. The table
 
 ```bash
-docker compose exec api ./yii migrate/create 'console\migrations\CreateProjectTable'
+docker compose exec api ./yii migrate/create 'app\migrations\CreateProjectTable'
 ```
 
 A name `Create<Name>Table` gets a table with the columns the core `ActiveRecord` knows: `version` (optimistic locking), `created_at`/`updated_at`, `created_by`/`updated_by` and `deleted_at` (soft delete). Remove the ones the table shouldn't have; each turns a behavior on (`backend/README.md`, Models). Add the table's own columns:
 
-`console/migrations/M<timestamp>CreateProjectTable.php`:
+`migrations/M<timestamp>CreateProjectTable.php`:
 
 ```php
 <?php
 
 declare(strict_types=1);
 
-namespace console\migrations;
+namespace app\migrations;
 
-use common\core\db\Migration;
+use app\core\db\Migration;
 
 /**
  * Projects: a name, an optional description, and whether it's archived.
@@ -73,26 +73,26 @@ docker compose exec api ./yii migrate
 Generate it with Gii:
 
 ```bash
-docker compose exec api ./yii gii/model --tableName=project --modelClass=Project --ns='common\domain\projects'
+docker compose exec api ./yii gii/model --tableName=project --modelClass=Project --ns='app\domain\projects'
 ```
 
-(or the Model Generator at <http://localhost:8080/gii>). The class extends `common\core\db\ActiveRecord` and lists the columns as `@property` tags. Then tidy it, because Gii writes for any Yii app:
+(or the Model Generator at <http://localhost:8080/gii>). The class extends `app\core\db\ActiveRecord` and lists the columns as `@property` tags. Then tidy it, because Gii writes for any Yii app:
 - add `declare(strict_types=1)`, `final`, and return types;
 - **keep only the rules for what a client may set.** Gii adds `safe` and `integer` rules for `created_at`, `created_by`, `deleted_at` and the like, which would let a request set them. The base class fills them;
-- labels go through `Yii::t('app', ...)`, with their pt-BR translation in `common/core/messages/pt-BR/app.php` (`MessagesTest` fails on a missing one);
+- labels go through `Yii::t('app', ...)`, with their pt-BR translation in `core/messages/pt-BR/app.php` (`MessagesTest` fails on a missing one);
 - drop `deleted_at` from `fields()`: a client only ever sees rows that aren't deleted;
 - describe the response shape with `#[OA\Schema]` (step 5 uses it).
 
-`common/domain/projects/Project.php`:
+`domain/projects/Project.php`:
 
 ```php
 <?php
 
 declare(strict_types=1);
 
-namespace common\domain\projects;
+namespace app\domain\projects;
 
-use common\core\db\ActiveRecord;
+use app\core\db\ActiveRecord;
 use OpenApi\Attributes as OA;
 use Override;
 use Yii;
@@ -171,19 +171,19 @@ final class Project extends ActiveRecord
 ```
 
 ```php
-// common/core/messages/pt-BR/app.php, in alphabetical order
+// core/messages/pt-BR/app.php, in alphabetical order
 'Archived' => 'Arquivado',
 'Description' => 'Descrição',
 ```
 
-Business rules that span more than one model, or that aren't about one record's fields, go in a service next to the model (`common/domain/users/UserService.php` is the example), never in a controller.
+Business rules that span more than one model, or that aren't about one record's fields, go in a service next to the model (`domain/users/UserService.php` is the example), never in a controller.
 
 ## 3. The permissions
 
-Permissions are `<resource>:<action>` cases of `common\domain\users\Permission`. An `ActiveController` with `$resource = 'projects'` checks `projects:read` (list, view) and `projects:write` (create, update, delete).
+Permissions are `<resource>:<action>` cases of `app\domain\users\Permission`. An `ActiveController` with `$resource = 'projects'` checks `projects:read` (list, view) and `projects:write` (create, update, delete).
 
 ```php
-// common/domain/users/Permission.php
+// domain/users/Permission.php
 case ProjectsRead = 'projects:read';
 case ProjectsWrite = 'projects:write';
 // ...and in description():
@@ -201,22 +201,22 @@ docker compose exec api ./yii rbac/sync
 
 ## 4. The API
 
-The feature's web code lives in a module, `api/modules/projects/`, with `controllers/`, `searches/`, `requests/` and `resources/`.
+The feature's web code lives in a module, `modules/projects/`, with `controllers/`, `searches/`, `requests/` and `resources/`.
 
 **The search model** turns the list's query string into a query: `q` (text search), `page`, `limit`, `sort`, `fields` come from `SearchModel`; add the feature's own filters. `unaccentLike()` ignores case and accents. A boolean in a query string arrives as `true`/`false` (what the browser sends) or `1`/`0`:
 
-`api/modules/projects/searches/ProjectSearch.php`:
+`modules/projects/searches/ProjectSearch.php`:
 
 ```php
 <?php
 
 declare(strict_types=1);
 
-namespace api\modules\projects\searches;
+namespace app\modules\projects\searches;
 
-use common\core\base\SearchModel;
-use common\core\db\ActiveQuery;
-use common\domain\projects\Project;
+use app\core\base\SearchModel;
+use app\core\db\ActiveQuery;
+use app\domain\projects\Project;
 
 /**
  * The projects list: `q` searches the name and description; `archived` filters.
@@ -266,16 +266,16 @@ final class ProjectsController extends ActiveController
 }
 ```
 
-**The module**, registered in `api/config/main.php`:
+**The module**, registered in `config/web.php`:
 
-`api/modules/projects/Module.php`:
+`modules/projects/Module.php`:
 
 ```php
 <?php
 
 declare(strict_types=1);
 
-namespace api\modules\projects;
+namespace app\modules\projects;
 
 use Override;
 
@@ -285,13 +285,13 @@ use Override;
 final class Module extends \yii\base\Module
 {
     #[Override]
-    public $controllerNamespace = 'api\modules\projects\controllers';
+    public $controllerNamespace = 'app\modules\projects\controllers';
 }
 ```
 
 ```php
-// api/config/main.php
-use api\modules\projects\Module as ProjectsModule;
+// config/web.php
+use app\modules\projects\Module as ProjectsModule;
 // ...
 'modules' => [
     'auth' => AuthModule::class,
@@ -300,7 +300,7 @@ use api\modules\projects\Module as ProjectsModule;
 ],
 ```
 
-**The route**, in `api/config/routes.php`. URL parsing is strict, so an unlisted URL is a 404. A `UrlRule` maps the REST verbs (`GET`/`POST /api/projects`, `GET`/`PATCH`/`PUT`/`DELETE /api/projects/{id}`):
+**The route**, in `config/routes.php`. URL parsing is strict, so an unlisted URL is a 404. A `UrlRule` maps the REST verbs (`GET`/`POST /api/projects`, `GET`/`PATCH`/`PUT`/`DELETE /api/projects/{id}`):
 
 ```php
 ['class' => UrlRule::class, 'prefix' => 'api', 'pluralize' => false, 'controller' => ['projects' => 'projects/projects']],
@@ -310,16 +310,16 @@ An action that isn't CRUD (`POST /api/projects/{id}/archive`, say) is a method o
 
 ## 5. The OpenAPI description
 
-Every endpoint is described with [swagger-php](https://zircote.github.io/swagger-php/) attributes, and `backend/openapi/openapi.json` is generated from them and committed. For an `ActiveController` the operations go on the class; the shapes go on the model (step 2), a request class in `requests/`, and a page class in `resources/`. Shared responses and parameters come from `api/openapi/` (`Components::NOT_FOUND`, `#/components/parameters/page`).
+Every endpoint is described with [swagger-php](https://zircote.github.io/swagger-php/) attributes, and `backend/openapi/openapi.json` is generated from them and committed. For an `ActiveController` the operations go on the class; the shapes go on the model (step 2), a request class in `requests/`, and a page class in `resources/`. Shared responses and parameters come from `core/openapi/` (`Components::NOT_FOUND`, `#/components/parameters/page`).
 
-`api/modules/projects/requests/ProjectRequest.php`:
+`modules/projects/requests/ProjectRequest.php`:
 
 ```php
 <?php
 
 declare(strict_types=1);
 
-namespace api\modules\projects\requests;
+namespace app\modules\projects\requests;
 
 use OpenApi\Attributes as OA;
 
@@ -340,19 +340,19 @@ use OpenApi\Attributes as OA;
 final class ProjectRequest {}
 ```
 
-`api/modules/projects/resources/ProjectPage.php`:
+`modules/projects/resources/ProjectPage.php`:
 
 ```php
 <?php
 
 declare(strict_types=1);
 
-namespace api\modules\projects\resources;
+namespace app\modules\projects\resources;
 
 use OpenApi\Attributes as OA;
 
 /**
- * A page of projects (common\core\rest\Serializer's list shape).
+ * A page of projects (app\core\rest\Serializer's list shape).
  */
 #[OA\Schema(
     required: ['items', 'total', '_meta'],
@@ -368,19 +368,19 @@ final class ProjectPage {}
 
 The whole controller:
 
-`api/modules/projects/controllers/ProjectsController.php`:
+`modules/projects/controllers/ProjectsController.php`:
 
 ```php
 <?php
 
 declare(strict_types=1);
 
-namespace api\modules\projects\controllers;
+namespace app\modules\projects\controllers;
 
-use api\modules\projects\searches\ProjectSearch;
-use api\openapi\Components;
-use common\core\rest\ActiveController;
-use common\domain\projects\Project;
+use app\modules\projects\searches\ProjectSearch;
+use app\core\openapi\Components;
+use app\core\rest\ActiveController;
+use app\domain\projects\Project;
 use OpenApi\Attributes as OA;
 use Override;
 
@@ -497,7 +497,7 @@ declare(strict_types=1);
 
 namespace tests\Functional;
 
-use common\domain\projects\Project;
+use app\domain\projects\Project;
 use tests\Support\FunctionalTester;
 
 /**
@@ -1458,3 +1458,11 @@ docker compose exec frontend npm run build
 ```
 
 These are what CI runs (`.github/workflows/README.md`). Commit on a `feature/<name>` branch, in Conventional Commits (`feat(projects): ...`), and open the PR into `develop`.
+
+## Going further
+
+- **An ordered list** (a project's tasks): a `position` column (`$this->positionColumn()` and `$this->addPositionConstraint(...)` in the migration), `PositionBehavior` with the parent's id as its group, and `position` in the model's rules. Clients reorder with `PATCH {"position": n}`.
+- **Copying** ("duplicate this project with its tasks"): `CloneableBehavior` on the model, listing the relations to copy, and `$cloneable = true` on the controller with the `POST {id}/clone` pattern in its route. Document the endpoint with OpenAPI attributes like the others.
+- **A trash view**: set `protected bool $deletedFilter = true;` on the search model, and `?deleted=only` lists the soft-deleted rows.
+
+The [backend README](../backend/README.md#copying-and-ordering-records) has the details.

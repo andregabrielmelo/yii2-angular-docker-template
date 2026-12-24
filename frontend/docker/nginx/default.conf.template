@@ -24,7 +24,7 @@ server {
     location /api/ {
         include /etc/nginx/snippets/security-headers.conf;
         include fastcgi_params;
-        fastcgi_param SCRIPT_FILENAME /app/api/web/index.php;
+        fastcgi_param SCRIPT_FILENAME /app/web/index.php;
         fastcgi_param SCRIPT_NAME /index.php;
         fastcgi_pass ${API_UPSTREAM};
         fastcgi_read_timeout 60s;

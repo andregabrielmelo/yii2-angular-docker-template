@@ -26,16 +26,16 @@ final class ProjectsController extends ActiveController
 ```
 
 - A rule about one record goes in `checkAccess()` (`UsersController` refuses deleting your own account), a filter on every query in `scope()`.
-- The route is a `yii\rest\UrlRule` in `api/config/routes.php` (`'prefix' => 'api', 'pluralize' => false`); the module is registered in `api/config/main.php`.
-- The search model extends `common\core\base\SearchModel`: `modelClass()`, the filters' `rules()`, `applySearch()` (use `unaccentLike()`) and `applyFilters()`. Query-string booleans arrive as `true`/`false` or `1`/`0`.
+- The route is a `yii\rest\UrlRule` in `config/routes.php` (`'prefix' => 'api', 'pluralize' => false`); the module is registered in `config/web.php`.
+- The search model extends `app\core\base\SearchModel`: `modelClass()`, the filters' `rules()`, `applySearch()` (use `unaccentLike()`) and `applyFilters()`. Query-string booleans arrive as `true`/`false` or `1`/`0`.
 
 ## Any other endpoint
 
-Extend `common\core\rest\Controller`. Load and check the input with a request model in `requests/` (`$this->validate($model, $data)` throws the 422), call a service in `common/domain/<feature>/`, and return the model or a resource. Actions without a token are listed in `$noAuthActions`; give a public action that sends email or is costly a `RateLimitFilter`. Describe each action with `#[OA\Get]`/`#[OA\Post]`... on the method.
+Extend `app\core\rest\Controller`. Load and check the input with a request model in `requests/` (`$this->validate($model, $data)` throws the 422), call a service in `domain/<feature>/`, and return the model or a resource. Actions without a token are listed in `$noAuthActions`; give a public action that sends email or is costly a `RateLimitFilter`. Describe each action with `#[OA\Get]`/`#[OA\Post]`... on the method.
 
 ## Models
 
-- Generate with `./yii gii/model --tableName=<table> --modelClass=<Name> --ns='common\domain\<feature>'`, then: strict types, `final`, return types, rules only for client-settable fields, labels through `Yii::t('app', ...)`, and an `#[OA\Schema]`.
+- Generate with `./yii gii/model --tableName=<table> --modelClass=<Name> --ns='app\domain\<feature>'`, then: strict types, `final`, return types, rules only for client-settable fields, labels through `Yii::t('app', ...)`, and an `#[OA\Schema]`.
 - Hide secrets and `deleted_at` in `fields()`; put relations in `extraFields()` for `?expand=`.
 - A model that shouldn't be audited sets `protected static bool $audited = false`.
 

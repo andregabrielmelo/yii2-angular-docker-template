@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace tests\Support\Migrations;
 
-use common\core\db\Migration;
+use app\core\db\Migration;
 
 /**
  * Tables for the tests' own models, applied to the test database only (YII_ENV=test).

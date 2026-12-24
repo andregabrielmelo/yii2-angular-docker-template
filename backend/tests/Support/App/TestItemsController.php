@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace tests\Support\App;
 
-use common\core\rest\ActiveController;
+use app\core\rest\ActiveController;
 use Override;
 
 /**
@@ -18,4 +18,6 @@ final class TestItemsController extends ActiveController
     public ?string $searchModelClass = TestItemSearch::class;
     #[Override]
     public ?string $resource = 'test-items';
+    #[Override]
+    public bool $cloneable = true;
 }
