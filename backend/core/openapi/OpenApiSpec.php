@@ -14,7 +14,7 @@ use OpenApi\Attributes as OA;
  * Every operation needs a bearer token unless it says `security: []`.
  */
 #[OA\OpenApi(openapi: '3.1.0', security: [['bearerAuth' => []]])]
-#[OA\Info(version: '0.1.0', description: 'Every error is RFC 9457 problem details (application/problem+json) with a machine-readable `code`. '
+#[OA\Info(version: '0.2.0', description: 'Every error is RFC 9457 problem details (application/problem+json) with a machine-readable `code`. '
     . 'Messages follow Accept-Language (en-US, pt-BR).', title: 'API')]
 #[OA\Server(url: '/', description: 'This origin: the frontend and the API share it')]
 #[OA\SecurityScheme(
