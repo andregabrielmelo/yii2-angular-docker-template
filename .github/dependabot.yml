@@ -37,6 +37,11 @@ updates:
         patterns: ["tailwindcss", "@tailwindcss/*", "postcss"]
       tests:
         patterns: ["vitest", "jsdom"]
+    ignore:
+      # Angular supports one TypeScript minor at a time (@angular/build's peer range, e.g.
+      # >=6.0 <6.1): move TypeScript by hand when Angular does.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: github-actions
     directory: "/"
