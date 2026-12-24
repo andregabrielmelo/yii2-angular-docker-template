@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6fb210a1285c1e6a8f80bbfe0f2f84bb",
+    "content-hash": "c120b9a917d57338fde75377fc1f6e6b",
     "packages": [
         {
             "name": "bizley/jwt",
@@ -1645,31 +1645,34 @@
         },
         {
             "name": "yiisoft/yii2-symfonymailer",
-            "version": "4.0.0",
+            "version": "5.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/yiisoft/yii2-symfonymailer.git",
-                "reference": "21f407239c51fc6d50d369e4469d006afa8c9b2c"
+                "reference": "ff43792284d82a7fd697cdaa25671936c62b4dee"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/yiisoft/yii2-symfonymailer/zipball/21f407239c51fc6d50d369e4469d006afa8c9b2c",
-                "reference": "21f407239c51fc6d50d369e4469d006afa8c9b2c",
+                "url": "https://api.github.com/repos/yiisoft/yii2-symfonymailer/zipball/ff43792284d82a7fd697cdaa25671936c62b4dee",
+                "reference": "ff43792284d82a7fd697cdaa25671936c62b4dee",
                 "shasum": ""
             },
             "require": {
-                "php": ">=8.1",
-                "psr/event-dispatcher": "1.0.0",
-                "symfony/mailer": "^6.4 || ^7.0",
-                "symfony/mime": "^6.4 || ^7.0",
-                "yiisoft/yii2": ">=2.0.4"
+                "php": ">=8.3",
+                "psr/event-dispatcher": "^1.0",
+                "symfony/mailer": "^7.4",
+                "symfony/mime": "^7.4",
+                "yiisoft/yii2": "^2.0.55"
             },
             "require-dev": {
+                "friendsofphp/php-cs-fixer": "^3.95",
+                "infection/infection": "^0.35",
                 "maglnet/composer-require-checker": "^4.7",
+                "mspirkov/yii2-rector": "^0.1",
+                "phpstan/phpstan": "^2.1",
                 "phpunit/phpunit": "^10.5",
-                "roave/infection-static-analysis-plugin": "^1.34",
-                "symplify/easy-coding-standard": "^12.1",
-                "vimeo/psalm": "^5.20"
+                "rector/rector": "^2.6",
+                "symplify/easy-coding-standard": "^13.2"
             },
             "suggest": {
                 "yiisoft/yii2-psr-log-source": "Allows routing transport logs to your Yii2 logger"
@@ -1677,7 +1680,7 @@
             "type": "yii2-extension",
             "extra": {
                 "branch-alias": {
-                    "dev-master": "3.0.x-dev"
+                    "dev-master": "5.0.x-dev"
                 },
                 "sort-packages": true
             },
@@ -1706,11 +1709,11 @@
                 "yii2"
             ],
             "support": {
-                "forum": "http://www.yiiframework.com/forum/",
-                "irc": "irc://irc.freenode.net/yii",
+                "forum": "https://www.yiiframework.com/forum/",
+                "irc": "ircs://irc.libera.chat:6697/yii",
                 "issues": "https://github.com/yiisoft/yii2-symfonymailer/issues",
                 "source": "https://github.com/yiisoft/yii2-symfonymailer",
-                "wiki": "http://www.yiiframework.com/wiki/"
+                "wiki": "https://www.yiiframework.com/wiki/"
             },
             "funding": [
                 {
@@ -1726,7 +1729,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2024-01-29T14:13:45+00:00"
+            "time": "2026-12-16T09:04:06+00:00"
         }
     ],
     "packages-dev": [
@@ -7767,16 +7770,16 @@
         },
         {
             "name": "yiisoft/yii2-debug",
-            "version": "2.1.28",
+            "version": "2.1.29",
             "source": {
                 "type": "git",
                 "url": "https://github.com/yiisoft/yii2-debug.git",
-                "reference": "0a2ce3cb91d36d5558c7189d9012795874e1ee60"
+                "reference": "0d96d617affd2fc80cbe17cd83282661cccb0d9b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/yiisoft/yii2-debug/zipball/0a2ce3cb91d36d5558c7189d9012795874e1ee60",
-                "reference": "0a2ce3cb91d36d5558c7189d9012795874e1ee60",
+                "url": "https://api.github.com/repos/yiisoft/yii2-debug/zipball/0d96d617affd2fc80cbe17cd83282661cccb0d9b",
+                "reference": "0d96d617affd2fc80cbe17cd83282661cccb0d9b",
                 "shasum": ""
             },
             "require": {
@@ -7785,16 +7788,18 @@
                 "yiisoft/yii2": "~2.0.54"
             },
             "require-dev": {
+                "friendsofphp/php-cs-fixer": "^3.95",
+                "mspirkov/yii2-rector": "^0.2",
                 "phpstan/phpstan": "^2.1",
                 "phpstan/phpstan-phpunit": "^2.0",
                 "phpunit/phpunit": "^9.6",
-                "yiisoft/yii2-coding-standards": "~3.0",
+                "rector/rector": "^2.6",
                 "yiisoft/yii2-swiftmailer": "*"
             },
             "type": "yii2-extension",
             "extra": {
                 "branch-alias": {
-                    "dev-master": "2.0.x-dev"
+                    "dev-master": "2.1.x-dev"
                 }
             },
             "autoload": {
@@ -7844,50 +7849,40 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-04-22T10:35:38+00:00"
+            "time": "2026-12-15T14:07:24+00:00"
         },
         {
             "name": "yiisoft/yii2-gii",
-            "version": "2.2.7",
+            "version": "2.3.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/yiisoft/yii2-gii.git",
-                "reference": "f17c7ef7ef3081213f612b37ad0ceaa8e8cd3d3b"
+                "reference": "7cd06c5f601ebf92fa3f105b633755dccc31f701"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/yiisoft/yii2-gii/zipball/f17c7ef7ef3081213f612b37ad0ceaa8e8cd3d3b",
-                "reference": "f17c7ef7ef3081213f612b37ad0ceaa8e8cd3d3b",
+                "url": "https://api.github.com/repos/yiisoft/yii2-gii/zipball/7cd06c5f601ebf92fa3f105b633755dccc31f701",
+                "reference": "7cd06c5f601ebf92fa3f105b633755dccc31f701",
                 "shasum": ""
             },
             "require": {
+                "php": ">=7.4",
                 "phpspec/php-diff": "^1.1.0",
-                "yiisoft/yii2": "~2.0.46"
+                "yiisoft/yii2": "~2.0.54"
             },
             "require-dev": {
-                "cweagans/composer-patches": "^1.7",
-                "phpunit/phpunit": "4.8.34",
-                "yiisoft/yii2-coding-standards": "~2.0"
+                "friendsofphp/php-cs-fixer": "^3.95",
+                "mspirkov/yii2-rector": "^0.2",
+                "phpstan/phpstan": "^2.1",
+                "phpstan/phpstan-phpunit": "^2.0",
+                "phpunit/phpunit": "^9.6",
+                "rector/rector": "^2.6"
             },
             "type": "yii2-extension",
             "extra": {
-                "patches": {
-                    "phpunit/phpunit": {
-                        "Fix PHP 7 compatibility": "https://yiisoft.github.io/phpunit-patches/phpunit_php7.patch",
-                        "Fix PHP 8 compatibility": "https://yiisoft.github.io/phpunit-patches/phpunit_php8.patch",
-                        "Fix PHP 8.1 compatibility": "https://yiisoft.github.io/phpunit-patches/phpunit_php81.patch"
-                    },
-                    "phpunit/php-file-iterator": {
-                        "Fix PHP 8.1 compatibility": "https://yiisoft.github.io/phpunit-patches/phpunit_path_file_iterator.patch"
-                    },
-                    "phpunit/phpunit-mock-objects": {
-                        "Fix PHP 7 and 8 compatibility": "https://yiisoft.github.io/phpunit-patches/phpunit_mock_objects.patch"
-                    }
-                },
                 "branch-alias": {
                     "dev-master": "2.0.x-dev"
-                },
-                "composer-exit-on-patch-failure": true
+                }
             },
             "autoload": {
                 "psr-4": {
@@ -7932,7 +7927,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2025-02-13T21:21:17+00:00"
+            "time": "2026-12-15T13:10:55+00:00"
         },
         {
             "name": "zircote/swagger-php",
