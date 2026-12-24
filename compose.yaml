@@ -78,7 +78,7 @@ services:
 
   nginx:
     # The API's web server: http://localhost:8080/api/health-check, the debug panel at /debug.
-    image: nginx:1.30-alpine
+    image: nginx:1.31-alpine
     volumes:
       - ./backend/docker/nginx/dev.conf:/etc/nginx/conf.d/default.conf:ro
       - ./backend/web:/app/web:ro
