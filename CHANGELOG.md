@@ -1,6 +1,13 @@
 # Changelog
 
-Releases follow [Semantic Versioning](https://semver.org/); each is a `release/<version>` branch merged into `main` and tagged `v<version>`.
+Releases follow [Semantic Versioning](https://semver.org/); each is a `release/<version>` (or, for a fix, `hotfix/<version>`) branch merged into `main` and tagged `v<version>`.
+
+## 0.1.1 (2026-12-24)
+
+Fixes for what failed on the first CI run on GitHub.
+
+- **Security:** Yii 2.0.56 and Symfony 7.4.27 / 8.2.2, for advisories published in December 2026 (among them XSS in `Html::renderTagAttributes()` and `Formatter::asUrl()`, and a route alias that bypassed `AccessControl` and `VerbFilter`).
+- **CI:** gitleaks ignores the `JwtIssuer` unit test's fixed key (`.gitleaksignore`); CodeQL gets `actions: read`.
 
 ## 0.1.0 (2026-12-14)
 

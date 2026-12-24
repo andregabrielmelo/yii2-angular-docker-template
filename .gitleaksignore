@@ -1,0 +1,5 @@
+# Findings gitleaks reports that are not secrets, one fingerprint per line
+# (commit:file:rule:line, from gitleaks' JSON report).
+
+# A fixed HS256 key used only by the JwtIssuer unit test.
+4cd6e3a84dd5acfb9d4e8e7ac4f6573d1c82555f:backend/tests/Unit/JwtIssuerTest.php:generic-api-key:14
