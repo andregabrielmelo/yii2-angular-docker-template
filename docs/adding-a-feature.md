@@ -197,7 +197,7 @@ self::ProjectsWrite => 'Create, change and delete projects',
 docker compose exec api ./yii rbac/sync
 ```
 
-(Starting the `api` container and the production `migrate` job run it too.)
+(Starting the `api` container and the production `migrate` job run it too.) `rbac/sync` also removes roles and permissions the enums no longer have, along with their assignments: before removing a role, move its users to another one. [ADR 017](adr/017-rbac-roles-in-code-assignments-in-the-database.md) explains the design.
 
 ## 4. The API
 
