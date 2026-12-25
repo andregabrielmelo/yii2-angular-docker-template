@@ -14,6 +14,8 @@ use yii\console\ExitCode;
 /**
  * The OpenAPI description (backend/openapi/openapi.json), built from the attributes on the
  * API's controllers and models.
+ *
+ * @property-read string $openApiFile
  */
 final class OpenapiController extends Controller
 {
@@ -34,17 +36,16 @@ final class OpenapiController extends Controller
      */
     public function actionExport(): int
     {
-        $file = $this->getOpenApiFile();
-        $directory = dirname($file);
+        $directory = dirname($this->openApiFile);
         if (!is_dir($directory) && !mkdir($directory, 0o775, true) && !is_dir($directory)) {
             throw new RuntimeException("Unable to create the directory $directory.");
         }
 
-        if (file_put_contents($file, $this->specificationBuilder->json()) === false) {
-            throw new RuntimeException("Unable to write $file.");
+        if (file_put_contents($this->openApiFile, $this->specificationBuilder->json()) === false) {
+            throw new RuntimeException("Unable to write $this->openApiFile.");
         }
 
-        $this->stdout("Wrote $file\n");
+        $this->stdout("Wrote $this->openApiFile\n");
 
         return ExitCode::OK;
     }
@@ -58,14 +59,13 @@ final class OpenapiController extends Controller
      */
     public function actionCheck(): int
     {
-        $file = $this->getOpenApiFile();
-        if (!is_file($file)) {
+        if (!is_file($this->openApiFile)) {
             $this->stderr("openapi/openapi.json is missing: run ./yii openapi/export and commit it.\n");
 
             return ExitCode::DATAERR;
         }
 
-        if (file_get_contents($file) !== $this->specificationBuilder->json()) {
+        if (file_get_contents($this->openApiFile) !== $this->specificationBuilder->json()) {
             $this->stderr("openapi/openapi.json is out of date: run ./yii openapi/export and commit it.\n");
 
             return ExitCode::DATAERR;
