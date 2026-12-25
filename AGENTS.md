@@ -1,6 +1,6 @@
 # Coding agent instructions
 
-The rules for any coding agent (Claude Code, GitHub Copilot, Cursor, Codex...) working in this repository, and for people too. Tool-specific files add detail and point here; they must not contradict it. [`CLAUDE.md`](CLAUDE.md) has the commands and the layout; [`.github/instructions/`](.github/instructions/) has the backend's and the frontend's details (Copilot loads them by path); [`docs/adr/`](docs/adr/) has the reasons.
+The rules for any coding agent (Claude Code, GitHub Copilot, Cursor, Codex...) working in this repository, and for people too. Tool-specific files add detail and point here; they must not contradict it. [`CLAUDE.md`](CLAUDE.md) has the commands and the layout; [`.github/instructions/`](.github/instructions/) has the backend's and the frontend's details (Copilot loads them by path); [`docs/php-conventions.md`](docs/php-conventions.md) has the PHP and Yii rules; [`docs/adr/`](docs/adr/) has the reasons. §10 says how agents load all this and work with it.
 
 ## 1. Before changing anything
 
@@ -94,3 +94,24 @@ scripts/smoke-test.sh                           # after changing a Dockerfile, d
 ```
 
 After changing an endpoint, also `composer openapi` and `npm run api:generate`, and commit both files. Then read the diff for unrelated changes, secrets and generated files; update the docs (`CLAUDE.md`, this file, `docs/`, an ADR for a significant decision); and say what changed and what you ran.
+
+## 10. Coding agents
+
+These apply on top of everything above, to any AI assistant working here.
+
+**Where the rules load from.** Codex and most agents read this file. Claude Code reads [`CLAUDE.md`](CLAUDE.md), which imports this file, and [`.claude/rules/`](.claude/rules/) by path. Copilot reads [`.github/copilot-instructions.md`](.github/copilot-instructions.md) and [`.github/instructions/`](.github/instructions/) by path. Cursor reads [`.cursor/rules/`](.cursor/rules/) by path. `backend-php` (in `.claude/rules/` and `.cursor/rules/`) is the PHP checklist; `.github/instructions/backend.instructions.md` gives Copilot the same. A rule that changes here or in `docs/php-conventions.md` changes in those files in the same commit ([ADR 017](docs/adr/017-rules-for-coding-agents.md)).
+
+**Follow the repository, not your defaults.** When this repository does something one way, do it that way even if you'd usually do otherwise: problem details, not error arrays; Signal Forms, not reactive forms; `Instance::ensure()`, not `Yii::$app->db`; plain `is_string()`, not `\is_string()`. Copy the `users` feature and `backend/core`, not code from memory or from other projects.
+
+**Don't invent.** Check that a method, option, class or package exists (`backend/vendor`, `frontend/node_modules`, the code here) before using it. Add a dependency only when the user agrees or an ADR calls for it, and pin it the way the others are.
+
+**Fix the code, not the checks.** Never lower the PHPStan level, add a baseline or an `ignoreErrors` entry, disable a PHP-CS-Fixer, Rector or ESLint rule, skip or delete a test, or loosen a type to make something pass. An inline ignore (`// @phpstan-ignore <identifier> (reason)`, `// eslint-disable-next-line <rule> -- reason`) is only for code that is right where the tool is wrong, and you mention it in your summary.
+
+**Generated files are regenerated, never edited**: `backend/openapi/openapi.json` (`composer openapi`), `frontend/src/app/core/types/api-types.ts` (`npm run api:generate`), `composer.lock` and `package-lock.json` (through Composer and npm).
+
+**Stay in scope.** Change what the task needs. No drive-by refactors, renames, reformatting of untouched files or dependency upgrades; suggest them instead. When the task or an ADR is unclear, ask, or state the assumption you made.
+
+**Ask before anything hard to undo**: `docker compose down --volumes`, dropping or rewriting data, force-pushing, rewriting pushed history, or deleting files you didn't create. Commit, push or open a PR only when asked, and then follow §8.
+
+**Report honestly.** Say what changed, which checks from §9 you ran and their real results, what you couldn't run and why, and any ignore or assumption you added. Never say a check passed without running it.
+
