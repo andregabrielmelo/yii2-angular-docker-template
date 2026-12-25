@@ -45,8 +45,7 @@ services:
     restart: unless-stopped
 
   migrate:
-    # Migrations, roles and permissions, and the first admin (when ADMIN_EMAIL is set); runs on
-    # every `up`, then exits. api starts only once it has succeeded.
+    # Migrations, and roles and permissions; runs on every `up`, then exits. api starts only once it has succeeded.
     image: ${API_IMAGE:-app-api:latest}
     build:
       context: ../backend
@@ -55,9 +54,6 @@ services:
     command: [app-migrate]
     environment:
       <<: *api-environment
-      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-      ADMIN_NAME: ${ADMIN_NAME:-Admin}
     volumes:
       - logs:/app/runtime/logs
     depends_on:

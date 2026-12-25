@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | `web` | `frontend/Dockerfile`, target `web` | nginx: the built Angular app (falling back to `index.html` for its routes) and `/api` to `api` over FastCGI; security headers, gzip, a year's cache for hashed files |
 | `api` | `backend/docker/Dockerfile`, target `prod` | PHP-FPM with the code and its production dependencies baked in, opcache without timestamp checks, run as `www-data` |
-| `migrate` | the `api` image, `app-migrate` | On every `up`: migrations, `rbac/sync`, and the first admin when `ADMIN_EMAIL` is set. `api` starts only once it succeeds |
+| `migrate` | the `api` image, `app-migrate` | On every `up`: migrations and `rbac/sync`. `api` starts only once it succeeds |
 | `db` | `postgres:18-alpine` | The database, in the `db-data` volume; no published port |
 
 Only `web` publishes a port, on `127.0.0.1:8080` by default. TLS goes in front of it (below).
@@ -16,7 +16,7 @@ Only `web` publishes a port, on `127.0.0.1:8080` by default. TLS goes in front o
 On the server, with Docker and Compose v2:
 
 1. Copy `compose.prod.yaml` and `env.template` to a folder of their own, e.g. `/srv/app`.
-2. `cp env.template .env` and fill it in. The required values are `APP_URL`, `DB_PASSWORD` (`openssl rand -base64 32`), `JWT_SECRET` (`openssl rand -base64 48`), `MAILER_DSN` and `MAILER_FROM`; Compose refuses to start without them, and the API refuses the development JWT secret. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` for the first admin. Keep the file on the server only (`chmod 600 .env`).
+2. `cp env.template .env` and fill it in. The required values are `APP_URL`, `DB_PASSWORD` (`openssl rand -base64 32`), `JWT_SECRET` (`openssl rand -base64 48`), `MAILER_DSN` and `MAILER_FROM`; Compose refuses to start without them, and the API refuses the development JWT secret. Keep the file on the server only (`chmod 600 .env`).
 3. Point `API_IMAGE` and `WEB_IMAGE` at your registry's images, tagged per release (CI builds and pushes them; by hand, `docker compose -f deploy/compose.prod.yaml build` and `docker push`).
 4. Start it:
 
@@ -25,8 +25,6 @@ On the server, with Docker and Compose v2:
    docker compose -f compose.prod.yaml --env-file .env up -d --wait
    curl http://127.0.0.1:8080/api/health-check   # {"status":"ok","checks":{"db":"ok"}}
    ```
-
-5. Sign in as the admin, then remove `ADMIN_PASSWORD` from `.env` (the migrate job never changes an existing user).
 
 ## TLS
 

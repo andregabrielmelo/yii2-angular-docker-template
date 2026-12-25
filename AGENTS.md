@@ -1,6 +1,6 @@
 # Coding agent instructions
 
-The rules for any coding agent (Claude Code, GitHub Copilot, Cursor, Codex...) working in this repository, and for people too. Tool-specific files add detail and point here; they must not contradict it. [`CLAUDE.md`](CLAUDE.md) has the commands and the layout; [`.github/instructions/`](.github/instructions/) has the backend's and the frontend's details (Copilot loads them by path); [`docs/adr/`](docs/adr/) has the reasons.
+The rules for any coding agent (Claude Code, GitHub Copilot, Cursor, Codex...) working in this repository, and for people too. Tool-specific files add detail and point here; they must not contradict it. [`CLAUDE.md`](CLAUDE.md) has the commands and the layout; [`.github/instructions/`](.github/instructions/) has the backend's and the frontend's details (Copilot loads them by path); [`docs/php-conventions.md`](docs/php-conventions.md) has the PHP and Yii rules; [`docs/adr/`](docs/adr/) has the reasons. §10 says how agents load all this and work with it.
 
 ## 1. Before changing anything
 
@@ -36,10 +36,7 @@ When two designs both work, choose the simpler one and say which principle decid
 - Every message a client sees goes through `Yii::t('app' | 'app/error', ...)`, with its pt-BR entry in `core/messages/pt-BR/` ([ADR 009](docs/adr/009-english-and-pt-br.md)).
 - Every endpoint is described with swagger-php's spec attributes (`OpenApi\Spec`, never the deprecated `OpenApi\Attributes`); run `composer openapi` and commit `openapi/openapi.json` ([ADR 011](docs/adr/011-committed-openapi-and-generated-types.md)).
 - JSON field names are the snake_case attribute names ([ADR 005](docs/adr/005-snake-case-json.md)).
-- Never pass request data straight to `findOne()`, `findAll()` or `where()`: cast it or key it (`findOne((int) $id)`, `['id' => $id]`). Conditions are hash or operator format, or a string with bound `params`; never interpolate a value into SQL, and never take a column name from the request without an allowlist.
-- Eager-load relations on lists (`with()`, `joinWith()` to filter or sort by them). Writes to more than one row or table go in `$db->transaction(...)`. Check what `save()` returns.
-- `fields()` never includes hashes, tokens or keys; an attribute a client must never set stays out of `rules()`.
-- The rest of the PHP and Yii conventions, and which tool checks each, are in [PHP and Yii 2 conventions](docs/php-conventions.md) ([ADR 016](docs/adr/016-php-coding-conventions.md)).
+- Request data never goes straight into `findOne()` or `where()`, and never into SQL text; `fields()` never returns secrets. These and the other PHP and Yii rules are in [PHP and Yii 2 conventions](docs/php-conventions.md) ([ADR 016](docs/adr/016-php-coding-conventions.md)).
 - The production image installs without dev packages, so swagger-php, Gii, the debug module and Codeception aren't there: code that runs in production can't use them.
 
 ## 4. Frontend (`frontend/`)
@@ -58,7 +55,6 @@ When two designs both work, choose the simpler one and say which principle decid
 - Tokens are never stored in clear: refresh, confirmation and reset tokens are `OpaqueToken`s, saved as `OpaqueToken::hash()`. Anything that should end a user's sessions calls `User::endAllSessions()`.
 - Links in emails carry their token in the URL fragment (`#token=...`), never the query string, and point at `APP_URL`.
 - Never log request variables (beyond `$_GET` in the error and warning files, [ADR 015](docs/adr/015-log-files-beside-stderr.md)), tokens, passwords or email contents. Never put a secret in a query parameter.
-- Never `unserialize()` data (use `Json::decode()`). Random values come from `random_int()`, `random_bytes()` or `OpaqueToken`, never `rand`, `mt_rand` or `uniqid`. Passwords go through Yii's `Security`; never `md5` or `sha1` for anything secret. PHPStan rejects these calls.
 - Never commit `.env` or real credentials. The development defaults in `compose.yaml` and `.env.example` are fine; production secrets only come from the environment.
 
 ## 6. Tests
@@ -71,8 +67,7 @@ When two designs both work, choose the simpler one and say which principle decid
 
 - LF line endings everywhere; four-space indents in PHP, two elsewhere.
 - PHP: PER-CS (PHP-CS-Fixer), PHPStan level 8 with strict rules and disallowed calls, Rector. TypeScript: Prettier, ESLint strictTypeChecked.
-- PHP imports every class and writes the short name, never a namespace path. A clashing name gets an alias (`use yii\rest\Controller as YiiController;`). Global functions and constants are called plainly: `is_string()`, never `\is_string()` or `use function is_string;`.
-- PHP strings interpolate without unneeded braces: `"role $name"`, `"$user->id"`; braces only for `{$row['id']}`, `{$a->b->c}`, calls, or a name character right after (`"{$count}th"`). `composer cs:fix` does both.
+- PHP style is what `composer cs:fix` writes (imported classes, plain `is_string()`, `"$name"` without braces); PHPStan rejects unsafe calls (`unserialize`, `rand`, `md5`...). Don't hand-format against them.
 - Comments say why, not what. Doc comments on classes say what they're for.
 
 ## 8. Git
@@ -94,3 +89,15 @@ scripts/smoke-test.sh                           # after changing a Dockerfile, d
 ```
 
 After changing an endpoint, also `composer openapi` and `npm run api:generate`, and commit both files. Then read the diff for unrelated changes, secrets and generated files; update the docs (`CLAUDE.md`, this file, `docs/`, an ADR for a significant decision); and say what changed and what you ran.
+
+## 10. Coding agents
+
+How AI assistants work here, on top of the rules above ([ADR 017](docs/adr/017-rules-for-coding-agents.md)). Claude Code gets this file through `CLAUDE.md` and short path-scoped rules from `.claude/rules/`; Copilot, Cursor and Codex read it directly or through a pointer.
+
+- Follow this repository over your defaults: copy the `users` feature and `backend/core`, not code from memory.
+- Check that a method, option or package exists (`backend/vendor`, `frontend/node_modules`) before using it. Add a dependency only when the user agrees or an ADR calls for it.
+- Fix the code, not the checks: never lower PHPStan, add a baseline or `ignoreErrors`, disable a fixer, Rector or ESLint rule, or skip a test to get green. An inline ignore needs its identifier and a reason, and goes in your summary.
+- Regenerate generated files (`openapi.json`, `api-types.ts`, lock files); never edit them.
+- Stay in scope: no drive-by refactors, reformatting or upgrades. If the task or an ADR is unclear, ask or state your assumption.
+- Ask before anything hard to undo (`down --volumes`, dropping data, force-pushing). Commit, push or open a PR only when asked.
+- Report what changed, the §9 checks you ran with their real results, and what you didn't run.
