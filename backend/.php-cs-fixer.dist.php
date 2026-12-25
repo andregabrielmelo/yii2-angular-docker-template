@@ -36,6 +36,17 @@ return new Config()
         'no_superfluous_phpdoc_tags' => ['allow_mixed' => true],
         'phpdoc_trim' => true,
         'void_return' => true,
+        // docs/php-conventions.md, B.
+        'logical_operators' => true,
+        'no_useless_else' => true,
+        'no_superfluous_elseif' => true,
+        'no_useless_return' => true,
+        'simplified_if_return' => true,
+        'combine_consecutive_issets' => true,
+        'combine_consecutive_unsets' => true,
+        'modernize_strpos' => true,
+        'no_alias_functions' => ['sets' => ['@all']],
+        'random_api_migration' => ['replacements' => ['rand' => 'random_int', 'mt_rand' => 'random_int']],
     ])
     ->setCacheFile(__DIR__ . '/runtime/.php-cs-fixer.cache')
     ->setFinder($finder);
