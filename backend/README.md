@@ -127,7 +127,7 @@ Users have one role (`app\core\enums\Role`: `admin`, `user`), each a set of perm
 
 Descriptions come from the attributes only: PHP docblocks are for PHP readers and don't reach the description.
 
-Run `composer openapi` after changing an endpoint. `composer check` fails when the file is out of date (and on any swagger-php warning); `OpenApiTest` fails when an action has no operation, or an operation reaches no action. In development the API reference is at <http://localhost:8080/api/docs> (Scalar), built live from the code.
+Run `composer openapi` after changing an endpoint. `composer check` fails when the file is out of date (and on any swagger-php warning); `OpenApiTest` fails when an action has no operation, or an operation reaches no action. The API reference is at `/api/docs` (Scalar; <http://localhost:8080/api/docs> in development), served from `openapi.json` in every environment ([ADR 020](../docs/adr/020-public-api-reference-from-the-built-description.md)): in development it shows the last export, and the production image builds the file from its own code.
 
 ### Logs
 

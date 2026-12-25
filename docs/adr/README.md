@@ -14,7 +14,7 @@ Each record is one decision: the situation, what was decided, and what follows f
 | [008](008-single-tenant.md) | Single-tenant; tenancy as a later add-on | Accepted |
 | [009](009-english-and-pt-br.md) | Messages in English and pt-BR | Accepted |
 | [010](010-configuration-from-the-environment.md) | Configuration only from environment variables | Superseded in part by 014 |
-| [011](011-committed-openapi-and-generated-types.md) | A committed OpenAPI description and generated frontend types | Accepted |
+| [011](011-committed-openapi-and-generated-types.md) | A committed OpenAPI description and generated frontend types | Accepted; `/api/docs` superseded by 020 |
 | [012](012-docker-compose-everywhere.md) | Docker Compose for development and production | Accepted |
 | [013](013-one-yii-application.md) | One Yii application, with a web and a console entry point | Accepted; `domain/` superseded by 018 |
 | [014](014-env-function-and-dotenv.md) | Settings read with `env()`, and an optional `backend/.env` | Accepted |
@@ -24,5 +24,6 @@ Each record is one decision: the situation, what was decided, and what follows f
 | [017](017-rbac-roles-in-code-assignments-in-the-database.md) | RBAC with roles and permissions in code, assignments in the database | Accepted |
 | [018](018-models-enums-and-services-in-core.md) | Models, enums and services in `core/` | Accepted |
 | [019](019-yii-http-exceptions-and-status-codes.md) | Yii's HTTP exceptions, with a code from the status | Accepted |
+| [020](020-public-api-reference-from-the-built-description.md) | A public API reference, served from the built description | Accepted |
 
 A new record copies the shape of these (Status, Context, Decision, Consequences), takes the next number, and is added to this table.
