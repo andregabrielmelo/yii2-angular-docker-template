@@ -11,7 +11,10 @@ declare(strict_types=1);
 use app\core\auth\JwtIssuer;
 use app\core\auth\RefreshTokenService;
 use app\core\components\RequestId;
+use app\core\log\FileTarget;
 use app\core\log\JsonStreamTarget;
+use app\core\log\PsrLogger;
+use app\core\openapi\SpecBuilder;
 use app\core\web\RequestLogBehavior;
 use app\domain\users\UserService;
 use yii\base\InvalidConfigException;
@@ -38,6 +41,10 @@ return [
         '@npm' => '@vendor/npm-asset',
     ],
     'container' => [
+        'definitions' => [
+            // swagger-php's messages, under their own log category.
+            SpecBuilder::class => static fn(): SpecBuilder => new SpecBuilder(new PsrLogger(SpecBuilder::LOG_CATEGORY)),
+        ],
         'singletons' => [
             UserService::class => [
                 // Email links point to the frontend.
@@ -106,6 +113,15 @@ return [
                     'class' => JsonStreamTarget::class,
                     'levels' => ['info'],
                     'categories' => [RequestLogBehavior::CATEGORY],
+                ],
+                // What swagger-php reports while building the OpenAPI description, without its
+                // "Analysing source" debug lines (its warnings also reach stderr, through `errors`).
+                'openapi' => [
+                    'class' => FileTarget::class,
+                    'levels' => ['error', 'warning', 'info'],
+                    'categories' => [SpecBuilder::LOG_CATEGORY],
+                    'logFile' => '@runtime/logs/openapi.log',
+                    'logVars' => [],
                 ],
             ],
         ],

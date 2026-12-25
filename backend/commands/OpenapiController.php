@@ -15,6 +15,15 @@ use yii\console\ExitCode;
  */
 final class OpenapiController extends Controller
 {
+    public function __construct(
+        $id,
+        $module,
+        private readonly SpecBuilder $specBuilder,
+        $config = [],
+    ) {
+        parent::__construct($id, $module, $config);
+    }
+
     /**
      * Writes backend/openapi/openapi.json. Run it after changing an endpoint, and commit the file.
      */
@@ -24,7 +33,7 @@ final class OpenapiController extends Controller
         if (!is_dir(\dirname($file))) {
             mkdir(\dirname($file), 0o775, true);
         }
-        file_put_contents($file, SpecBuilder::json());
+        file_put_contents($file, $this->specBuilder->json());
         $this->stdout("Wrote {$file}\n");
 
         return ExitCode::OK;
@@ -37,7 +46,7 @@ final class OpenapiController extends Controller
     {
         $file = $this->file();
         $current = is_file($file) ? file_get_contents($file) : '';
-        if ($current !== SpecBuilder::json()) {
+        if ($current !== $this->specBuilder->json()) {
             $this->stderr("openapi/openapi.json is out of date: run ./yii openapi/export and commit it.\n");
 
             return ExitCode::DATAERR;
