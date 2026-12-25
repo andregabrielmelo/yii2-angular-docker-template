@@ -1,0 +1,119 @@
+# PHP and Yii 2 conventions
+
+How the backend's PHP is written, on top of the rules in [`AGENTS.md`](../AGENTS.md) (strict types, `final`, enums, `Instance::ensure`, exceptions, `Yii::t`). The sources are [PHP: The Right Way](https://phptherightway.com/), the [Yii 2.0 guide](https://www.yiiframework.com/doc/guide/2.0/en) and [Php Inspections (EA Extended)](https://github.com/kalessil/phpinspectionsea/tree/master/docs). [ADR 016](adr/016-php-coding-conventions.md) records why.
+
+**(tool)** marks a rule that `composer check` enforces: PHP-CS-Fixer fixes it (`composer cs:fix`) or PHPStan reports it. The other rules are up to the author and the review.
+
+## A. Imports and strings
+
+### A1. Imports, not qualified names (tool)
+
+Import every class with `use` and write its short name. Call global functions and constants plainly: no `use function`, no `use const`, no leading `\`. PHP finds them without help. Code has no namespace paths.
+
+```php
+use yii\db\Connection;
+
+$db = Instance::ensure('db', Connection::class);   // not \yii\db\Connection::class
+if (is_string($value)) {                           // not \is_string($value), nor `use function is_string;`
+```
+
+When a short name clashes, import it with an alias instead of qualifying it. A base class you extend is `Yii<Name>` (`use yii\rest\Controller as YiiController;`), and other clashes get a name that says what they are (`use yii\web\User as WebUser;`). The one namespace alias is `use OpenApi\Spec as OAS;` for the spec attributes (`#[OAS\Property(...)]`), whose names (`Response`, `Schema`, `Parameter`) clash with Yii's.
+
+### A2. No unneeded braces in interpolated strings (tool)
+
+Write `"$name"` and `"$user->email"`, not `"{$name}"`. Use braces only when the plain form would read something else:
+
+```php
+"removed role $name"            // a variable
+"/api/users/$user->id"          // one property
+"{$row['id']}"                  // array access
+"{$order->customer->name}"      // a chain
+"{$item->label()}"              // a call
+"PT{$seconds}S", "{$count}th"   // a name character right after
+```
+
+Never write `"${name}"` (deprecated since PHP 8.2). `App/no_unneeded_string_braces` ([`backend/tools/CodeStyle/`](../backend/tools/CodeStyle/NoUnneededStringBracesFixer.php)) removes the braces that change nothing.
+
+## B. PHP
+
+### Code shape
+
+- **B1.** `&&` and `||`, never `and` and `or`: `$x = true and false` assigns `true`. (tool)
+- **B2.** Guard clauses: no `else` after a `return`, `throw`, `continue` or `break`. (tool)
+- **B3.** Return the condition itself, not `if (c) { return true; } return false;` or `c ? true : false`. (tool)
+- **B4.** `match` instead of `switch` when you're mapping a value to a result. It compares strictly and doesn't fall through.
+- **B5.** `foreach`, not `for` with an index, over an array. Destructure (`[$id, $name] = $pair;`) instead of reading `$pair[0]` and `$pair[1]`.
+- **B6.** `isset($a, $b)`, not `isset($a) && isset($b)`, and one `unset()` for several variables. (tool)
+- **B7.** Members are `private` unless something outside needs them. Use `protected` only in classes meant to be extended. Values that don't change are `readonly`, set through promoted constructor parameters.
+- **B8.** Don't redeclare a parent's property, and don't list an interface the parent already implements.
+- **B9.** Conditions are booleans: `if ($items !== [])`, `if ($name !== null)`, not `if ($items)` or `empty($x)`. (tool: phpstan-strict-rules)
+
+### Arrays, strings and performance
+
+- **B10.** Never call `array_merge` in a loop. Collect the arrays, then merge once with `array_merge(...$parts)`, or use `[...$a, ...$b]`.
+- **B11.** Avoid `foreach` by reference. If you need one, `unset($value)` right after the loop, or the last element gets overwritten later.
+- **B12.** `str_starts_with`, `str_contains` and `str_ends_with`, not `strpos(...) === 0`. (tool) Check for an empty string with `=== ''`.
+- **B13.** The `mb_*` functions for text people write (names, length limits). `strlen`, `substr` and the like count bytes, and they split accented characters.
+- **B14.** Always pass the delimiter to `preg_quote()`. Use a string function instead of a regex when one does the job.
+- **B15.** No alias functions (`sizeof`, `join`, `chop`). (tool)
+
+### Errors
+
+- **B16.** Never silence errors with `@`. Check the return value and throw.
+- **B17.** Throw the most specific exception you can (the project's, Yii's, or SPL's `InvalidArgumentException`, `LogicException` and `RuntimeException`), never a bare `Exception`. Catch only what you can handle.
+- **B18.** Keep `try` blocks small: only the statements that throw what you catch.
+- **B19.** No debug leftovers: `var_dump`, `print_r`, `var_export`, `phpinfo`. (tool: phpstan-disallowed-calls) Web code never calls `exit` or `die`.
+
+### Dates
+
+- **B20.** `DateTimeImmutable`. Times are stored as `timestamptz` and sent as ISO 8601 (the core `ActiveRecord` does both). Do date arithmetic with `modify()` or `DateInterval`, never by adding `86400` seconds, which breaks on DST changes.
+
+### Security
+
+- **B21.** Never `unserialize()` data. Use `Json::decode()`. (tool)
+- **B22.** Get random values from `random_int()`, `random_bytes()` or `OpaqueToken`. Never `rand`, `mt_rand`, `uniqid` or `lcg_value`. (tool)
+- **B23.** Passwords go through Yii's `Security` (`generatePasswordHash()` and `validatePassword()`, which use bcrypt). Never use `md5`, `sha1` or a plain hash for anything that has to stay secret, and compare secrets with `hash_equals()`. (tool: `md5` and `sha1`)
+- **B24.** Never turn off TLS verification (`CURLOPT_SSL_VERIFYPEER`, `verify => false`).
+- **B25.** Pass shell arguments through `escapeshellarg()`, and don't run commands (`exec`, `shell_exec`, `system`, `passthru`, `proc_open`) unless there's no other way. (tool) Never build a file path from input without an allowlist or `basename()`.
+- **B26.** Require every package you use in `composer.json`, even one that already arrives as another package's dependency. Dev-only packages go in `require-dev`. The production image installs without them.
+
+### Dependencies
+
+- **B27.** A service gets what it needs through its constructor, or with `Instance::ensure()` in `init()` for a Yii component, never from `Yii::$app->...` or `Yii::$container->get()` halfway through a method. Hidden dependencies are hard to test.
+
+## C. Yii 2
+
+### Active Record and queries
+
+- **C1.** Never pass request data straight to `findOne()`, `findAll()` or `where()`. An array from the query string turns into conditions on any column. Cast it, or key it yourself:
+
+  ```php
+  User::findOne((int) $id);                  // or ['id' => $id]
+  User::findOne(Yii::$app->request->get());  // never
+  ```
+
+- **C2.** Write conditions in hash format (`['status' => $status]`) or operator format (`['>', 'created_at', $since]`), which bind their values. A string condition binds every value (`->where('lower(email) = :email', [':email' => $email])`). Never interpolate a value into SQL.
+- **C3.** Never take a column name from the request without an allowlist: Yii doesn't escape column names. Sorting, `fields` and filters go through `SearchModel`, which checks them.
+- **C4.** Load relations eagerly on lists: `with()` to load them, `joinWith()` to filter or sort by them. If you narrow `select()`, keep the foreign key in it, or the relation comes back empty.
+- **C5.** Check whether a row exists with `exists()`, not `count() > 0` or `one() !== null`.
+- **C6.** Go over large sets with `each()` or `batch()`, in console commands especially. Change counters with `updateCounters()`, which doesn't lose concurrent updates.
+- **C7.** Writes to more than one row or table go in one transaction: `$db->transaction(fn () => ...)`.
+- **C8.** Check what `save()` returns. Call `save(false)` only right after a successful `validate()`, or when the code set every attribute itself, and say why in a comment.
+
+### Models and output
+
+- **C9.** `fields()` lists exactly what a client sees and never includes hashes, tokens or keys (`User::fields()` drops `password_hash`). Optional relations go in `extraFields()` (`?expand=`).
+- **C10.** An attribute a client must never set (a role, a status, an owner) stays out of `rules()`, or is marked `!attribute` in `scenarios()`. The code assigns it.
+- **C11.** Use a scenario only for a real variation of the same input. When a model collects many, move the input to request models in `modules/<feature>/requests/`.
+
+### Components and logging
+
+- **C12.** Log with a category: `Yii::info($message, __METHOD__)`, or use `PsrLogger` for libraries that take a PSR-3 logger. Never log request data or secrets ([`AGENTS.md`](../AGENTS.md#5-security)).
+- **C13.** Register shared services once, in `container` in `config/common.php` (`singletons` for stateless ones), and inject them. Don't `new` them inside actions.
+- **C14.** Use Yii's helpers instead of writing your own: `ArrayHelper`, `Json` and `Html::encode`. `Json::encode()` and `Json::decode()` throw on bad input, where `json_encode()` and `json_decode()` without flags fail silently.
+
+## The tools
+
+- `backend/.php-cs-fixer.dist.php`: PER-CS plus the rules marked (tool) above, and the template's own `App/no_global_function_imports` (deletes `use function`/`use const` for global names) and `App/no_unneeded_string_braces`.
+- `backend/phpstan.neon`: level 8, phpstan-strict-rules (minus dynamic static calls, short ternaries and Yii's loose signatures), and phpstan-disallowed-calls (its dangerous, execution, insecure and loose lists, and `unserialize()`). A call that's genuinely needed gets `// @phpstan-ignore <identifier> (why)` on its line, or an `ignoreErrors` entry with a path.
+- `backend/rector.php`: the PHP version's sets, dead code, code quality, type declarations.

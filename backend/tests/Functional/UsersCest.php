@@ -106,7 +106,7 @@ final class UsersCest
         $token = $I->amBearerOf($user);
         $I->amSignedInAs(Role::Admin);
 
-        $I->sendPatch("/api/users/{$user->id}", ['status' => UserStatus::Disabled->value]);
+        $I->sendPatch("/api/users/$user->id", ['status' => UserStatus::Disabled->value]);
         $I->seeResponseCodeIs(200);
 
         $I->amAuthenticatedAs($token);
@@ -118,14 +118,14 @@ final class UsersCest
     {
         $admin = $I->amSignedInAs(Role::Admin);
 
-        $I->sendPatch("/api/users/{$admin->id}", ['status' => 'disabled', 'role' => 'user']);
+        $I->sendPatch("/api/users/$admin->id", ['status' => 'disabled', 'role' => 'user']);
         $I->seeResponseCodeIs(422);
         $I->seeResponseContainsJson(['errors' => [
             'status' => ['You can\'t disable your own account.'],
             'role' => ['You can\'t remove your own admin role.'],
         ]]);
 
-        $I->sendDelete("/api/users/{$admin->id}");
+        $I->sendDelete("/api/users/$admin->id");
         $I->seeResponseCodeIs(403);
         $I->seeResponseContainsJson(['code' => 'own_account']);
     }
@@ -136,9 +136,9 @@ final class UsersCest
         $token = $I->amBearerOf($user);
         $I->amSignedInAs(Role::Admin);
 
-        $I->sendDelete("/api/users/{$user->id}");
+        $I->sendDelete("/api/users/$user->id");
         $I->seeResponseCodeIs(204);
-        $I->sendGet("/api/users/{$user->id}");
+        $I->sendGet("/api/users/$user->id");
         $I->seeResponseCodeIs(404);
 
         $I->sendPost('/api/users', ['name' => 'Again', 'email' => $user->email, 'password' => 'another-password']);
@@ -154,9 +154,9 @@ final class UsersCest
         $user = $I->haveUser();
         $I->amSignedInAs(Role::Admin);
 
-        $I->sendPatch("/api/users/{$user->id}", ['name' => 'First', 'version' => $user->version]);
+        $I->sendPatch("/api/users/$user->id", ['name' => 'First', 'version' => $user->version]);
         $I->seeResponseCodeIs(200);
-        $I->sendPatch("/api/users/{$user->id}", ['name' => 'Second', 'version' => $user->version]);
+        $I->sendPatch("/api/users/$user->id", ['name' => 'Second', 'version' => $user->version]);
         $I->seeResponseCodeIs(409);
         $I->seeRecord(User::class, ['id' => $user->id, 'name' => 'First']);
     }

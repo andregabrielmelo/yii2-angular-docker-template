@@ -54,7 +54,7 @@ final class CloneAction extends Action
 
         $body = Instance::ensure('request', Request::class)->getBodyParams();
         /** @var array<string, mixed> $attributes */
-        $attributes = \is_array($body) ? $body : [];
+        $attributes = is_array($body) ? $body : [];
         $copy = $behavior->cloneRecord($attributes, $this->scenario);
         if (!$copy instanceof ActiveRecord) {
             throw new UnprocessableEntityHttpException(Yii::t('app/error', 'This item can\'t be copied.'));

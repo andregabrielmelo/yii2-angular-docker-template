@@ -28,6 +28,7 @@ use Override;
 use yii\di\Instance;
 use yii\web\Request;
 use yii\web\Response;
+use yii\web\User as WebUser;
 
 /**
  * Sign-up, sign-in and the password flows.
@@ -193,7 +194,7 @@ final class AuthController extends Controller
     public function actionRefresh(): array
     {
         $fromBody = $this->request()->getBodyParam('refresh_token');
-        $token = \is_string($fromBody) && $fromBody !== '' ? $fromBody : $this->cookie()->read($this->request());
+        $token = is_string($fromBody) && $fromBody !== '' ? $fromBody : $this->cookie()->read($this->request());
         $rotation = $token === null ? null : $this->refreshTokens()->rotate($token, $this->request()->getUserAgent(), $this->request()->getUserIP());
         $user = $rotation instanceof Rotation ? User::findIdentity($rotation->userId) : null;
         if (!$rotation instanceof Rotation || !$user instanceof User) {
@@ -204,7 +205,7 @@ final class AuthController extends Controller
 
         $result = $this->accessToken($user);
         if ($rotation->next instanceof IssuedRefreshToken) {
-            if (\is_string($fromBody) && $fromBody !== '') {
+            if (is_string($fromBody) && $fromBody !== '') {
                 $result['refresh_token'] = $rotation->next->value;
                 $result['refresh_expires_at'] = $rotation->next->expiresAt->format(DATE_ATOM);
             } else {
@@ -231,7 +232,7 @@ final class AuthController extends Controller
     public function actionLogout(): void
     {
         $fromBody = $this->request()->getBodyParam('refresh_token');
-        $token = \is_string($fromBody) && $fromBody !== '' ? $fromBody : $this->cookie()->read($this->request());
+        $token = is_string($fromBody) && $fromBody !== '' ? $fromBody : $this->cookie()->read($this->request());
         if ($token !== null) {
             $this->refreshTokens()->revokeFamily($token);
         }
@@ -303,7 +304,7 @@ final class AuthController extends Controller
     public function actionChangePassword(): array
     {
         $request = $this->validate(new ChangePasswordRequest(), $this->body());
-        $user = Instance::ensure('user', \yii\web\User::class)->getIdentity();
+        $user = Instance::ensure('user', WebUser::class)->getIdentity();
         if (!$user instanceof User) {
             throw new ApiException(401, AuthError::SessionExpired);
         }
@@ -346,7 +347,7 @@ final class AuthController extends Controller
     {
         $body = $this->request()->getBodyParams();
 
-        return \is_array($body) ? $body : [];
+        return is_array($body) ? $body : [];
     }
 
     private function request(): Request

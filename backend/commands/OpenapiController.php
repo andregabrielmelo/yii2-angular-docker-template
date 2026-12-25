@@ -30,11 +30,11 @@ final class OpenapiController extends Controller
     public function actionExport(): int
     {
         $file = $this->file();
-        if (!is_dir(\dirname($file))) {
-            mkdir(\dirname($file), 0o775, true);
+        if (!is_dir(dirname($file))) {
+            mkdir(dirname($file), 0o775, true);
         }
         file_put_contents($file, $this->specBuilder->json());
-        $this->stdout("Wrote {$file}\n");
+        $this->stdout("Wrote $file\n");
 
         return ExitCode::OK;
     }

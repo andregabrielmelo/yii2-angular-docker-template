@@ -76,7 +76,7 @@ final class AuditLogBehaviorTest extends Unit
      */
     private function decode(mixed $json): array
     {
-        $value = \is_string($json) ? json_decode($json, true, flags: JSON_THROW_ON_ERROR) : $json;
+        $value = is_string($json) ? json_decode($json, true, flags: JSON_THROW_ON_ERROR) : $json;
         $this->assertIsArray($value);
 
         return $value;

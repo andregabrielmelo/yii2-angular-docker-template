@@ -34,6 +34,7 @@ docker compose exec api ./yii token/prune       # delete expired and revoked ref
 | `web/` | `index.php`, the API's entry point (`yii` is the console's) |
 | `runtime/` | Logs, caches and the debug panel's data (not committed) |
 | `tests/` | Codeception: `Unit/`, `Functional/`, and `Support/` (testers, test-only models and endpoints in `App/`, their tables in `Migrations/`) |
+| `tools/` | Development tools that aren't part of the app: `CodeStyle/`, the template's own PHP-CS-Fixer rules (not in the production image) |
 | `openapi/` | `openapi.json`, the OpenAPI 3.1 description (generated; the frontend's types come from it) |
 | `docker/` | The PHP image (`Dockerfile`: targets `dev`, and `prod` for production), PHP and FPM settings, the dev entrypoint, the production `migrate.sh`, the dev nginx config |
 

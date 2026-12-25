@@ -69,14 +69,14 @@ final class JsonStreamTarget extends Target
                 'file' => $content->getFile() . ':' . $content->getLine(),
                 'trace' => explode("\n", $content->getTraceAsString()),
             ];
-        } elseif (\is_string($content)) {
+        } elseif (is_string($content)) {
             $entry['message'] = $content;
         } else {
             $entry['context'] = $content;
         }
 
         // Where it was logged from: for errors and warnings only, not for every request line.
-        if ($level <= Logger::LEVEL_WARNING && !empty($message[4])) {
+        if ($level <= Logger::LEVEL_WARNING && isset($message[4]) && $message[4] !== []) {
             $entry['trace'] = array_map(
                 static fn(array $frame): string => ($frame['file'] ?? '?') . ':' . ($frame['line'] ?? '?'),
                 $message[4],
@@ -101,7 +101,7 @@ final class JsonStreamTarget extends Target
 
     private static function time(float $timestamp): ?string
     {
-        $time = DateTimeImmutable::createFromFormat('U.u', \sprintf('%.6F', $timestamp));
+        $time = DateTimeImmutable::createFromFormat('U.u', sprintf('%.6F', $timestamp));
 
         return $time === false ? null : $time->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.vP');
     }

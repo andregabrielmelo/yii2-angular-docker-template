@@ -20,7 +20,9 @@
         "codeception/module-yii2": "^2.0",
         "friendsofphp/php-cs-fixer": "^3.95",
         "phpstan/phpstan": "^2.4",
+        "phpstan/phpstan-strict-rules": "^2.1",
         "rector/rector": "^2.9",
+        "spaze/phpstan-disallowed-calls": "^4.15",
         "yiisoft/yii2-debug": "^2.1.28",
         "yiisoft/yii2-gii": "^2.2.7",
         "zircote/swagger-php": "^7.15"
@@ -40,7 +42,8 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "tests\\": "tests/"
+            "tests\\": "tests/",
+            "tools\\": "tools/"
         }
     },
     "config": {

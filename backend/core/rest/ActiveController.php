@@ -63,7 +63,7 @@ abstract class ActiveController extends Controller
     public function init(): void
     {
         parent::init();
-        // @phpstan-ignore function.alreadyNarrowedType (a check of the subclass, at runtime)
+        // @phpstan-ignore function.alreadyNarrowedType, cast.useless (a check of the subclass, at runtime)
         if (!is_a((string) $this->modelClass, ActiveRecord::class, true)) {
             throw new InvalidConfigException(static::class . '::$modelClass must be a ' . ActiveRecord::class . '.');
         }
@@ -146,7 +146,7 @@ abstract class ActiveController extends Controller
     {
         $modelClass = $this->modelClass;
         $keys = $modelClass::primaryKey();
-        if (\count($keys) !== 1) {
+        if (count($keys) !== 1) {
             throw new InvalidConfigException($modelClass . ' needs a single-column primary key for the REST actions.');
         }
 

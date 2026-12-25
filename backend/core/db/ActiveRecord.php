@@ -14,6 +14,7 @@ use DateTimeInterface;
 use Yii;
 use yii\behaviors\BlameableBehavior;
 use yii\behaviors\TimestampBehavior;
+use yii\db\ActiveRecord as YiiActiveRecord;
 use yii\db\Expression;
 
 /**
@@ -30,7 +31,7 @@ use yii\db\Expression;
  * Every model is audited (AuditLogBehavior) unless it sets `$audited = false`. Booleans are
  * typecast from their `boolean` rules. Timestamp columns are serialized as ISO 8601.
  */
-abstract class ActiveRecord extends \yii\db\ActiveRecord
+abstract class ActiveRecord extends YiiActiveRecord
 {
     public const string CREATED_AT = 'created_at';
     public const string UPDATED_AT = 'updated_at';
@@ -128,6 +129,7 @@ abstract class ActiveRecord extends \yii\db\ActiveRecord
      */
     public function isTransactional($operation): bool
     {
+        // @phpstan-ignore cast.useless (Yii documents bool but returns the bitmask's int)
         if ((bool) parent::isTransactional($operation)) {
             return true;
         }
@@ -198,7 +200,7 @@ abstract class ActiveRecord extends \yii\db\ActiveRecord
             return $value->format(DATE_ATOM);
         }
         // Null, or a database default not yet applied (now()) on an unsaved record.
-        if (!\is_string($value) || $value === '') {
+        if (!is_string($value) || $value === '') {
             return null;
         }
 

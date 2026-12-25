@@ -22,12 +22,12 @@ final class MessagesTest extends Unit
         $used = $this->usedMessages();
         foreach (self::FILES as $category => $file) {
             /** @var array<string, string> $translations */
-            $translations = require \dirname(__DIR__, 2) . '/core/messages/pt-BR/' . $file;
+            $translations = require dirname(__DIR__, 2) . '/core/messages/pt-BR/' . $file;
             $keys = array_keys($translations);
 
-            $this->assertSame([], array_values(array_diff($used[$category] ?? [], $keys)), "Missing in pt-BR/{$file}");
-            $this->assertSame([], array_values(array_diff($keys, $used[$category] ?? [])), "Unused in pt-BR/{$file}");
-            $this->assertNotContains('', $translations, "Empty translation in pt-BR/{$file}");
+            $this->assertSame([], array_values(array_diff($used[$category] ?? [], $keys)), "Missing in pt-BR/$file");
+            $this->assertSame([], array_values(array_diff($keys, $used[$category] ?? [])), "Unused in pt-BR/$file");
+            $this->assertNotContains('', $translations, "Empty translation in pt-BR/$file");
         }
     }
 
@@ -37,9 +37,9 @@ final class MessagesTest extends Unit
     private function usedMessages(): array
     {
         $used = [];
-        $root = \dirname(__DIR__, 2);
+        $root = dirname(__DIR__, 2);
         foreach (['commands', 'config', 'controllers', 'core', 'domain', 'mail', 'modules'] as $dir) {
-            $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("{$root}/{$dir}", RecursiveDirectoryIterator::SKIP_DOTS));
+            $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/$dir", RecursiveDirectoryIterator::SKIP_DOTS));
             foreach ($files as $file) {
                 if (!$file instanceof SplFileInfo || $file->getExtension() !== 'php' || str_contains($file->getPathname(), '/messages/')) {
                     continue;

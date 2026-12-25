@@ -179,7 +179,7 @@ final class PositionBehaviorTest extends Unit
 
     private function reload(TestStep $step): TestStep
     {
-        return TestStep::findOne($step->id) ?? throw new RuntimeException("Step {$step->id} is gone.");
+        return TestStep::findOne($step->id) ?? throw new RuntimeException("Step $step->id is gone.");
     }
 
     /**
@@ -197,6 +197,6 @@ final class PositionBehaviorTest extends Unit
             ->orderBy(['position' => SORT_ASC])
             ->all(TestStep::getDb());
         $this->assertSame($names, array_column($rows, 'name'));
-        $this->assertSame(range(1, \count($names)), array_map(intval(...), array_column($rows, 'position')));
+        $this->assertSame(range(1, count($names)), array_map(intval(...), array_column($rows, 'position')));
     }
 }

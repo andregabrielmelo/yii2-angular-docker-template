@@ -25,7 +25,7 @@ final class RefreshCookie extends Component
     {
         $value = $request->getCookies()->getValue($this->name);
 
-        return \is_string($value) && $value !== '' ? $value : null;
+        return is_string($value) && $value !== '' ? $value : null;
     }
 
     public function set(Response $response, IssuedRefreshToken $token): void

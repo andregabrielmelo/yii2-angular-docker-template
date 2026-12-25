@@ -124,7 +124,7 @@ abstract class SearchModel extends Model
         $condition = ['or'];
         foreach ($columns as $column) {
             $condition[] = new Expression(
-                \sprintf('unaccent(%s) ILIKE unaccent(:search)', $this->modelClass()::getDb()->quoteColumnName($column)),
+                sprintf('unaccent(%s) ILIKE unaccent(:search)', $this->modelClass()::getDb()->quoteColumnName($column)),
                 [':search' => $pattern],
             );
         }
@@ -134,7 +134,9 @@ abstract class SearchModel extends Model
 
     public function validateDeletedFilter(string $attribute): void
     {
-        if (!$this->deletedFilter && $this->$attribute !== null && $this->$attribute !== '') {
+        // @phpstan-ignore property.dynamicName (a validator reads the attribute it's given)
+        $value = $this->$attribute;
+        if (!$this->deletedFilter && $value !== null && $value !== '') {
             $this->addError($attribute, Yii::t('app/error', 'This list does not filter by {attribute}.', ['attribute' => $attribute]));
         }
     }
@@ -145,9 +147,10 @@ abstract class SearchModel extends Model
     public function validateNames(string $attribute, array $params): void
     {
         $allowed = $params['allowed'] === 'fieldNames' ? $this->fieldNames() : $this->expandNames();
+        // @phpstan-ignore property.dynamicName (a validator reads the attribute it's given)
         foreach ($this->names((string) $this->$attribute) as $name) {
             $root = explode('.', $name, 2)[0];
-            if (!\in_array($root, $allowed, true)) {
+            if (!in_array($root, $allowed, true)) {
                 $this->addError($attribute, Yii::t('app/error', 'Unknown name in {attribute}: {name}.', [
                     'attribute' => $attribute,
                     'name' => $name,
@@ -206,7 +209,7 @@ abstract class SearchModel extends Model
     {
         $names = [];
         foreach ($definitions as $key => $value) {
-            $names[] = \is_int($key) ? (string) $value : $key;
+            $names[] = is_int($key) ? (string) $value : $key;
         }
 
         return $names;

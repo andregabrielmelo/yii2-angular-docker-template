@@ -33,7 +33,7 @@ final class ArrayValidator extends Validator
      */
     protected function validateValue($value): ?array
     {
-        if (\is_array($value) && (!$this->list || array_is_list($value))) {
+        if (is_array($value) && (!$this->list || array_is_list($value))) {
             return null;
         }
 

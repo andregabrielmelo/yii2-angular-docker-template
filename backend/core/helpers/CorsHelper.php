@@ -26,7 +26,7 @@ final class CorsHelper
         ));
         foreach ($origins as $origin) {
             if (filter_var($origin, FILTER_VALIDATE_URL) === false) {
-                throw new InvalidConfigException(\sprintf('CORS_ALLOWED_ORIGINS: "%s" is not a URL.', $origin));
+                throw new InvalidConfigException(sprintf('CORS_ALLOWED_ORIGINS: "%s" is not a URL.', $origin));
             }
         }
 

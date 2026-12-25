@@ -1,3 +1,11 @@
+includes:
+    - vendor/phpstan/phpstan-strict-rules/rules.neon
+    - vendor/spaze/phpstan-disallowed-calls/extension.neon
+    - vendor/spaze/phpstan-disallowed-calls/disallowed-dangerous-calls.neon
+    - vendor/spaze/phpstan-disallowed-calls/disallowed-execution-calls.neon
+    - vendor/spaze/phpstan-disallowed-calls/disallowed-insecure-calls.neon
+    - vendor/spaze/phpstan-disallowed-calls/disallowed-loose-calls.neon
+
 parameters:
     # Raise this, never lower it. Errors that can't be fixed yet go to a baseline
     # (vendor/bin/phpstan --generate-baseline), which shrinks over time.
@@ -13,6 +21,7 @@ parameters:
         - migrations
         - modules
         - tests
+        - tools
         - web
         - yii
         - GlobalFunctions.php
@@ -36,3 +45,26 @@ parameters:
         - YII_ENV_TEST
 
     tmpDir: runtime/phpstan
+
+    # phpstan-strict-rules, minus what doesn't fit Yii or Codeception:
+    strictRules:
+        # $this->assertSame() is how Codeception tests are written.
+        dynamicCallOnStaticMethod: false
+        # `glob(...) ?: []` is the plain way to handle PHP's false returns.
+        disallowedShortTernary: false
+    # Yii's own signatures are loose (array, mixed): narrower types in a subclass are fine.
+    reportMaybesInMethodSignatures: false
+    reportMaybesInPropertyPhpDocTypes: false
+
+    # On top of the bundled lists (docs/php-conventions.md, B).
+    disallowedFunctionCalls:
+        -
+            function: 'unserialize()'
+            message: 'it can build any object from its input'
+            errorTip: 'Use Json::decode() (docs/php-conventions.md, B21).'
+
+    ignoreErrors:
+        -
+            identifier: disallowed.function
+            message: '#putenv\(\)#'
+            path: tests/Unit/GlobalFunctionsTest.php

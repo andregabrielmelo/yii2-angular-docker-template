@@ -123,7 +123,7 @@ final class PositionBehavior extends Behavior implements TransactionalBehavior
         }
         $changed = $event->changedAttributes;
         $groupChanged = array_intersect_key($changed, array_flip($this->groupAttributes)) !== [];
-        if (!$groupChanged && !\array_key_exists($this->attribute, $changed)) {
+        if (!$groupChanged && !array_key_exists($this->attribute, $changed)) {
             return;
         }
 
@@ -132,7 +132,7 @@ final class PositionBehavior extends Behavior implements TransactionalBehavior
         if ($groupChanged) {
             $oldValues = $record->getAttributes($this->groupAttributes);
             foreach ($this->groupAttributes as $attribute) {
-                if (\array_key_exists($attribute, $changed)) {
+                if (array_key_exists($attribute, $changed)) {
                     $oldValues[$attribute] = $changed[$attribute];
                 }
             }
@@ -142,7 +142,7 @@ final class PositionBehavior extends Behavior implements TransactionalBehavior
                 $this->shift($oldGroup, ['>', $this->attribute, $old], -1);
             }
             // Last in the new group, unless the same save asked for a position.
-            $this->place($newGroup, \array_key_exists($this->attribute, $changed) ? $this->requested() : null);
+            $this->place($newGroup, array_key_exists($this->attribute, $changed) ? $this->requested() : null);
 
             return;
         }
@@ -305,7 +305,7 @@ final class PositionBehavior extends Behavior implements TransactionalBehavior
      */
     private function oldValue(array $changed): ?int
     {
-        $value = \array_key_exists($this->attribute, $changed) ? $changed[$this->attribute] : $this->record()->getAttribute($this->attribute);
+        $value = array_key_exists($this->attribute, $changed) ? $changed[$this->attribute] : $this->record()->getAttribute($this->attribute);
 
         return is_numeric($value) ? (int) $value : null;
     }

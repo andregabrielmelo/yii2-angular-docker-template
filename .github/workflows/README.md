@@ -15,7 +15,7 @@ A feature PR into `develop` runs the workflows for the parts it touches, plus Co
 
 One job, **`Backend`**, in the same containers developers use: it builds `compose.yaml`'s `api` image (as the runner's user, so files it writes in `backend/` stay writable) and starts its PostgreSQL, whose init scripts create the test database. Then, each with `docker compose run --rm api`:
 1. `composer install`, with Composer's cache in `.composer-cache` (`COMPOSER_CACHE`), kept between runs by `actions/cache` keyed on `composer.lock`.
-2. `composer check`: `composer validate --strict`, PHP-CS-Fixer, PHPStan (level 8), Rector (dry run), and the OpenAPI check, which fails if `backend/openapi/openapi.json` doesn't match the attributes.
+2. `composer check`: `composer validate --strict`, PHP-CS-Fixer (with the template's rule in `backend/tools/`), PHPStan (level 8, strict rules, disallowed calls), Rector (dry run), and the OpenAPI check, which fails if `backend/openapi/openapi.json` doesn't match the attributes.
 3. `composer audit --locked`: known vulnerabilities in the locked packages.
 4. `composer test`: migrates the test database, syncs RBAC, and runs the Unit and Functional suites.
 

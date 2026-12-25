@@ -43,7 +43,7 @@ final class UserSearch extends SearchModel
     protected function applyFilters(ActiveQuery $query): void
     {
         $query->andFilterWhere(['status' => $this->status]);
-        if (\is_string($this->role) && $this->role !== '') {
+        if (is_string($this->role) && $this->role !== '') {
             // auth_assignment.user_id is text (Yii's schema).
             $query->andWhere(['in', 'CAST(id AS varchar)', new Query()
                 ->select('user_id')

@@ -33,6 +33,6 @@ final class RequestId extends Component
         }
         $value = Yii::$app->getRequest()->getHeaders()->get($this->headerName);
 
-        return \is_string($value) && preg_match('/^[A-Za-z0-9._:-]{1,128}$/', $value) === 1 ? $value : null;
+        return is_string($value) && preg_match('/^[A-Za-z0-9._:-]{1,128}$/', $value) === 1 ? $value : null;
     }
 }

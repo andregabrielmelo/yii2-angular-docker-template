@@ -43,7 +43,7 @@ final class PsrLogger extends AbstractLogger
      */
     public function log($level, string|Stringable $message, array $context = []): void
     {
-        $yiiLevel = \is_string($level) ? (self::LEVELS[$level] ?? Logger::LEVEL_INFO) : Logger::LEVEL_INFO;
+        $yiiLevel = is_string($level) ? (self::LEVELS[$level] ?? Logger::LEVEL_INFO) : Logger::LEVEL_INFO;
         $text = self::interpolate((string) $message, $context);
         if ($yiiLevel <= Logger::LEVEL_WARNING) {
             $this->problems[] = $text;
@@ -68,7 +68,7 @@ final class PsrLogger extends AbstractLogger
     {
         $replace = [];
         foreach ($context as $key => $value) {
-            if (\is_scalar($value) || $value instanceof Stringable) {
+            if (is_scalar($value) || $value instanceof Stringable) {
                 $replace['{' . $key . '}'] = (string) $value;
             }
         }

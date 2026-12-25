@@ -25,6 +25,6 @@ final class CurrentUser
             return null;
         }
 
-        return \is_int($id) || \is_string($id) ? $id : null;
+        return is_int($id) || is_string($id) ? $id : null;
     }
 }

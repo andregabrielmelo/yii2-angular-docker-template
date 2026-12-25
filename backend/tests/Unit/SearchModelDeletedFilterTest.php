@@ -43,7 +43,7 @@ final class SearchModelDeletedFilterTest extends Unit
         foreach ([[new TestItemSearch(), 'only'], [new TestItemAdminSearch(), 'all']] as [$search, $value]) {
             try {
                 $search->search(['deleted' => $value]);
-                $this->fail("deleted={$value} should be rejected by " . $search::class);
+                $this->fail("deleted=$value should be rejected by " . $search::class);
             } catch (ValidationException $e) {
                 $this->assertArrayHasKey('deleted', $e->errors);
             }

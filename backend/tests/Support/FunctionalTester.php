@@ -30,7 +30,7 @@ final class FunctionalTester extends Actor
         ++$count;
         $user = new User([
             'name' => 'User ' . $count,
-            'email' => "user{$count}." . bin2hex(random_bytes(3)) . '@example.com',
+            'email' => "user$count." . bin2hex(random_bytes(3)) . '@example.com',
             'password' => self::PASSWORD,
             'status' => UserStatus::Active->value,
             'role' => $role->value,

@@ -24,8 +24,8 @@ final class OpenApiTest extends Unit
     {
         foreach ($this->operations() as [$method, $path]) {
             $route = $this->resolve($method, $path);
-            $this->assertNotNull($route, "{$method} {$path} matches no URL rule");
-            $this->assertTrue($this->actionExists($route), "{$method} {$path} → {$route}, which doesn't exist");
+            $this->assertNotNull($route, "$method $path matches no URL rule");
+            $this->assertTrue($this->actionExists($route), "$method $path → $route, which doesn't exist");
         }
     }
 
@@ -45,11 +45,11 @@ final class OpenApiTest extends Unit
     private function operations(): array
     {
         /** @var array{paths: array<string, array<string, mixed>>} $spec */
-        $spec = json_decode((string) file_get_contents(\dirname(__DIR__, 2) . '/openapi/openapi.json'), true, flags: JSON_THROW_ON_ERROR);
+        $spec = json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/openapi/openapi.json'), true, flags: JSON_THROW_ON_ERROR);
         $operations = [];
         foreach ($spec['paths'] as $path => $item) {
             foreach (array_keys($item) as $method) {
-                if (\in_array($method, ['get', 'post', 'put', 'patch', 'delete'], true)) {
+                if (in_array($method, ['get', 'post', 'put', 'patch', 'delete'], true)) {
                     $operations[] = [strtoupper($method), $path];
                 }
             }
@@ -72,13 +72,13 @@ final class OpenApiTest extends Unit
             $_SERVER = $server;
         }
 
-        return \is_array($parsed) && \is_string($parsed[0]) ? $parsed[0] : null;
+        return is_array($parsed) && is_string($parsed[0]) ? $parsed[0] : null;
     }
 
     private function actionExists(string $route): bool
     {
         $parts = Yii::$app?->createController($route);
-        if (!\is_array($parts) || !$parts[0] instanceof Controller) {
+        if (!is_array($parts) || !$parts[0] instanceof Controller) {
             return false;
         }
 
@@ -92,9 +92,9 @@ final class OpenApiTest extends Unit
      */
     private function apiRoutes(): array
     {
-        $root = \dirname(__DIR__, 2);
+        $root = dirname(__DIR__, 2);
         $routes = [];
-        $files = [...glob("{$root}/controllers/*Controller.php") ?: [], ...glob("{$root}/modules/*/controllers/*Controller.php") ?: []];
+        $files = [...glob("$root/controllers/*Controller.php") ?: [], ...glob("$root/modules/*/controllers/*Controller.php") ?: []];
         foreach ($files as $file) {
             $module = preg_match('#/modules/([^/]+)/controllers/#', $file, $m) === 1 ? $m[1] . '/' : '';
             $id = Inflector::camel2id(basename($file, 'Controller.php'));
@@ -111,7 +111,7 @@ final class OpenApiTest extends Unit
             }
             foreach (array_diff($actions, ['options']) as $action) {
                 $this->assertNotNull($controller->createAction((string) $action));
-                $routes[] = "{$module}{$id}/{$action}";
+                $routes[] = "$module$id/$action";
             }
         }
 

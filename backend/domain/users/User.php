@@ -278,7 +278,7 @@ class User extends ActiveRecord implements IdentityInterface
      */
     public static function findIdentityByAccessToken($token, $type = null): ?static
     {
-        $claims = \is_string($token) ? Instance::ensure('jwt', JwtIssuer::class)->parse($token) : null;
+        $claims = is_string($token) ? Instance::ensure('jwt', JwtIssuer::class)->parse($token) : null;
         if ($claims === null || !ctype_digit($claims->userId)) {
             return null;
         }

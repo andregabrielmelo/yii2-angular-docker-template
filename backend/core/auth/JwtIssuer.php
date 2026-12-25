@@ -44,7 +44,7 @@ final class JwtIssuer extends Component
     public function init(): void
     {
         parent::init();
-        if (\strlen($this->secret) < 32) {
+        if (strlen($this->secret) < 32) {
             throw new InvalidConfigException('JWT_SECRET must be at least 32 bytes long.');
         }
         $this->clock ??= new SystemClock();
@@ -97,7 +97,7 @@ final class JwtIssuer extends Component
         }
         $subject = $parsed->claims()->get('sub');
         $version = $parsed->claims()->get('tv');
-        if (!\is_string($subject) || $subject === '' || !\is_int($version)) {
+        if (!is_string($subject) || $subject === '' || !is_int($version)) {
             return null;
         }
 

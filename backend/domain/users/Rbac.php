@@ -32,7 +32,7 @@ final class Rbac
         foreach ($roles as $current) {
             $manager->revoke($current, $userId);
         }
-        $item = $manager->getRole($role->value) ?? throw new LogicException("Role {$role->value} doesn't exist: run ./yii rbac/sync.");
+        $item = $manager->getRole($role->value) ?? throw new LogicException("Role $role->value doesn't exist: run ./yii rbac/sync.");
         $manager->assign($item, $userId);
     }
 
@@ -62,30 +62,30 @@ final class Rbac
                 $child = $manager->getPermission((string) $name) ?? $manager->getRole((string) $name);
                 if ($child !== null) {
                     $manager->removeChild($item, $child);
-                    $changes[] = "{$role->value}: removed {$name}";
+                    $changes[] = "$role->value: removed $name";
                 }
             }
             foreach (array_diff($wanted, $current) as $name) {
                 $child = $manager->getPermission($name);
                 if ($child !== null) {
                     $manager->addChild($item, $child);
-                    $changes[] = "{$role->value}: added {$name}";
+                    $changes[] = "$role->value: added $name";
                 }
             }
         }
 
         $roles = Role::values();
         foreach ($manager->getRoles() as $name => $item) {
-            if (!\in_array($name, $roles, true)) {
+            if (!in_array($name, $roles, true)) {
                 $manager->remove($item);
-                $changes[] = "removed role {$name}";
+                $changes[] = "removed role $name";
             }
         }
         $permissions = array_column(Permission::cases(), 'value');
         foreach ($manager->getPermissions() as $name => $item) {
-            if (!\in_array($name, $permissions, true)) {
+            if (!in_array($name, $permissions, true)) {
                 $manager->remove($item);
-                $changes[] = "removed permission {$name}";
+                $changes[] = "removed permission $name";
             }
         }
 
@@ -104,12 +104,12 @@ final class Rbac
         if ($existing === null) {
             $manager->add($item);
 
-            return ["added {$item->name}"];
+            return ["added $item->name"];
         }
         if ($existing->description !== $item->description) {
             $manager->update($item->name, $item);
 
-            return ["updated {$item->name}"];
+            return ["updated $item->name"];
         }
 
         return [];

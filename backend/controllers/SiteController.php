@@ -53,7 +53,7 @@ final class SiteController extends Controller
         $checks = [
             'db' => $this->databaseIsReachable(),
         ];
-        $healthy = !\in_array(false, $checks, true);
+        $healthy = !in_array(false, $checks, true);
 
         Instance::ensure('response', Response::class)->setStatusCode($healthy ? 200 : 503);
 

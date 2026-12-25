@@ -12,6 +12,7 @@ use app\domain\users\User;
 use OpenApi\Spec as OAS;
 use yii\di\Instance;
 use yii\web\Request;
+use yii\web\User as WebUser;
 
 /**
  * The signed-in user's own account: GET /api/users/me (profile, role and permissions, what the
@@ -66,7 +67,7 @@ final class MeController extends Controller
         $user = $this->me();
         $user->setScenario(User::SCENARIO_PROFILE);
         $body = Instance::ensure('request', Request::class)->getBodyParams();
-        $this->validate($user, \is_array($body) ? $body : []);
+        $this->validate($user, is_array($body) ? $body : []);
         $user->save(false);
 
         return $user->toArray([], ['role', 'permissions']);
@@ -74,7 +75,7 @@ final class MeController extends Controller
 
     private function me(): User
     {
-        $user = Instance::ensure('user', \yii\web\User::class)->getIdentity();
+        $user = Instance::ensure('user', WebUser::class)->getIdentity();
         if (!$user instanceof User) {
             throw new ApiException(401, AuthError::SessionExpired);
         }

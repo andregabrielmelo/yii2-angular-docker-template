@@ -72,7 +72,7 @@ final class AuditLogBehavior extends Behavior
         }
 
         $action = 'updated';
-        if (\array_key_exists(ActiveRecord::DELETED_AT, $new)) {
+        if (array_key_exists(ActiveRecord::DELETED_AT, $new)) {
             $action = $new[ActiveRecord::DELETED_AT] === null ? 'restored' : 'deleted';
         }
         $old = $this->clean($old);
@@ -99,7 +99,7 @@ final class AuditLogBehavior extends Behavior
         $clean = [];
         foreach ($attributes as $name => $value) {
             $name = (string) $name;
-            if (\in_array($name, $this->ignored, true)) {
+            if (in_array($name, $this->ignored, true)) {
                 continue;
             }
             $clean[$name] = preg_match($this->secretPattern, $name) === 1 && $value !== null ? self::REDACTED : $value;
@@ -115,7 +115,7 @@ final class AuditLogBehavior extends Behavior
     private function write(string $action, ?array $old, ?array $new): void
     {
         $primaryKey = $this->record()->getPrimaryKey(true);
-        $requestId = Yii::$app?->has('requestId') ? Yii::$app->get('requestId') : null;
+        $requestId = Yii::$app?->has('requestId') === true ? Yii::$app->get('requestId') : null;
 
         $db = $this->record()::getDb();
         // Its own transaction (a savepoint inside the caller's), so a failed insert can't abort
