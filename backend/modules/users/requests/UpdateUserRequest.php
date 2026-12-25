@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace app\modules\users\requests;
 
-use app\domain\users\Role;
-use app\domain\users\UserStatus;
+use app\core\enums\Role;
+use app\core\enums\UserStatus;
 use OpenApi\Spec as OAS;
 
 /**

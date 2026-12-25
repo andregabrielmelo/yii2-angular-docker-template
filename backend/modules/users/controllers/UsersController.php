@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace app\modules\users\controllers;
 
+use app\core\enums\AuthError;
+use app\core\enums\Role;
+use app\core\enums\UserStatus;
 use app\core\exceptions\ApiException;
+use app\core\models\User;
 use app\core\openapi\Components;
 use app\core\rest\ActiveController;
 use app\core\web\CurrentUser;
-use app\domain\users\AuthError;
-use app\domain\users\Role;
-use app\domain\users\User;
-use app\domain\users\UserStatus;
 use app\modules\users\searches\UserSearch;
 use OpenApi\Spec as OAS;
 use Override;

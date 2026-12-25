@@ -6,10 +6,10 @@ namespace tests\Unit;
 
 use app\core\auth\AuthorizationServiceInterface;
 use app\core\auth\RbacAuthorizationService;
-use app\domain\users\Permission;
-use app\domain\users\Role;
-use app\domain\users\User;
-use app\domain\users\UserStatus;
+use app\core\enums\Permission;
+use app\core\enums\Role;
+use app\core\enums\UserStatus;
+use app\core\models\User;
 use Codeception\Test\Unit;
 use LogicException;
 use Yii;

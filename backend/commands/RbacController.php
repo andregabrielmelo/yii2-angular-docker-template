@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace app\commands;
 
-use app\domain\users\Permission;
-use app\domain\users\Role;
+use app\core\enums\Permission;
+use app\core\enums\Role;
 use yii\console\Controller;
 use yii\console\ExitCode;
 use yii\rbac\ManagerInterface;

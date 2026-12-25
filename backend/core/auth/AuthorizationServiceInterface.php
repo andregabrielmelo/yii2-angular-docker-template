@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace app\core\auth;
 
-use app\domain\users\Permission;
-use app\domain\users\Role;
+use app\core\enums\Permission;
+use app\core\enums\Role;
 use LogicException;
 
 /**

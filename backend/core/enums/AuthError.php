@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace app\domain\users;
+namespace app\core\enums;
 
 use app\core\exceptions\ProblemCode;
 use Yii;

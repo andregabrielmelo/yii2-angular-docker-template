@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace tests\Functional;
 
 use app\core\auth\RefreshToken;
-use app\domain\users\User;
-use app\domain\users\UserStatus;
+use app\core\enums\UserStatus;
+use app\core\models\User;
 use tests\Support\FunctionalTester;
 
 /**

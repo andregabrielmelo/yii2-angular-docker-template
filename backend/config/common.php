@@ -18,8 +18,8 @@ use app\core\log\JsonStreamTarget;
 use app\core\log\PsrLogger;
 use app\core\openapi\OpenApiSpecificationBuilder;
 use app\core\openapi\SpecificationBuilderInterface;
+use app\core\services\UserService;
 use app\core\web\RequestLogBehavior;
-use app\domain\users\UserService;
 use yii\base\InvalidConfigException;
 use yii\caching\FileCache;
 use yii\db\Connection;
@@ -80,7 +80,7 @@ return [
             'ttl' => (int) (env('REFRESH_TOKEN_TTL') ?? 1_209_600),
             'maxTtl' => (int) (env('REFRESH_TOKEN_MAX_TTL') ?? 2_592_000),
         ],
-        // Roles and permissions: app\domain\users\Role and Permission, synced by ./yii rbac/sync.
+        // Roles and permissions: app\core\enums\Role and Permission, synced by ./yii rbac/sync.
         'authManager' => [
             'class' => DbManager::class,
             'cache' => 'cache',

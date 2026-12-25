@@ -2,11 +2,14 @@
 
 declare(strict_types=1);
 
-namespace app\domain\users;
+namespace app\core\services;
 
 use app\core\auth\OpaqueToken;
+use app\core\enums\AuthError;
+use app\core\enums\UserStatus;
 use app\core\exceptions\ApiException;
 use app\core\exceptions\ValidationException;
+use app\core\models\User;
 use DateInterval;
 use DateTimeImmutable;
 use Yii;

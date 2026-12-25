@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace app\modules\users\controllers;
 
+use app\core\enums\AuthError;
 use app\core\exceptions\ApiException;
+use app\core\models\User;
 use app\core\openapi\Components;
 use app\core\rest\Controller;
-use app\domain\users\AuthError;
-use app\domain\users\User;
 use OpenApi\Spec as OAS;
 use yii\di\Instance;
 use yii\web\Request;

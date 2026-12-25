@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace app\domain\users;
+namespace app\core\enums;
 
 /**
  * Every permission, named `<resource>:<action>`. `./yii rbac/sync` writes them to the RBAC

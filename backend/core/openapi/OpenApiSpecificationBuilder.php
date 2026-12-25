@@ -13,7 +13,7 @@ use yii\base\InvalidConfigException;
 
 /**
  * Builds the OpenAPI description from the OpenApi\Spec attributes in controllers/, modules/,
- * core/openapi/ and domain/ (zircote/swagger-php, a development dependency). Any warning
+ * core/openapi/ and core/models/ (zircote/swagger-php, a development dependency). Any warning
  * swagger-php reports fails the build, so a mistake in an attribute can't slip into the
  * committed file. What swagger-php logs goes to Yii's log under the `openapi` category
  * (@runtime/logs/openapi.log), through the PsrLogger the container injects (config/common.php).
@@ -44,7 +44,7 @@ final readonly class OpenApiSpecificationBuilder implements SpecificationBuilder
             // Descriptions come from the attributes only: the docblocks are written for PHP
             // readers and name internal classes.
             ->withAugmenters(static fn(Pipeline $augmenters): Pipeline => $augmenters->remove(Docblocks::class))
-            ->addSource([$root . '/controllers', $root . '/modules', $root . '/core/openapi', $root . '/domain'])
+            ->addSource([$root . '/controllers', $root . '/modules', $root . '/core/openapi', $root . '/core/models'])
             ->build();
         $problems = array_slice($this->logger->problems(), $known);
         if ($problems !== [] || !$result->isValid()) {

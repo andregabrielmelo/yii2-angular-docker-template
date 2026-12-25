@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use app\core\auth\RefreshCookie;
+use app\core\models\User;
 use app\core\web\RequestLogBehavior;
 use app\core\web\ResponseHandler;
-use app\domain\users\User;
 use app\modules\auth\Module as AuthModule;
 use app\modules\users\Module as UsersModule;
 use yii\debug\Module as DebugModule;

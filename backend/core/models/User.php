@@ -2,13 +2,15 @@
 
 declare(strict_types=1);
 
-namespace app\domain\users;
+namespace app\core\models;
 
 use app\core\auth\AuthorizationServiceInterface;
 use app\core\auth\JwtIssuer;
 use app\core\auth\RefreshTokenService;
 use app\core\db\ActiveQuery;
 use app\core\db\ActiveRecord;
+use app\core\enums\Role;
+use app\core\enums\UserStatus;
 use app\core\web\CurrentUser;
 use Closure;
 use OpenApi\Spec as OAS;
