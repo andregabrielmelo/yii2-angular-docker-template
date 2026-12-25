@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace app\modules\users\controllers;
 
-use app\core\enums\AuthError;
-use app\core\exceptions\ApiException;
 use app\core\models\User;
 use app\core\openapi\Components;
 use app\core\rest\Controller;
 use OpenApi\Spec as OAS;
+use Yii;
 use yii\di\Instance;
 use yii\web\Request;
+use yii\web\UnauthorizedHttpException;
 use yii\web\User as WebUser;
 
 /**
@@ -77,7 +77,7 @@ final class MeController extends Controller
     {
         $user = Instance::ensure('user', WebUser::class)->getIdentity();
         if (!$user instanceof User) {
-            throw new ApiException(401, AuthError::SessionExpired);
+            throw new UnauthorizedHttpException(Yii::t('app/error', 'Your session has expired. Sign in again.'));
         }
 
         return $user;

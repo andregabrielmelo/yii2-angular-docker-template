@@ -127,7 +127,7 @@ final class UsersCest
 
         $I->sendDelete("/api/users/$admin->id");
         $I->seeResponseCodeIs(403);
-        $I->seeResponseContainsJson(['code' => 'own_account']);
+        $I->seeResponseContainsJson(['code' => 'forbidden']);
     }
 
     public function deletingAUserFreesTheirEmail(FunctionalTester $I): void

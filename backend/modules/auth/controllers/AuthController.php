@@ -9,8 +9,6 @@ use app\core\auth\JwtIssuer;
 use app\core\auth\RefreshCookie;
 use app\core\auth\RefreshTokenService;
 use app\core\auth\Rotation;
-use app\core\enums\AuthError;
-use app\core\exceptions\ApiException;
 use app\core\filters\RateLimitFilter;
 use app\core\filters\RequireJsonFilter;
 use app\core\models\User;
@@ -25,9 +23,11 @@ use app\modules\auth\requests\ResetPasswordRequest;
 use app\modules\auth\requests\TokenRequest;
 use OpenApi\Spec as OAS;
 use Override;
+use Yii;
 use yii\di\Instance;
 use yii\web\Request;
 use yii\web\Response;
+use yii\web\UnauthorizedHttpException;
 use yii\web\User as WebUser;
 
 /**
@@ -154,7 +154,7 @@ final class AuthController extends Controller
         path: '/api/auth/login',
         operationId: 'login',
         summary: 'Sign in',
-        description: 'Returns an access token and sets the refresh token cookie (HttpOnly, path /api/auth). 403 with code email_not_confirmed or account_disabled after a correct password.',
+        description: 'Returns an access token and sets the refresh token cookie (HttpOnly, path /api/auth). After a correct password, 403 with code email_not_confirmed (the email is not confirmed yet) or forbidden (the account is disabled).',
         tags: ['auth'],
         requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(ref: '#/components/schemas/LoginRequest')),
         responses: [
@@ -200,7 +200,7 @@ final class AuthController extends Controller
         if (!$rotation instanceof Rotation || !$user instanceof User) {
             $this->cookie()->clear($this->response());
 
-            throw new ApiException(401, AuthError::SessionExpired);
+            throw new UnauthorizedHttpException(Yii::t('app/error', 'Your session has expired. Sign in again.'));
         }
 
         $result = $this->accessToken($user);
@@ -306,7 +306,7 @@ final class AuthController extends Controller
         $request = $this->validate(new ChangePasswordRequest(), $this->body());
         $user = Instance::ensure('user', WebUser::class)->getIdentity();
         if (!$user instanceof User) {
-            throw new ApiException(401, AuthError::SessionExpired);
+            throw new UnauthorizedHttpException(Yii::t('app/error', 'Your session has expired. Sign in again.'));
         }
         $this->users->changePassword($user, (string) $request->current_password, (string) $request->password);
 

@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace app\modules\users\controllers;
 
-use app\core\enums\AuthError;
 use app\core\enums\Role;
 use app\core\enums\UserStatus;
-use app\core\exceptions\ApiException;
 use app\core\models\User;
 use app\core\openapi\Components;
 use app\core\rest\ActiveController;
@@ -15,6 +13,8 @@ use app\core\web\CurrentUser;
 use app\modules\users\searches\UserSearch;
 use OpenApi\Spec as OAS;
 use Override;
+use Yii;
+use yii\web\ForbiddenHttpException;
 
 /**
  * The users admin: /api/users and /api/users/{id}, behind users:read and users:write.
@@ -96,7 +96,7 @@ use Override;
     path: '/api/users/{id}',
     operationId: 'deleteUser',
     summary: 'Delete a user',
-    description: 'A soft delete: the user can no longer sign in and their email address is free again. 403 (own_account) for your own account.',
+    description: 'A soft delete: the user can no longer sign in and their email address is free again. 403 (forbidden) for your own account.',
     tags: ['users'],
     parameters: [new OAS\Parameter(ref: '#/components/parameters/id')],
     responses: [
@@ -123,7 +123,7 @@ final class UsersController extends ActiveController
     {
         parent::checkAccess($action, $model, $params);
         if ($action === 'delete' && $model instanceof User && (string) $model->id === (string) CurrentUser::id()) {
-            throw new ApiException(403, AuthError::OwnAccount);
+            throw new ForbiddenHttpException(Yii::t('app/error', 'You can\'t do this to your own account.'));
         }
     }
 }

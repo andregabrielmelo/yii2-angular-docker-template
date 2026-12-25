@@ -10,7 +10,7 @@ import type { ApiSchema } from './api-schema';
 export interface Problem {
   /** The HTTP status; 0 when no response arrived (offline, a network error, not an HTTP error). */
   status: number;
-  /** What went wrong, for programs (`invalid_credentials`, `validation_failed`...); null if none. */
+  /** What went wrong, for programs (`validation_failed`, `forbidden`...); null if none. */
   code: string | null;
   title: string | null;
   /** The message for people, written by the API; null when it sent none. */
