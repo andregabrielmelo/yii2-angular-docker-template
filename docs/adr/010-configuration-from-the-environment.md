@@ -1,6 +1,6 @@
 # 010. Configuration only from environment variables
 
-Status: Accepted (2026-12-14)
+Status: Accepted (2026-12-14). Superseded in part by [014](014-env-function-and-dotenv.md): settings are now read with `env()`, and an optional `backend/.env` is loaded.
 
 ## Context
 

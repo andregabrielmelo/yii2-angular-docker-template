@@ -53,7 +53,7 @@ Generic code every feature builds on. Nothing in it knows about a product.
 | `exceptions/` | `ProblemCode` (an error code enum: the problem's `code` and default message), `ErrorCode` (the core's codes), `ApiException` (any status with a code), `ValidationException` (422), `StaleRecordException` (409) |
 | `web/` | `ResponseHandler` (every error as problem details), `RequestLogBehavior` (one log line per request), `CurrentUser` |
 | `components/`, `log/` | `RequestId` (`X-Request-ID`), `JsonStreamTarget` (JSON lines on stderr) |
-| `helpers/`, `validators/`, `filters/` | `Env`, `ModelLoader` (nested request data → models), `CorsHelper`; `ArrayValidator`; `PermissionFilter`, `RateLimitFilter` (429), `RequireJsonFilter` (415) |
+| `helpers/`, `validators/`, `filters/` | `ModelLoader` (nested request data → models), `CorsHelper`; `ArrayValidator`; `PermissionFilter`, `RateLimitFilter` (429), `RequireJsonFilter` (415) |
 | `messages/` | pt-BR translations of the `app` and `app/error` categories (English is the source) |
 
 ### Models
@@ -133,7 +133,7 @@ The API logs JSON lines on stderr (`docker compose logs api`): one `request` lin
 
 ## Configuration
 
-Settings come only from environment variables, read with `app\core\helpers\Env` (`string`, `int`, `bool`, `list`). In development `compose.yaml` passes them to the container; a variable without a default is required, and the app refuses to start without it. There are no `*-local.php` files and no `.env` inside `backend/`.
+Settings come from environment variables, read with `env('NAME')` from `GlobalFunctions.php`: the value, or `null` when it isn't set. Defaults, casts and required checks are written where each setting is read (`env('DB_PORT') ?? 5432`, `env('JWT_SECRET') ?? throw ...`). In development `compose.yaml` passes them to the container. To run PHP outside Compose, copy `.env.example` to `.env`: `config/constants.php` loads it, and a variable that is already set always wins over it. The images never contain it, and there are no `*-local.php` files ([ADR 014](../docs/adr/014-env-function-and-dotenv.md)).
 
 `YII_ENV` (`dev`, `test`, `prod`) and `YII_DEBUG` come from the environment too (`config/constants.php`); without them the app runs as production. In `dev`, the debug panel (`/debug`) and Gii (`/gii`) are on.
 
