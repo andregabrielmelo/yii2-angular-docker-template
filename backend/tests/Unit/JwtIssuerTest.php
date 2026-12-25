@@ -6,6 +6,7 @@ namespace tests\Unit;
 
 use app\core\auth\JwtIssuer;
 use Codeception\Test\Unit;
+use Firebase\JWT\JWT;
 use tests\Support\FrozenClock;
 use yii\base\InvalidConfigException;
 
@@ -74,6 +75,45 @@ final class JwtIssuerTest extends Unit
         $this->assertNull($this->issuer()->parse($token));
     }
 
+    public function testATokenFromAnotherIssuerIsRejected(): void
+    {
+        $token = new JwtIssuer(['secret' => self::SECRET, 'issuer' => 'other-app', 'audience' => 'app'])->issue(1, 0)->value;
+
+        $this->assertNull($this->issuer()->parse($token));
+    }
+
+    public function testATokenForSeveralAudiencesIsAcceptedWhenOneIsOurs(): void
+    {
+        $token = JWT::encode($this->claims(['aud' => ['other-app', 'app']]), self::SECRET, 'HS256');
+        $this->assertNotNull($this->issuer()->parse($token));
+
+        $token = JWT::encode($this->claims(['aud' => ['other-app']]), self::SECRET, 'HS256');
+        $this->assertNull($this->issuer()->parse($token));
+    }
+
+    public function testATokenWithoutAnExpiryIsRejected(): void
+    {
+        $claims = $this->claims();
+        unset($claims['exp']);
+
+        $this->assertNull($this->issuer()->parse(JWT::encode($claims, self::SECRET, 'HS256')));
+    }
+
+    public function testATokenWithTheWrongClaimTypesIsRejected(): void
+    {
+        $this->assertNull($this->issuer()->parse(JWT::encode($this->claims(['sub' => 1]), self::SECRET, 'HS256')));
+        $this->assertNull($this->issuer()->parse(JWT::encode($this->claims(['tv' => '0']), self::SECRET, 'HS256')));
+    }
+
+    public function testParsingLeavesTheLibrarysClockAlone(): void
+    {
+        $issuer = $this->issuer(clock: new FrozenClock());
+        $issuer->parse($issuer->issue(1, 0)->value);
+
+        $this->assertNull(JWT::$timestamp);
+        $this->assertSame(0, JWT::$leeway);
+    }
+
     public function testAnUnsignedTokenIsRejected(): void
     {
         $encode = static fn(array $part): string => rtrim(strtr(base64_encode((string) json_encode($part)), '+/', '-_'), '=');
@@ -86,6 +126,20 @@ final class JwtIssuerTest extends Unit
     {
         $this->expectException(InvalidConfigException::class);
         $this->issuer(secret: 'short');
+    }
+
+    /**
+     * Valid claims for issuer(), with $override applied.
+     *
+     * @param array<string, mixed> $override
+     *
+     * @return array<string, mixed>
+     */
+    private function claims(array $override = []): array
+    {
+        $now = time();
+
+        return [...['sub' => '1', 'tv' => 0, 'iss' => 'app', 'aud' => 'app', 'iat' => $now, 'nbf' => $now, 'exp' => $now + 60], ...$override];
     }
 
     private function issuer(string $secret = self::SECRET, string $audience = 'app', ?FrozenClock $clock = null): JwtIssuer

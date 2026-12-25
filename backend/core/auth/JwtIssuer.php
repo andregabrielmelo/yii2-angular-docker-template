@@ -4,15 +4,12 @@ declare(strict_types=1);
 
 namespace app\core\auth;
 
-use bizley\jwt\Jwt;
-use DateInterval;
-use Lcobucci\JWT\Builder;
-use Lcobucci\JWT\Exception as JwtException;
-use Lcobucci\JWT\UnencryptedToken;
-use Lcobucci\JWT\Validation\Constraint\IssuedBy;
-use Lcobucci\JWT\Validation\Constraint\PermittedFor;
-use Lcobucci\JWT\Validation\Constraint\StrictValidAt;
+use Firebase\JWT\JWT;
+use Firebase\JWT\Key;
+use LogicException;
 use Psr\Clock\ClockInterface;
+use stdClass;
+use UnexpectedValueException;
 use yii\base\Component;
 use yii\base\InvalidConfigException;
 
@@ -25,6 +22,8 @@ use yii\base\InvalidConfigException;
  */
 final class JwtIssuer extends Component
 {
+    private const string ALGORITHM = 'HS256';
+
     /** At least 32 bytes; `openssl rand -base64 48` makes a good one. */
     public string $secret = '';
     public string $issuer = 'app';
@@ -39,42 +38,34 @@ final class JwtIssuer extends Component
     public int $leeway = 30;
     public ?ClockInterface $clock = null;
 
-    private Jwt $jwt;
-
     public function init(): void
     {
         parent::init();
+        // The library refuses a short key too, but only when a token is signed or checked.
         if (strlen($this->secret) < 32) {
             throw new InvalidConfigException('JWT_SECRET must be at least 32 bytes long.');
         }
+        if ($this->issuer === '' || $this->audience === '') {
+            throw new InvalidConfigException('The token issuer and audience can\'t be empty.');
+        }
         $this->clock ??= new SystemClock();
-        $clock = $this->clock;
-        $this->jwt = new Jwt([
-            'signer' => Jwt::HS256,
-            'signingKey' => ['key' => $this->secret, 'method' => Jwt::METHOD_PLAIN],
-            'tokenLifetime' => new DateInterval('PT' . $this->ttl . 'S'),
-            'clock' => $clock,
-            'validationConstraints' => fn(Jwt $jwt): array => [
-                $jwt->getSignedWithConstraint(),
-                new StrictValidAt($clock, $this->leeway > 0 ? new DateInterval('PT' . $this->leeway . 'S') : null),
-                new IssuedBy(self::nonEmpty($this->issuer)),
-                new PermittedFor(self::nonEmpty($this->audience)),
-            ],
-        ]);
     }
 
     public function issue(int|string $userId, int $tokenVersion): AccessToken
     {
-        $token = $this->jwt->issue(
-            fn(Builder $builder): Builder => $builder
-                ->relatedTo(self::nonEmpty((string) $userId))
-                ->issuedBy(self::nonEmpty($this->issuer))
-                ->permittedFor(self::nonEmpty($this->audience))
-                ->identifiedBy(bin2hex(random_bytes(16)))
-                ->withClaim('tv', $tokenVersion),
-        );
+        $now = $this->now();
+        $token = JWT::encode([
+            'sub' => (string) $userId,
+            'tv' => $tokenVersion,
+            'jti' => bin2hex(random_bytes(16)),
+            'iss' => $this->issuer,
+            'aud' => $this->audience,
+            'iat' => $now,
+            'nbf' => $now,
+            'exp' => $now + $this->ttl,
+        ], $this->secret, self::ALGORITHM);
 
-        return new AccessToken($token->toString(), $this->ttl);
+        return new AccessToken($token, $this->ttl);
     }
 
     /**
@@ -86,17 +77,12 @@ final class JwtIssuer extends Component
         if ($token === '') {
             return null;
         }
-        try {
-            $parsed = $this->jwt->parse($token);
-            $this->jwt->assert($parsed);
-        } catch (JwtException) {
+        $claims = $this->decode($token);
+        if (!$claims instanceof stdClass || !isset($claims->exp) || ($claims->iss ?? null) !== $this->issuer || !$this->isForUs($claims->aud ?? null)) {
             return null;
         }
-        if (!$parsed instanceof UnencryptedToken) {
-            return null;
-        }
-        $subject = $parsed->claims()->get('sub');
-        $version = $parsed->claims()->get('tv');
+        $subject = $claims->sub ?? null;
+        $version = $claims->tv ?? null;
         if (!is_string($subject) || $subject === '' || !is_int($version)) {
             return null;
         }
@@ -105,10 +91,33 @@ final class JwtIssuer extends Component
     }
 
     /**
-     * @return non-empty-string
+     * The verified claims, checked for signature, algorithm, nbf, iat and exp; null otherwise.
      */
-    private static function nonEmpty(string $value): string
+    private function decode(string $token): ?stdClass
     {
-        return $value !== '' ? $value : throw new InvalidConfigException('The token subject, issuer and audience can\'t be empty.');
+        // The library reads the time and the leeway from static properties: set them for this
+        // call only, so the injected clock is the one that counts.
+        [$timestamp, $leeway] = [JWT::$timestamp, JWT::$leeway];
+        JWT::$timestamp = $this->now();
+        JWT::$leeway = $this->leeway;
+        try {
+            return JWT::decode($token, new Key($this->secret, self::ALGORITHM));
+        } catch (UnexpectedValueException|LogicException) {
+            // UnexpectedValueException: bad signature, expired, not yet valid, malformed.
+            // LogicException: undecodable JSON or base64.
+            return null;
+        } finally {
+            [JWT::$timestamp, JWT::$leeway] = [$timestamp, $leeway];
+        }
+    }
+
+    private function isForUs(mixed $audience): bool
+    {
+        return $audience === $this->audience || (is_array($audience) && in_array($this->audience, $audience, true));
+    }
+
+    private function now(): int
+    {
+        return ($this->clock ?? new SystemClock())->now()->getTimestamp();
     }
 }
