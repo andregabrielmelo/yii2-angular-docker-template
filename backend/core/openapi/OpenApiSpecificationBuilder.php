@@ -18,7 +18,7 @@ use yii\base\InvalidConfigException;
  * committed file. What swagger-php logs goes to Yii's log under the `openapi` category
  * (@runtime/logs/openapi.log), through the PsrLogger the container injects (config/common.php).
  */
-final readonly class SpecBuilder
+final readonly class OpenApiSpecificationBuilder implements SpecificationBuilderInterface
 {
     public const string LOG_CATEGORY = 'openapi';
 
@@ -28,6 +28,9 @@ final readonly class SpecBuilder
 
     /**
      * The description as JSON: pretty-printed, keys in the attributes' order, ending in a newline.
+     *
+     * @throws InvalidConfigException when swagger-php is not installed (composer install --no-dev)
+     * @throws RuntimeException when swagger-php reports a warning or the description is invalid
      */
     public function json(): string
     {

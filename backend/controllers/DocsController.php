@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace app\controllers;
 
-use app\core\openapi\SpecBuilder;
+use app\core\openapi\SpecificationBuilderInterface;
 use yii\helpers\Html;
 use yii\web\Controller;
 use yii\web\NotFoundHttpException;
@@ -24,7 +24,7 @@ final class DocsController extends Controller
     public function __construct(
         $id,
         $module,
-        private readonly SpecBuilder $specBuilder,
+        private readonly SpecificationBuilderInterface $specificationBuilder,
         $config = [],
     ) {
         parent::__construct($id, $module, $config);
@@ -67,6 +67,6 @@ final class DocsController extends Controller
         $this->response->format = Response::FORMAT_RAW;
         $this->response->getHeaders()->set('Content-Type', 'application/json; charset=UTF-8');
 
-        return $this->specBuilder->json();
+        return $this->specificationBuilder->json();
     }
 }
