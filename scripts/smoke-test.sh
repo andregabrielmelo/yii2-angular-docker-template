@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Builds the production images, starts deploy/compose.prod.yaml under a project of its own with
 # throwaway secrets, and checks what a user would hit: the app, a deep link, the API's health,
-# the security headers, signing in (with the refresh cookie's attributes) and an authenticated
-# request. Then removes the stack and its volume. CI runs it; so can you:
+# the security headers, the API reference and its description, signing in (with the refresh
+# cookie's attributes) and an authenticated request. Then removes the stack and its volume. CI runs it; so can you:
 #   scripts/smoke-test.sh            # SMOKE_PORT=18090 by default
 #   scripts/smoke-test.sh --keep     # leave the stack running to look around
 set -euo pipefail
@@ -101,9 +101,19 @@ curl -sfI "$base/$asset" | grep -qi '^cache-control: public, max-age=31536000, i
     || fail "$asset is not cached as immutable"
 pass "hashed assets are cached for a year"
 
-status=$(curl -s -o /dev/null -w '%{http_code}' "$base/api/docs")
-[ "$status" = 404 ] || fail "the API reference answered $status in production"
-pass "no API reference in production"
+echo "$headers" | grep -i '^content-security-policy:' | grep -q 'cdn.jsdelivr.net' \
+    && fail "the app's CSP allows jsDelivr: only /api/docs may"
+docs_headers=$(curl -sfI "$base/api/docs") || fail "the API reference"
+echo "$docs_headers" | grep -i '^content-security-policy:' | grep -q "script-src 'self' https://cdn.jsdelivr.net" \
+    || fail "the API reference's CSP doesn't allow Scalar"
+pass "GET /api/docs, with the CSP that allows Scalar"
+
+# The description the image built (backend/docker/Dockerfile, stage openapi).
+curl -sfI "$base/api/docs/openapi.json" | grep -qi '^content-type: application/json' \
+    || fail "the API description isn't JSON"
+spec=$(curl -sf "$base/api/docs/openapi.json") || fail "the API description"
+[[ "$spec" == *'"openapi": "3.1'* ]] || fail "the API description isn't OpenAPI 3.1"
+pass "GET /api/docs/openapi.json"
 
 login=$(curl -s -D - -H 'Content-Type: application/json' \
     -d "{\"email\":\"$admin_email\",\"password\":\"$admin_password\"}" "$base/api/auth/login")
