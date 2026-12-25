@@ -14,7 +14,8 @@ use app\core\components\RequestId;
 use app\core\log\FileTarget;
 use app\core\log\JsonStreamTarget;
 use app\core\log\PsrLogger;
-use app\core\openapi\SpecBuilder;
+use app\core\openapi\OpenApiSpecificationBuilder;
+use app\core\openapi\SpecificationBuilderInterface;
 use app\core\web\RequestLogBehavior;
 use app\domain\users\UserService;
 use yii\base\InvalidConfigException;
@@ -42,8 +43,10 @@ return [
     ],
     'container' => [
         'definitions' => [
-            // swagger-php's messages, under their own log category.
-            SpecBuilder::class => static fn(): SpecBuilder => new SpecBuilder(new PsrLogger(SpecBuilder::LOG_CATEGORY)),
+            // The API's description, from swagger-php; its messages go under their own log category.
+            SpecificationBuilderInterface::class => static fn(): OpenApiSpecificationBuilder => new OpenApiSpecificationBuilder(
+                new PsrLogger(OpenApiSpecificationBuilder::LOG_CATEGORY),
+            ),
         ],
         'singletons' => [
             UserService::class => [
@@ -119,7 +122,7 @@ return [
                 'openapi' => [
                     'class' => FileTarget::class,
                     'levels' => ['error', 'warning', 'info'],
-                    'categories' => [SpecBuilder::LOG_CATEGORY],
+                    'categories' => [OpenApiSpecificationBuilder::LOG_CATEGORY],
                     'logFile' => '@runtime/logs/openapi.log',
                     'logVars' => [],
                 ],

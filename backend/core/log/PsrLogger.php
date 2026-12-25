@@ -16,7 +16,7 @@ use yii\log\Logger;
  * `{key}` placeholders are replaced from the context, as PSR-3 describes.
  *
  * It also keeps the messages at warning level or above that it logged, for a caller that
- * fails on them (SpecBuilder).
+ * fails on them (OpenApiSpecificationBuilder).
  */
 final class PsrLogger extends AbstractLogger
 {
