@@ -123,6 +123,44 @@ return [
                     'logFile' => '@runtime/logs/openapi.log',
                     'logVars' => [],
                 ],
+                // The same lines as files, one a day per kind (runtime/logs/<kind>/<yyyymmdd>_app.log),
+                // for reading on the server. Errors and warnings add the query string ($_GET: list
+                // parameters only); no other request variable, since cookies hold the refresh token.
+                'errorFile' => [
+                    'class' => FileTarget::class,
+                    'levels' => ['error'],
+                    'except' => ['yii\\web\\HttpException:4*'],
+                    'logVars' => ['_GET'],
+                    'logFile' => '@runtime/logs/error/app.log',
+                    'enableDatePrefix' => true,
+                ],
+                'warningFile' => [
+                    'class' => FileTarget::class,
+                    'levels' => ['warning'],
+                    'except' => ['yii\\web\\HttpException:4*'],
+                    'logVars' => ['_GET'],
+                    'logFile' => '@runtime/logs/warning/app.log',
+                    'enableDatePrefix' => true,
+                ],
+                'requestFile' => [
+                    'class' => FileTarget::class,
+                    'levels' => ['info'],
+                    'categories' => [RequestLogBehavior::CATEGORY],
+                    'logVars' => [],
+                    'maxFileSize' => 1024,
+                    'logFile' => '@runtime/logs/request/app.log',
+                    'enableDatePrefix' => true,
+                ],
+                // Warnings logged under the `debug` category: Yii::warning($message, 'debug').
+                'debugFile' => [
+                    'class' => FileTarget::class,
+                    'levels' => ['warning'],
+                    'categories' => ['debug'],
+                    'logVars' => [],
+                    'maxFileSize' => 1024,
+                    'logFile' => '@runtime/logs/debug/app.log',
+                    'enableDatePrefix' => true,
+                ],
             ],
         ],
         'i18n' => [
