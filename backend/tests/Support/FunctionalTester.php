@@ -7,6 +7,7 @@ namespace tests\Support;
 use app\core\auth\JwtIssuer;
 use app\domain\users\Rbac;
 use app\domain\users\Role;
+use app\domain\users\RoleRule;
 use app\domain\users\User;
 use app\domain\users\UserStatus;
 use Codeception\Actor;
@@ -56,19 +57,35 @@ final class FunctionalTester extends Actor
     /**
      * Signs in as a new user holding exactly these permissions (created when missing), for
      * endpoints whose permissions aren't in the Permission enum, such as the test resources.
+     * The user gets a role made for the test: a default role with RoleRule, like the real ones,
+     * rolled back with the test's transaction.
      */
     public function amSignedInWith(string ...$permissions): User
     {
-        $user = $this->haveUser();
+        sort($permissions);
         $manager = Rbac::manager();
-        foreach ($permissions as $name) {
-            $permission = $manager->getPermission($name);
-            if ($permission === null) {
-                $permission = $manager->createPermission($name);
-                $manager->add($permission);
+        $name = 'test-' . substr(hash('sha256', implode(',', $permissions)), 0, 12);
+        $role = $manager->getRole($name);
+        if ($role === null) {
+            $role = $manager->createRole($name);
+            $role->ruleName = RoleRule::NAME;
+            $manager->add($role);
+            foreach ($permissions as $permissionName) {
+                $permission = $manager->getPermission($permissionName);
+                if ($permission === null) {
+                    $permission = $manager->createPermission($permissionName);
+                    $manager->add($permission);
+                }
+                $manager->addChild($role, $permission);
             }
-            $manager->assign($permission, $user->id);
         }
+        $defaultRoles = $manager->getDefaultRoles();
+        if (!\in_array($name, $defaultRoles, true)) {
+            $manager->setDefaultRoles([...$defaultRoles, $name]);
+        }
+        $user = $this->haveUser();
+        // Not one of Role's values, so past the model's validation.
+        $user->updateAttributes(['role' => $name]);
         $this->amBearerOf($user);
 
         return $user;

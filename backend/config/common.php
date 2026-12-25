@@ -13,13 +13,14 @@ use app\core\auth\RefreshTokenService;
 use app\core\components\RequestId;
 use app\core\helpers\Env;
 use app\core\log\JsonStreamTarget;
+use app\core\rbac\DefaultRoleManager;
 use app\core\web\RequestLogBehavior;
+use app\domain\users\Role;
 use app\domain\users\UserService;
 use yii\base\InvalidConfigException;
 use yii\caching\FileCache;
 use yii\db\Connection;
 use yii\i18n\PhpMessageSource;
-use yii\rbac\DbManager;
 use yii\symfonymailer\Mailer;
 
 $jwtSecret = Env::string('JWT_SECRET');
@@ -64,8 +65,10 @@ return [
             'maxTtl' => Env::int('REFRESH_TOKEN_MAX_TTL', 2_592_000),
         ],
         // Roles and permissions: app\domain\users\Role and Permission, synced by ./yii rbac/sync.
+        // Every role is a default role that RoleRule grants by the user's role column (ADR 014).
         'authManager' => [
-            'class' => DbManager::class,
+            'class' => DefaultRoleManager::class,
+            'defaultRoles' => Role::values(),
             'cache' => 'cache',
         ],
         'db' => [

@@ -100,6 +100,25 @@ final class UsersCest
         $I->assertSame(['email', 'password', 'status', 'role'], array_keys($errors));
     }
 
+    public function aRoleChangeAppliesOnTheNextRequest(FunctionalTester $I): void
+    {
+        $user = $I->haveUser();
+        $token = $I->amBearerOf($user);
+        $I->sendGet('/api/users');
+        $I->seeResponseCodeIs(403);
+
+        $I->amSignedInAs(Role::Admin);
+        $I->sendPatch("/api/users/{$user->id}", ['role' => Role::Admin->value]);
+        $I->seeResponseCodeIs(200);
+        $I->seeRecord(User::class, ['id' => $user->id, 'role' => 'admin']);
+
+        $I->amAuthenticatedAs($token);
+        $I->sendGet('/api/users');
+        $I->seeResponseCodeIs(200);
+        $I->sendGet('/api/users/me');
+        $I->seeResponseContainsJson(['role' => 'admin', 'permissions' => ['users:read', 'users:write']]);
+    }
+
     public function disablingAUserEndsTheirSessions(FunctionalTester $I): void
     {
         $user = $I->haveUser();

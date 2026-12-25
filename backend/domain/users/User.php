@@ -29,6 +29,7 @@ use yii\web\IdentityInterface;
  * @property string $name
  * @property string $password_hash
  * @property string $status
+ * @property string|null $role one of Role's values, the RBAC default role RoleRule gives the user (null only on a new user, which gets Role::User on insert)
  * @property int $token_version
  * @property string|null $email_verification_token
  * @property string|null $email_verification_expires_at
@@ -74,8 +75,6 @@ class User extends ActiveRecord implements IdentityInterface
 
     /** A new password, hashed on save. */
     public ?string $password = null;
-    /** A new role, assigned on save. */
-    public ?string $role = null;
 
     private bool $endSessions = false;
 
@@ -108,6 +107,7 @@ class User extends ActiveRecord implements IdentityInterface
             [['password'], 'required', 'on' => [self::SCENARIO_REGISTER, self::SCENARIO_ADMIN_CREATE]],
             [['password'], 'string', 'min' => 8, 'max' => 72],
             [['status'], 'in', 'range' => UserStatus::values()],
+            [['role'], 'required', 'on' => [self::SCENARIO_ADMIN_UPDATE]],
             [['role'], 'in', 'range' => Role::values()],
             [['status', 'role'], 'validateNotOwnAccount', 'on' => self::SCENARIO_ADMIN_UPDATE],
             [['version'], 'integer'],
@@ -136,7 +136,7 @@ class User extends ActiveRecord implements IdentityInterface
         if ($attribute === 'status' && $this->status !== UserStatus::Active->value && $this->isAttributeChanged('status')) {
             $this->addError($attribute, Yii::t('app/error', 'You can\'t disable your own account.'));
         }
-        if ($attribute === 'role' && $this->role !== null && $this->role !== Role::Admin->value && $this->roleName() === Role::Admin->value) {
+        if ($attribute === 'role' && $this->role !== Role::Admin->value && $this->getOldAttribute('role') === Role::Admin->value) {
             $this->addError($attribute, Yii::t('app/error', 'You can\'t remove your own admin role.'));
         }
     }
@@ -144,7 +144,9 @@ class User extends ActiveRecord implements IdentityInterface
     public function fields(): array
     {
         $fields = parent::fields();
+        // role comes with ?expand=role, next to permissions.
         unset(
+            $fields['role'],
             $fields['password_hash'],
             $fields['token_version'],
             $fields['email_verification_token'],
@@ -179,16 +181,11 @@ class User extends ActiveRecord implements IdentityInterface
     }
 
     /**
-     * The name of the user's role, if any.
+     * The name of the user's role (null only before a new user is saved).
      */
     public function roleName(): ?string
     {
-        if ($this->getIsNewRecord()) {
-            return null;
-        }
-        $roles = Rbac::manager()->getRolesByUser($this->id);
-
-        return $roles === [] ? null : (string) array_key_first($roles);
+        return $this->getIsNewRecord() ? null : $this->role;
     }
 
     /**
@@ -212,6 +209,9 @@ class User extends ActiveRecord implements IdentityInterface
         if (!parent::beforeSave($insert)) {
             return false;
         }
+        if ($insert && ($this->role === null || $this->role === '')) {
+            $this->role = Role::User->value;
+        }
         if ($this->password !== null && $this->password !== '') {
             $this->password_hash = self::security()->generatePasswordHash($this->password);
             $this->endSessions = !$insert;
@@ -233,11 +233,6 @@ class User extends ActiveRecord implements IdentityInterface
     {
         parent::afterSave($insert, $changedAttributes);
         $this->password = null;
-        if ($this->role !== null) {
-            Rbac::assignRole($this->id, Role::from($this->role));
-        } elseif ($insert) {
-            Rbac::assignRole($this->id, Role::User);
-        }
         if ($this->endSessions) {
             $this->endSessions = false;
             $this->endAllSessions();

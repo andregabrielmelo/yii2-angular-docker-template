@@ -4,41 +4,25 @@ declare(strict_types=1);
 
 namespace app\domain\users;
 
-use LogicException;
+use app\core\rbac\DefaultRoleManager;
 use yii\di\Instance;
-use yii\rbac\DbManager;
 
 /**
- * Roles and permissions in the RBAC tables (yii\rbac\DbManager), kept in step with the Role
- * and Permission enums.
+ * Roles and permissions in the RBAC tables, kept in step with the Role and Permission enums.
+ * There are no assignments: every role is a default role, and RoleRule gives each user the one
+ * their role column names (ADR 014).
  */
 final class Rbac
 {
-    public static function manager(): DbManager
+    public static function manager(): DefaultRoleManager
     {
-        return Instance::ensure('authManager', DbManager::class);
+        return Instance::ensure('authManager', DefaultRoleManager::class);
     }
 
     /**
-     * Gives a user exactly this role.
-     */
-    public static function assignRole(int $userId, Role $role): void
-    {
-        $manager = self::manager();
-        $roles = $manager->getRolesByUser($userId);
-        if (array_keys($roles) === [$role->value]) {
-            return;
-        }
-        foreach ($roles as $current) {
-            $manager->revoke($current, $userId);
-        }
-        $item = $manager->getRole($role->value) ?? throw new LogicException("Role {$role->value} doesn't exist: run ./yii rbac/sync.");
-        $manager->assign($item, $userId);
-    }
-
-    /**
-     * Writes the enums to the RBAC tables: adds and updates roles and permissions, sets each
-     * role's permissions, and removes the ones the enums no longer have. Returns what changed.
+     * Writes the enums to the RBAC tables: adds RoleRule, adds and updates roles (each with
+     * RoleRule) and permissions, sets each role's permissions, and removes the ones the enums no
+     * longer have. Returns what changed.
      *
      * @return list<string>
      */
@@ -46,6 +30,15 @@ final class Rbac
     {
         $manager = self::manager();
         $changes = [];
+
+        $rule = $manager->getRule(RoleRule::NAME);
+        if (!$rule instanceof RoleRule) {
+            if ($rule !== null) {
+                $manager->remove($rule);
+            }
+            $manager->add(new RoleRule());
+            $changes[] = 'added rule ' . RoleRule::NAME;
+        }
 
         foreach (Permission::cases() as $permission) {
             $changes = [...$changes, ...self::upsert($manager, $permission)];
@@ -95,18 +88,19 @@ final class Rbac
     /**
      * @return list<string>
      */
-    private static function upsert(DbManager $manager, Permission|Role $definition): array
+    private static function upsert(DefaultRoleManager $manager, Permission|Role $definition): array
     {
         $isRole = $definition instanceof Role;
         $item = $isRole ? $manager->createRole($definition->value) : $manager->createPermission($definition->value);
         $item->description = $definition->description();
+        $item->ruleName = $isRole ? RoleRule::NAME : null;
         $existing = $isRole ? $manager->getRole($item->name) : $manager->getPermission($item->name);
         if ($existing === null) {
             $manager->add($item);
 
             return ["added {$item->name}"];
         }
-        if ($existing->description !== $item->description) {
+        if ($existing->description !== $item->description || $existing->ruleName !== $item->ruleName) {
             $manager->update($item->name, $item);
 
             return ["updated {$item->name}"];
