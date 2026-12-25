@@ -9,7 +9,7 @@ use app\core\openapi\Components;
 use app\core\rest\Controller;
 use app\domain\users\AuthError;
 use app\domain\users\User;
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 use yii\di\Instance;
 use yii\web\Request;
 
@@ -30,14 +30,14 @@ final class MeController extends Controller
     /**
      * @return array<string, mixed>
      */
-    #[OA\Get(
+    #[OAS\Operation\Get(
         path: '/api/users/me',
         operationId: 'getMe',
         summary: 'The signed-in user, with their role and permissions',
         tags: ['users'],
         responses: [
-            new OA\Response(response: 200, description: 'The user.', content: new OA\JsonContent(ref: '#/components/schemas/CurrentUser')),
-            new OA\Response(ref: Components::UNAUTHORIZED, response: 401),
+            new OAS\Response(response: 200, description: 'The user.', content: new OAS\MediaType\Json(ref: '#/components/schemas/CurrentUser')),
+            new OAS\Response(response: 401, ref: Components::UNAUTHORIZED),
         ],
     )]
     public function actionView(): array
@@ -48,17 +48,17 @@ final class MeController extends Controller
     /**
      * @return array<string, mixed>
      */
-    #[OA\Patch(
+    #[OAS\Operation\Patch(
         path: '/api/users/me',
         operationId: 'updateMe',
         summary: 'Change the signed-in user\'s name',
-        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/UpdateProfileRequest')),
         tags: ['users'],
+        requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(ref: '#/components/schemas/UpdateProfileRequest')),
         responses: [
-            new OA\Response(response: 200, description: 'The user.', content: new OA\JsonContent(ref: '#/components/schemas/CurrentUser')),
-            new OA\Response(ref: Components::UNAUTHORIZED, response: 401),
-            new OA\Response(ref: Components::CONFLICT, response: 409),
-            new OA\Response(ref: Components::VALIDATION_FAILED, response: 422),
+            new OAS\Response(response: 200, description: 'The user.', content: new OAS\MediaType\Json(ref: '#/components/schemas/CurrentUser')),
+            new OAS\Response(response: 401, ref: Components::UNAUTHORIZED),
+            new OAS\Response(response: 409, ref: Components::CONFLICT),
+            new OAS\Response(response: 422, ref: Components::VALIDATION_FAILED),
         ],
     )]
     public function actionUpdate(): array

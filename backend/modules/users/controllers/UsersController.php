@@ -13,7 +13,7 @@ use app\domain\users\Role;
 use app\domain\users\User;
 use app\domain\users\UserStatus;
 use app\modules\users\searches\UserSearch;
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 use Override;
 
 /**
@@ -22,72 +22,90 @@ use Override;
  *
  * @extends ActiveController<User>
  */
-#[OA\Get(
+#[OAS\Operation\Get(
     path: '/api/users',
     operationId: 'listUsers',
     summary: 'List users',
+    description: 'Behind users:read. `?expand=role,permissions` adds each user\'s role and permissions.',
     tags: ['users'],
     parameters: [
-        new OA\Parameter(ref: '#/components/parameters/page'),
-        new OA\Parameter(ref: '#/components/parameters/limit'),
-        new OA\Parameter(ref: '#/components/parameters/sort'),
-        new OA\Parameter(ref: '#/components/parameters/q'),
-        new OA\Parameter(ref: '#/components/parameters/fields'),
-        new OA\Parameter(name: 'expand', description: 'role, permissions', in: 'query', schema: new OA\Schema(type: 'string')),
-        new OA\Parameter(name: 'status', in: 'query', schema: new OA\Schema(type: 'string', enum: UserStatus::class)),
-        new OA\Parameter(name: 'role', in: 'query', schema: new OA\Schema(type: 'string', enum: Role::class)),
+        new OAS\Parameter(ref: '#/components/parameters/page'),
+        new OAS\Parameter(ref: '#/components/parameters/limit'),
+        new OAS\Parameter(ref: '#/components/parameters/sort'),
+        new OAS\Parameter(ref: '#/components/parameters/q'),
+        new OAS\Parameter(ref: '#/components/parameters/fields'),
+        new OAS\Parameter(name: 'expand', in: 'query', description: 'role, permissions', schema: new OAS\Schema(type: 'string')),
+        new OAS\Parameter(name: 'status', in: 'query', schema: new OAS\Schema(type: 'string', enum: [UserStatus::class])),
+        new OAS\Parameter(name: 'role', in: 'query', schema: new OAS\Schema(type: 'string', enum: [Role::class])),
     ],
     responses: [
-        new OA\Response(response: 200, description: 'A page of users.', content: new OA\JsonContent(ref: '#/components/schemas/UserPage')),
-        new OA\Response(ref: Components::UNAUTHORIZED, response: 401),
-        new OA\Response(ref: Components::FORBIDDEN, response: 403),
-        new OA\Response(ref: Components::VALIDATION_FAILED, response: 422),
+        new OAS\Response(response: 200, description: 'A page of users.', content: new OAS\MediaType\Json(ref: '#/components/schemas/UserPage')),
+        new OAS\Response(response: 401, ref: Components::UNAUTHORIZED),
+        new OAS\Response(response: 403, ref: Components::FORBIDDEN),
+        new OAS\Response(response: 422, ref: Components::VALIDATION_FAILED),
     ],
 )]
-#[OA\Post(
+#[OAS\Operation\Post(
     path: '/api/users',
     operationId: 'createUser',
     summary: 'Create a user',
-    requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/CreateUserRequest')),
     tags: ['users'],
+    requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(ref: '#/components/schemas/CreateUserRequest')),
     responses: [
-        new OA\Response(response: 201, description: 'Created.', content: new OA\JsonContent(ref: '#/components/schemas/User')),
-        new OA\Response(ref: Components::UNAUTHORIZED, response: 401),
-        new OA\Response(ref: Components::FORBIDDEN, response: 403),
-        new OA\Response(ref: Components::VALIDATION_FAILED, response: 422),
+        new OAS\Response(response: 201, description: 'Created.', content: new OAS\MediaType\Json(ref: '#/components/schemas/User')),
+        new OAS\Response(response: 401, ref: Components::UNAUTHORIZED),
+        new OAS\Response(response: 403, ref: Components::FORBIDDEN),
+        new OAS\Response(response: 422, ref: Components::VALIDATION_FAILED),
     ],
 )]
-#[OA\Get(
+#[OAS\Operation\Get(
     path: '/api/users/{id}',
     operationId: 'getUser',
     summary: 'Get a user',
     tags: ['users'],
     parameters: [
-        new OA\Parameter(ref: '#/components/parameters/id'),
-        new OA\Parameter(ref: '#/components/parameters/fields'),
-        new OA\Parameter(name: 'expand', description: 'role, permissions', in: 'query', schema: new OA\Schema(type: 'string')),
+        new OAS\Parameter(ref: '#/components/parameters/id'),
+        new OAS\Parameter(ref: '#/components/parameters/fields'),
+        new OAS\Parameter(name: 'expand', in: 'query', description: 'role, permissions', schema: new OAS\Schema(type: 'string')),
     ],
     responses: [
-        new OA\Response(response: 200, description: 'The user.', content: new OA\JsonContent(ref: '#/components/schemas/User')),
-        new OA\Response(ref: Components::UNAUTHORIZED, response: 401),
-        new OA\Response(ref: Components::FORBIDDEN, response: 403),
-        new OA\Response(ref: Components::NOT_FOUND, response: 404),
+        new OAS\Response(response: 200, description: 'The user.', content: new OAS\MediaType\Json(ref: '#/components/schemas/User')),
+        new OAS\Response(response: 401, ref: Components::UNAUTHORIZED),
+        new OAS\Response(response: 403, ref: Components::FORBIDDEN),
+        new OAS\Response(response: 404, ref: Components::NOT_FOUND),
     ],
 )]
-#[OA\Patch(path: '/api/users/{id}', operationId: 'updateUser', description: 'Admins can\'t disable themselves or remove their own admin role (422).', summary: 'Change a user', requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/UpdateUserRequest')), tags: ['users'], parameters: [new OA\Parameter(ref: '#/components/parameters/id')], responses: [
-    new OA\Response(response: 200, description: 'The user.', content: new OA\JsonContent(ref: '#/components/schemas/User')),
-    new OA\Response(ref: Components::UNAUTHORIZED, response: 401),
-    new OA\Response(ref: Components::FORBIDDEN, response: 403),
-    new OA\Response(ref: Components::NOT_FOUND, response: 404),
-    new OA\Response(ref: Components::CONFLICT, response: 409),
-    new OA\Response(ref: Components::VALIDATION_FAILED, response: 422),
-])]
-#[OA\Delete(path: '/api/users/{id}', operationId: 'deleteUser', description: 'A soft delete: the user can no longer sign in and their email address is free again. 403 (own_account) for your own account.', summary: 'Delete a user', tags: ['users'], parameters: [new OA\Parameter(ref: '#/components/parameters/id')], responses: [
-    new OA\Response(response: 204, description: 'Deleted.'),
-    new OA\Response(ref: Components::UNAUTHORIZED, response: 401),
-    new OA\Response(ref: Components::FORBIDDEN, response: 403),
-    new OA\Response(ref: Components::NOT_FOUND, response: 404),
-])]
+#[OAS\Operation\Patch(
+    path: '/api/users/{id}',
+    operationId: 'updateUser',
+    summary: 'Change a user',
+    description: 'Admins can\'t disable themselves or remove their own admin role (422).',
+    tags: ['users'],
+    parameters: [new OAS\Parameter(ref: '#/components/parameters/id')],
+    requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(ref: '#/components/schemas/UpdateUserRequest')),
+    responses: [
+        new OAS\Response(response: 200, description: 'The user.', content: new OAS\MediaType\Json(ref: '#/components/schemas/User')),
+        new OAS\Response(response: 401, ref: Components::UNAUTHORIZED),
+        new OAS\Response(response: 403, ref: Components::FORBIDDEN),
+        new OAS\Response(response: 404, ref: Components::NOT_FOUND),
+        new OAS\Response(response: 409, ref: Components::CONFLICT),
+        new OAS\Response(response: 422, ref: Components::VALIDATION_FAILED),
+    ],
+)]
+#[OAS\Operation\Delete(
+    path: '/api/users/{id}',
+    operationId: 'deleteUser',
+    summary: 'Delete a user',
+    description: 'A soft delete: the user can no longer sign in and their email address is free again. 403 (own_account) for your own account.',
+    tags: ['users'],
+    parameters: [new OAS\Parameter(ref: '#/components/parameters/id')],
+    responses: [
+        new OAS\Response(response: 204, description: 'Deleted.'),
+        new OAS\Response(response: 401, ref: Components::UNAUTHORIZED),
+        new OAS\Response(response: 403, ref: Components::FORBIDDEN),
+        new OAS\Response(response: 404, ref: Components::NOT_FOUND),
+    ],
+)]
 final class UsersController extends ActiveController
 {
     #[Override]

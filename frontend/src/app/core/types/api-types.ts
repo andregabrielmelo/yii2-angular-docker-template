@@ -228,8 +228,7 @@ export interface paths {
     };
     /**
      * List users
-     * @description The users admin: /api/users and /api/users/{id}, behind users:read and users:write.
-     *     `?expand=role,permissions` adds each user's role and permissions.
+     * @description Behind users:read. `?expand=role,permissions` adds each user's role and permissions.
      */
     get: operations['listUsers'];
     put?: never;
@@ -271,10 +270,7 @@ export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
     HealthStatus: {
-      /**
-       * @description Endpoints that belong to no resource: the health check that Compose and the deployment probe.
-       * @enum {string}
-       */
+      /** @enum {string} */
       status: 'ok' | 'unavailable';
       /**
        * @example {
@@ -312,10 +308,7 @@ export interface components {
        */
       client?: 'cli';
     };
-    /**
-     * @description The body of refresh and logout: empty for browsers (the cookie carries the token), the
-     *     refresh token for cli clients.
-     */
+    /** @description The body of refresh and logout: empty for browsers (the cookie carries the token), the refresh token for cli clients. */
     RefreshRequest: {
       /** @description cli clients only: the refresh token from login. */
       refresh_token?: string;
@@ -357,7 +350,6 @@ export interface components {
       refresh_expires_at?: string;
     };
     CreateUserRequest: {
-      /** @description POST /api/users (the User model's admin-create scenario validates it). */
       name: string;
       /** Format: email */
       email: string;
@@ -375,15 +367,10 @@ export interface components {
       role: 'admin' | 'user';
     };
     UpdateProfileRequest: {
-      /** @description PATCH /api/users/me. */
       name?: string;
       version?: number;
     };
     UpdateUserRequest: {
-      /**
-       * @description PUT/PATCH /api/users/{id}: any of these. A password ends the user's sessions, as does
-       *     status `disabled`.
-       */
       name?: string;
       /** Format: email */
       email?: string;
@@ -398,13 +385,11 @@ export interface components {
     };
     CurrentUser: WithRequired<components['schemas']['User'], 'role' | 'permissions'>;
     UserPage: {
-      /** @description A page of users (app\core\rest\Serializer's list shape). */
       items: components['schemas']['User'][];
       total: number;
       _meta: components['schemas']['PageMeta'];
     };
     PageMeta: {
-      /** @description The `_meta` of a list response (app\\core\\rest\\Serializer). */
       totalCount: number;
       pageCount: number;
       /** @description From 1. */
@@ -413,10 +398,7 @@ export interface components {
     };
     /** @description RFC 9457 problem details: every error response. */
     ProblemDetails: {
-      /**
-       * @description The body of every error response (app\\core\\web\\ResponseHandler).
-       * @example about:blank
-       */
+      /** @example about:blank */
       type: string;
       /** @example Unprocessable entity */
       title: string;
@@ -448,13 +430,6 @@ export interface components {
     };
     /** @description A user account. `role` and `permissions` come with `?expand=role,permissions`. */
     User: {
-      /**
-       * @description A user account. Signs in with email and password; requests carry an access token (JWT) whose
-       *     `tv` claim must match token_version.
-       *
-       *     Setting $password (or disabling, or deleting the user) ends every session: token_version is
-       *     bumped, so access tokens stop working, and the refresh tokens are revoked.
-       */
       id: number;
       /** Format: email */
       email: string;

@@ -54,14 +54,14 @@
                 "description": "The user is inactive until they follow the link emailed to them.",
                 "operationId": "register",
                 "requestBody": {
-                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
                                 "$ref": "#/components/schemas/RegisterRequest"
                             }
                         }
-                    }
+                    },
+                    "required": true
                 },
                 "responses": {
                     "202": {
@@ -85,14 +85,14 @@
                 "summary": "Confirm an email address",
                 "operationId": "confirmEmail",
                 "requestBody": {
-                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
                                 "$ref": "#/components/schemas/TokenRequest"
                             }
                         }
-                    }
+                    },
+                    "required": true
                 },
                 "responses": {
                     "204": {
@@ -120,14 +120,14 @@
                 "description": "Always 202: it does not tell whether the address has an account.",
                 "operationId": "resendConfirmation",
                 "requestBody": {
-                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
                                 "$ref": "#/components/schemas/EmailRequest"
                             }
                         }
-                    }
+                    },
+                    "required": true
                 },
                 "responses": {
                     "202": {
@@ -152,14 +152,14 @@
                 "description": "Returns an access token and sets the refresh token cookie (HttpOnly, path /api/auth). 403 with code email_not_confirmed or account_disabled after a correct password.",
                 "operationId": "login",
                 "requestBody": {
-                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
                                 "$ref": "#/components/schemas/LoginRequest"
                             }
                         }
-                    }
+                    },
+                    "required": true
                 },
                 "responses": {
                     "200": {
@@ -197,14 +197,14 @@
                 "description": "Trades the refresh token (cookie, or body for cli clients) for a new access token and rotates it. The body must be JSON.",
                 "operationId": "refresh",
                 "requestBody": {
-                    "required": false,
                     "content": {
                         "application/json": {
                             "schema": {
                                 "$ref": "#/components/schemas/RefreshRequest"
                             }
                         }
-                    }
+                    },
+                    "required": false
                 },
                 "responses": {
                     "200": {
@@ -236,14 +236,14 @@
                 "description": "Revokes the session and clears the cookie. The body must be JSON.",
                 "operationId": "logout",
                 "requestBody": {
-                    "required": false,
                     "content": {
                         "application/json": {
                             "schema": {
                                 "$ref": "#/components/schemas/RefreshRequest"
                             }
                         }
-                    }
+                    },
+                    "required": false
                 },
                 "responses": {
                     "204": {
@@ -265,14 +265,14 @@
                 "description": "Always 202: it does not tell whether the address has an account.",
                 "operationId": "forgotPassword",
                 "requestBody": {
-                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
                                 "$ref": "#/components/schemas/EmailRequest"
                             }
                         }
-                    }
+                    },
+                    "required": true
                 },
                 "responses": {
                     "202": {
@@ -297,14 +297,14 @@
                 "description": "Ends every session of the user.",
                 "operationId": "resetPassword",
                 "requestBody": {
-                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
                                 "$ref": "#/components/schemas/ResetPasswordRequest"
                             }
                         }
-                    }
+                    },
+                    "required": true
                 },
                 "responses": {
                     "204": {
@@ -332,14 +332,14 @@
                 "description": "Ends every other session and returns new tokens for this client.",
                 "operationId": "changePassword",
                 "requestBody": {
-                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
                                 "$ref": "#/components/schemas/ChangePasswordRequest"
                             }
                         }
-                    }
+                    },
+                    "required": true
                 },
                 "responses": {
                     "200": {
@@ -391,14 +391,14 @@
                 "summary": "Change the signed-in user's name",
                 "operationId": "updateMe",
                 "requestBody": {
-                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
                                 "$ref": "#/components/schemas/UpdateProfileRequest"
                             }
                         }
-                    }
+                    },
+                    "required": true
                 },
                 "responses": {
                     "200": {
@@ -429,7 +429,7 @@
                     "users"
                 ],
                 "summary": "List users",
-                "description": "The users admin: /api/users and /api/users/{id}, behind users:read and users:write.\n`?expand=role,permissions` adds each user's role and permissions.",
+                "description": "Behind users:read. `?expand=role,permissions` adds each user's role and permissions.",
                 "operationId": "listUsers",
                 "parameters": [
                     {
@@ -508,14 +508,14 @@
                 "summary": "Create a user",
                 "operationId": "createUser",
                 "requestBody": {
-                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
                                 "$ref": "#/components/schemas/CreateUserRequest"
                             }
                         }
-                    }
+                    },
+                    "required": true
                 },
                 "responses": {
                     "201": {
@@ -585,33 +585,6 @@
                     }
                 }
             },
-            "delete": {
-                "tags": [
-                    "users"
-                ],
-                "summary": "Delete a user",
-                "description": "A soft delete: the user can no longer sign in and their email address is free again. 403 (own_account) for your own account.",
-                "operationId": "deleteUser",
-                "parameters": [
-                    {
-                        "$ref": "#/components/parameters/id"
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "Deleted."
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/Unauthorized"
-                    },
-                    "403": {
-                        "$ref": "#/components/responses/Forbidden"
-                    },
-                    "404": {
-                        "$ref": "#/components/responses/NotFound"
-                    }
-                }
-            },
             "patch": {
                 "tags": [
                     "users"
@@ -625,14 +598,14 @@
                     }
                 ],
                 "requestBody": {
-                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
                                 "$ref": "#/components/schemas/UpdateUserRequest"
                             }
                         }
-                    }
+                    },
+                    "required": true
                 },
                 "responses": {
                     "200": {
@@ -661,19 +634,42 @@
                         "$ref": "#/components/responses/ValidationFailed"
                     }
                 }
+            },
+            "delete": {
+                "tags": [
+                    "users"
+                ],
+                "summary": "Delete a user",
+                "description": "A soft delete: the user can no longer sign in and their email address is free again. 403 (own_account) for your own account.",
+                "operationId": "deleteUser",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/id"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Deleted."
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFound"
+                    }
+                }
             }
         }
     },
     "components": {
         "schemas": {
             "HealthStatus": {
-                "required": [
-                    "status",
-                    "checks"
-                ],
+                "type": "object",
                 "properties": {
                     "status": {
-                        "description": "Endpoints that belong to no resource: the health check that Compose and the deployment probe.",
                         "type": "string",
                         "enum": [
                             "ok",
@@ -682,25 +678,25 @@
                     },
                     "checks": {
                         "type": "object",
-                        "example": {
-                            "db": "ok"
-                        },
                         "additionalProperties": {
                             "type": "string",
                             "enum": [
                                 "ok",
                                 "failing"
                             ]
+                        },
+                        "example": {
+                            "db": "ok"
                         }
                     }
                 },
-                "type": "object"
+                "required": [
+                    "status",
+                    "checks"
+                ]
             },
             "ChangePasswordRequest": {
-                "required": [
-                    "current_password",
-                    "password"
-                ],
+                "type": "object",
                 "properties": {
                     "current_password": {
                         "type": "string",
@@ -709,37 +705,37 @@
                     "password": {
                         "type": "string",
                         "format": "password",
-                        "maxLength": 72,
-                        "minLength": 8
+                        "minLength": 8,
+                        "maxLength": 72
                     },
                     "client": {
-                        "description": "cli: return the refresh token in the body instead of a cookie.",
                         "type": "string",
+                        "description": "cli: return the refresh token in the body instead of a cookie.",
                         "enum": [
                             "cli"
                         ]
                     }
                 },
-                "type": "object"
+                "required": [
+                    "current_password",
+                    "password"
+                ]
             },
             "EmailRequest": {
+                "type": "object",
                 "description": "An email address (resend-confirmation, forgot-password).",
-                "required": [
-                    "email"
-                ],
                 "properties": {
                     "email": {
                         "type": "string",
                         "format": "email"
                     }
                 },
-                "type": "object"
+                "required": [
+                    "email"
+                ]
             },
             "LoginRequest": {
-                "required": [
-                    "email",
-                    "password"
-                ],
+                "type": "object",
                 "properties": {
                     "email": {
                         "type": "string",
@@ -750,31 +746,30 @@
                         "format": "password"
                     },
                     "client": {
-                        "description": "cli: return the refresh token in the body instead of a cookie.",
                         "type": "string",
+                        "description": "cli: return the refresh token in the body instead of a cookie.",
                         "enum": [
                             "cli"
                         ]
                     }
                 },
-                "type": "object"
-            },
-            "RefreshRequest": {
-                "description": "The body of refresh and logout: empty for browsers (the cookie carries the token), the\nrefresh token for cli clients.",
-                "properties": {
-                    "refresh_token": {
-                        "description": "cli clients only: the refresh token from login.",
-                        "type": "string"
-                    }
-                },
-                "type": "object"
-            },
-            "RegisterRequest": {
                 "required": [
-                    "name",
                     "email",
                     "password"
-                ],
+                ]
+            },
+            "RefreshRequest": {
+                "type": "object",
+                "description": "The body of refresh and logout: empty for browsers (the cookie carries the token), the refresh token for cli clients.",
+                "properties": {
+                    "refresh_token": {
+                        "type": "string",
+                        "description": "cli clients only: the refresh token from login."
+                    }
+                }
+            },
+            "RegisterRequest": {
+                "type": "object",
                 "properties": {
                     "name": {
                         "type": "string"
@@ -786,54 +781,54 @@
                     "password": {
                         "type": "string",
                         "format": "password",
-                        "maxLength": 72,
-                        "minLength": 8
+                        "minLength": 8,
+                        "maxLength": 72
                     }
                 },
-                "type": "object"
+                "required": [
+                    "name",
+                    "email",
+                    "password"
+                ]
             },
             "ResetPasswordRequest": {
-                "required": [
-                    "token",
-                    "password"
-                ],
+                "type": "object",
                 "properties": {
                     "token": {
-                        "description": "The token from the email link.",
-                        "type": "string"
+                        "type": "string",
+                        "description": "The token from the email link."
                     },
                     "password": {
                         "type": "string",
                         "format": "password",
-                        "maxLength": 72,
-                        "minLength": 8
+                        "minLength": 8,
+                        "maxLength": 72
                     }
                 },
-                "type": "object"
+                "required": [
+                    "token",
+                    "password"
+                ]
             },
             "TokenRequest": {
+                "type": "object",
                 "description": "A token from an email link (confirm-email).",
-                "required": [
-                    "token"
-                ],
                 "properties": {
                     "token": {
-                        "description": "The token from the email link.",
-                        "type": "string"
+                        "type": "string",
+                        "description": "The token from the email link."
                     }
                 },
-                "type": "object"
+                "required": [
+                    "token"
+                ]
             },
             "AccessTokenResponse": {
-                "required": [
-                    "access_token",
-                    "token_type",
-                    "expires_in"
-                ],
+                "type": "object",
                 "properties": {
                     "access_token": {
-                        "description": "Send it as `Authorization: Bearer <access_token>`.",
-                        "type": "string"
+                        "type": "string",
+                        "description": "Send it as `Authorization: Bearer <access_token>`."
                     },
                     "token_type": {
                         "type": "string",
@@ -842,82 +837,84 @@
                         ]
                     },
                     "expires_in": {
-                        "description": "Seconds until the access token expires.",
                         "type": "integer",
+                        "description": "Seconds until the access token expires.",
                         "example": 900
                     },
                     "refresh_token": {
-                        "description": "cli clients only.",
-                        "type": "string"
+                        "type": "string",
+                        "description": "cli clients only."
                     },
                     "refresh_expires_at": {
-                        "description": "cli clients only.",
                         "type": "string",
-                        "format": "date-time"
+                        "format": "date-time",
+                        "description": "cli clients only."
                     }
                 },
-                "type": "object"
+                "required": [
+                    "access_token",
+                    "token_type",
+                    "expires_in"
+                ]
             },
             "CreateUserRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "maxLength": 255
+                    },
+                    "password": {
+                        "type": "string",
+                        "format": "password",
+                        "minLength": 8,
+                        "maxLength": 72
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "inactive",
+                            "active",
+                            "disabled"
+                        ],
+                        "default": "inactive"
+                    },
+                    "role": {
+                        "type": "string",
+                        "enum": [
+                            "admin",
+                            "user"
+                        ],
+                        "default": "user"
+                    }
+                },
                 "required": [
                     "name",
                     "email",
                     "password"
-                ],
-                "properties": {
-                    "name": {
-                        "description": "POST /api/users (the User model's admin-create scenario validates it).",
-                        "type": "string",
-                        "maxLength": 100
-                    },
-                    "email": {
-                        "type": "string",
-                        "format": "email",
-                        "maxLength": 255
-                    },
-                    "password": {
-                        "type": "string",
-                        "format": "password",
-                        "maxLength": 72,
-                        "minLength": 8
-                    },
-                    "status": {
-                        "type": "string",
-                        "default": "inactive",
-                        "enum": [
-                            "inactive",
-                            "active",
-                            "disabled"
-                        ]
-                    },
-                    "role": {
-                        "type": "string",
-                        "default": "user",
-                        "enum": [
-                            "admin",
-                            "user"
-                        ]
-                    }
-                },
-                "type": "object"
+                ]
             },
             "UpdateProfileRequest": {
+                "type": "object",
                 "properties": {
                     "name": {
-                        "description": "PATCH /api/users/me.",
                         "type": "string",
                         "maxLength": 100
                     },
                     "version": {
                         "type": "integer"
                     }
-                },
-                "type": "object"
+                }
             },
             "UpdateUserRequest": {
+                "type": "object",
                 "properties": {
                     "name": {
-                        "description": "PUT/PATCH /api/users/{id}: any of these. A password ends the user's sessions, as does\nstatus `disabled`.",
                         "type": "string",
                         "maxLength": 100
                     },
@@ -929,8 +926,8 @@
                     "password": {
                         "type": "string",
                         "format": "password",
-                        "maxLength": 72,
-                        "minLength": 8
+                        "minLength": 8,
+                        "maxLength": 72
                     },
                     "status": {
                         "type": "string",
@@ -948,34 +945,27 @@
                         ]
                     },
                     "version": {
-                        "description": "The version read: a stale one is a 409.",
-                        "type": "integer"
+                        "type": "integer",
+                        "description": "The version read: a stale one is a 409."
                     }
-                },
-                "type": "object"
+                }
             },
             "CurrentUser": {
+                "type": "object",
                 "required": [
                     "role",
                     "permissions"
                 ],
-                "type": "object",
                 "allOf": [
                     {
-                        "$ref": "#/components/schemas/User",
-                        "description": "GET /api/users/me: the user, with their role and permissions always present."
+                        "$ref": "#/components/schemas/User"
                     }
                 ]
             },
             "UserPage": {
-                "required": [
-                    "items",
-                    "total",
-                    "_meta"
-                ],
+                "type": "object",
                 "properties": {
                     "items": {
-                        "description": "A page of users (app\\core\\rest\\Serializer's list shape).",
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/User"
@@ -988,46 +978,41 @@
                         "$ref": "#/components/schemas/PageMeta"
                     }
                 },
-                "type": "object"
+                "required": [
+                    "items",
+                    "total",
+                    "_meta"
+                ]
             },
             "PageMeta": {
-                "required": [
-                    "totalCount",
-                    "pageCount",
-                    "currentPage",
-                    "perPage"
-                ],
+                "type": "object",
                 "properties": {
                     "totalCount": {
-                        "description": "The `_meta` of a list response (app\\\\core\\\\rest\\\\Serializer).",
                         "type": "integer"
                     },
                     "pageCount": {
                         "type": "integer"
                     },
                     "currentPage": {
-                        "description": "From 1.",
-                        "type": "integer"
+                        "type": "integer",
+                        "description": "From 1."
                     },
                     "perPage": {
                         "type": "integer"
                     }
                 },
-                "type": "object"
+                "required": [
+                    "totalCount",
+                    "pageCount",
+                    "currentPage",
+                    "perPage"
+                ]
             },
             "ProblemDetails": {
+                "type": "object",
                 "description": "RFC 9457 problem details: every error response.",
-                "required": [
-                    "type",
-                    "title",
-                    "status",
-                    "detail",
-                    "code",
-                    "requestId"
-                ],
                 "properties": {
                     "type": {
-                        "description": "The body of every error response (app\\\\core\\\\web\\\\ResponseHandler).",
                         "type": "string",
                         "example": "about:blank"
                     },
@@ -1040,54 +1025,49 @@
                         "example": 422
                     },
                     "detail": {
-                        "description": "For people: translated, safe to show.",
                         "type": "string",
+                        "description": "For people: translated, safe to show.",
                         "example": "The data is invalid."
                     },
                     "code": {
-                        "description": "For programs: validation_failed, not_found, invalid_credentials...",
                         "type": "string",
+                        "description": "For programs: validation_failed, not_found, invalid_credentials...",
                         "example": "validation_failed"
                     },
                     "requestId": {
-                        "description": "The X-Request-ID of the request, also in the logs.",
-                        "type": "string"
+                        "type": "string",
+                        "description": "The X-Request-ID of the request, also in the logs."
                     },
                     "errors": {
-                        "description": "Messages for each invalid field (422 only).",
                         "type": "object",
-                        "example": {
-                            "email": [
-                                "Email is not a valid email address."
-                            ]
-                        },
+                        "description": "Messages for each invalid field (422 only).",
                         "additionalProperties": {
                             "type": "array",
                             "items": {
                                 "type": "string"
                             }
+                        },
+                        "example": {
+                            "email": [
+                                "Email is not a valid email address."
+                            ]
                         }
                     }
                 },
-                "type": "object"
+                "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "detail",
+                    "code",
+                    "requestId"
+                ]
             },
             "User": {
+                "type": "object",
                 "description": "A user account. `role` and `permissions` come with `?expand=role,permissions`.",
-                "required": [
-                    "id",
-                    "email",
-                    "name",
-                    "status",
-                    "last_login_at",
-                    "version",
-                    "created_at",
-                    "updated_at",
-                    "created_by",
-                    "updated_by"
-                ],
                 "properties": {
                     "id": {
-                        "description": "A user account. Signs in with email and password; requests carry an access token (JWT) whose\n`tv` claim must match token_version.\n\nSetting $password (or disabling, or deleting the user) ends every session: token_version is\nbumped, so access tokens stop working, and the refresh tokens are revoked.",
                         "type": "integer"
                     },
                     "email": {
@@ -1113,8 +1093,8 @@
                         "format": "date-time"
                     },
                     "version": {
-                        "description": "Send it back on update to catch conflicting changes (409).",
-                        "type": "integer"
+                        "type": "integer",
+                        "description": "Send it back on update to catch conflicting changes (409)."
                     },
                     "created_at": {
                         "type": "string",
@@ -1154,7 +1134,18 @@
                         }
                     }
                 },
-                "type": "object"
+                "required": [
+                    "id",
+                    "email",
+                    "name",
+                    "status",
+                    "last_login_at",
+                    "version",
+                    "created_at",
+                    "updated_at",
+                    "created_by",
+                    "updated_by"
+                ]
             }
         },
         "responses": {
@@ -1254,8 +1245,8 @@
                 "description": "Page number, from 1.",
                 "schema": {
                     "type": "integer",
-                    "default": 1,
-                    "minimum": 1
+                    "minimum": 1,
+                    "default": 1
                 }
             },
             "limit": {
@@ -1264,9 +1255,9 @@
                 "description": "Items per page.",
                 "schema": {
                     "type": "integer",
-                    "default": 20,
+                    "minimum": 1,
                     "maximum": 100,
-                    "minimum": 1
+                    "default": 20
                 }
             },
             "sort": {
@@ -1306,8 +1297,8 @@
             "bearerAuth": {
                 "type": "http",
                 "description": "An access token from POST /api/auth/login or /api/auth/refresh.",
-                "bearerFormat": "JWT",
-                "scheme": "bearer"
+                "scheme": "bearer",
+                "bearerFormat": "JWT"
             }
         }
     },
