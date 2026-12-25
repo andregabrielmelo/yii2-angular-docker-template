@@ -16,7 +16,7 @@ enum Role: string
     /**
      * @return list<Permission>
      */
-    public function permissions(): array
+    public function getPermissions(): array
     {
         return match ($this) {
             self::Admin => Permission::cases(),
@@ -24,19 +24,11 @@ enum Role: string
         };
     }
 
-    public function description(): string
+    public function getDescription(): string
     {
         return match ($this) {
             self::Admin => 'Administrator: every permission',
             self::User => 'User: their own account only',
         };
-    }
-
-    /**
-     * @return list<string>
-     */
-    public static function values(): array
-    {
-        return array_column(self::cases(), 'value');
     }
 }

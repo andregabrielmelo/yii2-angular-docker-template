@@ -6,6 +6,8 @@ namespace app\commands;
 
 use app\core\enums\Permission;
 use app\core\enums\Role;
+use Exception;
+use LogicException;
 use yii\console\Controller;
 use yii\console\ExitCode;
 use yii\rbac\ManagerInterface;
@@ -28,99 +30,67 @@ final class RbacController extends Controller
      * Writes the Role and Permission enums to the RBAC tables: adds and updates roles and
      * permissions, sets each role's permissions, and removes the ones the enums no longer have
      * (with their assignments). Safe to repeat; runs on start, on deploy and before the tests.
+     *
+     * @throws Exception
      */
     public function actionSync(): int
     {
-        $changes = [];
+        // Permissions: add the missing ones, update changed descriptions.
         foreach (Permission::cases() as $permission) {
-            $changes = [...$changes, ...$this->upsert($permission)];
-        }
-        foreach (Role::cases() as $role) {
-            $changes = [...$changes, ...$this->upsert($role), ...$this->syncPermissionsOf($role)];
-        }
-        $changes = [...$changes, ...$this->removeUnknown()];
+            $databasePermission = $this->authManager->createPermission($permission->value);
+            $databasePermission->description = $permission->getDescription();
 
-        $this->stdout($changes === [] ? "Roles and permissions are up to date.\n" : implode("\n", $changes) . "\n");
+            if ($this->authManager->getPermission($permission->value) === null) {
+                $this->authManager->add($databasePermission);
+                $this->stdout("added permission $databasePermission->name\n");
+            } else {
+                $this->authManager->update($databasePermission->name, $databasePermission);
+                $this->stdout("updated permission $databasePermission->name\n");
+            }
+        }
+
+        // Roles: the same, then make each role's children exactly Role::permissions().
+        foreach (Role::cases() as $role) {
+            $item = $this->authManager->createRole($role->value);
+            $item->description = $role->getDescription();
+
+            if ($this->authManager->getRole($role->value) === null) {
+                $this->authManager->add($item);
+                $this->stdout("added role $item->name\n");
+            } else {
+                $this->authManager->update($item->name, $item);
+                $this->stdout("updated role $item->name\n");
+            }
+
+            $wantedPermissions = array_column($role->getPermissions(), 'value');
+            $currentPermissions = array_keys($this->authManager->getChildren($role->value));
+
+            foreach (array_diff($currentPermissions, $wantedPermissions) as $name) {
+                $databasePermission = $this->authManager->getPermission($name) ?? throw new LogicException("Permission '$name' does not exist");
+                $this->authManager->removeChild($item, $databasePermission);
+                $this->stdout("$role->value: removed $name\n");
+            }
+            foreach (array_diff($wantedPermissions, $currentPermissions) as $name) {
+                // Every permission was added above, so it exists.
+                $databasePermission = $this->authManager->getPermission($name) ?? throw new LogicException("permission $name is missing");
+                $this->authManager->addChild($item, $databasePermission);
+                $this->stdout("$role->value: added $name\n");
+            }
+        }
+
+        // Remove what the enums no longer have. remove() also drops assignments and child links.
+        $permissionsToRemove = array_diff_key($this->authManager->getPermissions(), array_flip(array_column(Permission::cases(), 'value')));
+        foreach ($permissionsToRemove as $name => $permission) {
+            $this->authManager->remove($permission);
+            $this->stdout("removed permission $name\n");
+        }
+
+        $rolesToRemove = array_diff_key($this->authManager->getRoles(), array_flip(array_column(Role::cases(), 'value')));
+        foreach ($rolesToRemove as $name => $role) {
+            $this->authManager->remove($role);
+            $this->stdout("removed role $name\n");
+        }
 
         return ExitCode::OK;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function upsert(Permission|Role $definition): array
-    {
-        $isRole = $definition instanceof Role;
-        $item = $isRole ? $this->authManager->createRole($definition->value) : $this->authManager->createPermission($definition->value);
-        $item->description = $definition->description();
-        $existing = $isRole ? $this->authManager->getRole($item->name) : $this->authManager->getPermission($item->name);
-        if ($existing === null) {
-            $this->authManager->add($item);
-
-            return ["added $item->name"];
-        }
-        if ($existing->description !== $item->description) {
-            $this->authManager->update($item->name, $item);
-
-            return ["updated $item->name"];
-        }
-
-        return [];
-    }
-
-    /**
-     * Sets the role's children to exactly Role::permissions().
-     *
-     * @return list<string>
-     */
-    private function syncPermissionsOf(Role $role): array
-    {
-        $item = $this->authManager->getRole($role->value);
-        if ($item === null) {
-            return [];
-        }
-        $changes = [];
-        $wanted = array_map(static fn(Permission $p): string => $p->value, $role->permissions());
-        $current = array_keys($this->authManager->getChildren($role->value));
-        foreach (array_diff($current, $wanted) as $name) {
-            $child = $this->authManager->getPermission((string) $name) ?? $this->authManager->getRole((string) $name);
-            if ($child !== null) {
-                $this->authManager->removeChild($item, $child);
-                $changes[] = "$role->value: removed $name";
-            }
-        }
-        foreach (array_diff($wanted, $current) as $name) {
-            $child = $this->authManager->getPermission($name);
-            if ($child !== null) {
-                $this->authManager->addChild($item, $child);
-                $changes[] = "$role->value: added $name";
-            }
-        }
-
-        return $changes;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function removeUnknown(): array
-    {
-        $changes = [];
-        $roles = Role::values();
-        foreach ($this->authManager->getRoles() as $name => $item) {
-            if (!in_array($name, $roles, true)) {
-                $this->authManager->remove($item);
-                $changes[] = "removed role $name";
-            }
-        }
-        $permissions = array_column(Permission::cases(), 'value');
-        foreach ($this->authManager->getPermissions() as $name => $item) {
-            if (!in_array($name, $permissions, true)) {
-                $this->authManager->remove($item);
-                $changes[] = "removed permission $name";
-            }
-        }
-
-        return $changes;
     }
 }

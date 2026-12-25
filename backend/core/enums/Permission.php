@@ -14,7 +14,7 @@ enum Permission: string
     case UsersRead = 'users:read';
     case UsersWrite = 'users:write';
 
-    public function description(): string
+    public function getDescription(): string
     {
         return match ($this) {
             self::UsersRead => 'See users',
