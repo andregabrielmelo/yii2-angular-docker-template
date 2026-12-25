@@ -14,4 +14,4 @@ Settings come only from environment variables, read with `app\core\helpers\Env` 
 
 - No per-machine PHP files, and nothing secret in the image.
 - A new setting goes in three places: `compose.yaml`, `deploy/compose.prod.yaml` and `deploy/env.template`.
-- Logs never record request variables, since the environment holds the secrets.
+- Logs never record request variables, since the environment holds the secrets (except the query string in the error and warning files: [015](015-log-files-beside-stderr.md)).
