@@ -35,7 +35,6 @@
             "app\\commands\\": "commands/",
             "app\\controllers\\": "controllers/",
             "app\\core\\": "core/",
-            "app\\domain\\": "domain/",
             "app\\migrations\\": "migrations/",
             "app\\modules\\": "modules/"
         }

@@ -8,18 +8,10 @@ use BackedEnum;
 
 /**
  * An error code enum: its value is the problem's `code`, message() its default `detail`.
- * The core's codes are ErrorCode; a feature declares its own enum implementing this:
- *
- * ```php
- * enum AuthError: string implements ProblemCode
- * {
- *     case InvalidCredentials = 'invalid_credentials';
- *
- *     public function message(): string { return Yii::t('app/error', 'Incorrect email or password.'); }
- * }
- *
- * throw new ApiException(401, AuthError::InvalidCredentials);
- * ```
+ * The codes are ErrorCode's. Most errors need none: they throw Yii's HTTP exceptions
+ * (ForbiddenHttpException...), and the code comes from the status (forbidden). An exception
+ * implementing HasErrorCode gives its own, only when a client must tell two errors with the
+ * same status apart (ADR 019), as EmailNotConfirmedException does.
  */
 interface ProblemCode extends BackedEnum
 {

@@ -8,7 +8,9 @@ declare(strict_types=1);
  * are no *-local.php files to copy.
  */
 
+use app\core\auth\AuthorizationServiceInterface;
 use app\core\auth\JwtIssuer;
+use app\core\auth\RbacAuthorizationService;
 use app\core\auth\RefreshTokenService;
 use app\core\components\RequestId;
 use app\core\log\FileTarget;
@@ -16,13 +18,15 @@ use app\core\log\JsonStreamTarget;
 use app\core\log\PsrLogger;
 use app\core\openapi\OpenApiSpecificationBuilder;
 use app\core\openapi\SpecificationBuilderInterface;
+use app\core\services\UserService;
 use app\core\web\RequestLogBehavior;
-use app\domain\users\UserService;
 use yii\base\InvalidConfigException;
 use yii\caching\FileCache;
 use yii\db\Connection;
+use yii\di\Instance;
 use yii\i18n\PhpMessageSource;
 use yii\rbac\DbManager;
+use yii\rbac\ManagerInterface;
 use yii\symfonymailer\Mailer;
 
 $jwtSecret = env('JWT_SECRET') ?? throw new InvalidConfigException('The environment variable JWT_SECRET is required.');
@@ -43,6 +47,10 @@ return [
     ],
     'container' => [
         'definitions' => [
+            // The current application's authManager, for constructors that ask for the RBAC manager
+            // (not a singleton: the tests start a new application per test).
+            ManagerInterface::class => static fn(): ManagerInterface => Instance::ensure('authManager', ManagerInterface::class),
+            AuthorizationServiceInterface::class => RbacAuthorizationService::class,
             // The API's description, from swagger-php; its messages go under their own log category.
             SpecificationBuilderInterface::class => static fn(): OpenApiSpecificationBuilder => new OpenApiSpecificationBuilder(
                 new PsrLogger(OpenApiSpecificationBuilder::LOG_CATEGORY),

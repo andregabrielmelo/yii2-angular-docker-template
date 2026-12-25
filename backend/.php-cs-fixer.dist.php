@@ -9,7 +9,7 @@ use tools\CodeStyle\NoGlobalFunctionImportsFixer;
 use tools\CodeStyle\NoUnneededStringBracesFixer;
 
 $finder = new Finder()
-    ->in([__DIR__ . '/commands', __DIR__ . '/config', __DIR__ . '/controllers', __DIR__ . '/core', __DIR__ . '/domain', __DIR__ . '/mail', __DIR__ . '/migrations', __DIR__ . '/modules', __DIR__ . '/tests', __DIR__ . '/tools', __DIR__ . '/web'])
+    ->in([__DIR__ . '/commands', __DIR__ . '/config', __DIR__ . '/controllers', __DIR__ . '/core', __DIR__ . '/mail', __DIR__ . '/migrations', __DIR__ . '/modules', __DIR__ . '/tests', __DIR__ . '/tools', __DIR__ . '/web'])
     ->exclude(['assets', '_output', 'Support/_generated'])
     ->append([__FILE__, __DIR__ . '/yii', __DIR__ . '/GlobalFunctions.php', __DIR__ . '/rector.php', __DIR__ . '/phpstan-bootstrap.php']);
 
@@ -32,7 +32,7 @@ return new Config()
         'native_constant_invocation' => ['fix_built_in' => false, 'include' => [], 'strict' => true],
         'App/no_global_function_imports' => true,
         'no_extra_blank_lines' => true,
-        // Imports the fully qualified names Rector writes (\app\domain\users\User in code).
+        // Imports the fully qualified names Rector writes (\app\core\models\User in code).
         'fully_qualified_strict_types' => ['import_symbols' => true],
         'single_quote' => true,
         // "role $name", not "role {$name}" (docs/php-conventions.md, A2).

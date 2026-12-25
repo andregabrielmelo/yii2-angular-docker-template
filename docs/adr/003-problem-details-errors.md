@@ -1,6 +1,6 @@
 # 003. Errors as RFC 9457 problem details, validation as 422
 
-Status: Accepted (2026-12-14)
+Status: Accepted (2026-12-14). How errors get their `code` is narrowed by [ADR 019](019-yii-http-exceptions-and-status-codes.md).
 
 ## Context
 

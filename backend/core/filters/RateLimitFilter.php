@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace app\core\filters;
 
-use app\core\exceptions\ApiException;
-use app\core\exceptions\ErrorCode;
 use Closure;
+use Yii;
 use yii\base\ActionFilter;
 use yii\caching\CacheInterface;
 use yii\di\Instance;
 use yii\web\Request;
 use yii\web\Response;
+use yii\web\TooManyRequestsHttpException;
 
 /**
  * Limits how often an action runs per client: at most $limit requests per $window seconds,
@@ -52,7 +52,7 @@ final class RateLimitFilter extends ActionFilter
         if ($count >= $this->limit) {
             Instance::ensure('response', Response::class)->getHeaders()->set('Retry-After', (string) ($resetAt - $now));
 
-            throw new ApiException(429, ErrorCode::TooManyRequests);
+            throw new TooManyRequestsHttpException(Yii::t('app/error', 'Too many attempts. Wait a few minutes and try again.'));
         }
         $cache->set($cacheKey, [$count + 1, $resetAt], $resetAt - $now);
 

@@ -54,7 +54,7 @@ describe('ResetPasswordPage', () => {
             new HttpErrorResponse({
               status: 400,
               error: {
-                code: 'invalid_link',
+                code: 'bad_request',
                 detail: 'The link is invalid or has expired. Ask for a new one.',
               },
             }),
