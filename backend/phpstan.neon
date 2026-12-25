@@ -61,7 +61,7 @@ parameters:
         -
             function: 'unserialize()'
             message: 'it can build any object from its input'
-            errorTip: 'Use Json::decode() (docs/php-conventions.md, B20).'
+            errorTip: 'Use Json::decode() (docs/php-conventions.md, B21).'
 
     ignoreErrors:
         -

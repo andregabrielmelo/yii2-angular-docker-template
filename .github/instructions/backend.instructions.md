@@ -68,6 +68,10 @@ final class ProjectsCest
 - One `Cest` per resource in `tests/Functional/`, one `Test` per class in `tests/Unit/`; method names say the behavior (`aStaleUpdateIsAConflict`).
 - Test-only models, controllers and tables: `tests/Support/App`, `tests/Support/Migrations`.
 
+## Conventions
+
+Follow [PHP and Yii 2 conventions](../../docs/php-conventions.md): imports instead of qualified names, `"$name"` instead of `"{$name}"`, guard clauses, specific exceptions, no `unserialize`/`rand`/`md5`, request data never straight into `findOne()` or `where()`, eager loading on lists, transactions for multi-row writes. `composer cs:fix` applies the style rules; `composer check` reports the rest that a tool can see.
+
 ## Checks
 
 `composer check` (validate, PHP-CS-Fixer, PHPStan level 8, Rector, OpenAPI drift) and `composer test` must pass. `composer cs:fix` and `composer rector:fix` fix what they can.

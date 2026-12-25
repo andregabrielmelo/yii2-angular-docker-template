@@ -19,5 +19,6 @@ Each record is one decision: the situation, what was decided, and what follows f
 | [013](013-one-yii-application.md) | One Yii application, with a web and a console entry point | Accepted |
 | [014](014-env-function-and-dotenv.md) | Settings read with `env()`, and an optional `backend/.env` | Accepted |
 | [015](015-log-files-beside-stderr.md) | Log files beside stderr, with the query string on errors | Accepted |
+| [016](016-php-coding-conventions.md) | PHP coding conventions, enforced where a tool can | Accepted |
 
 A new record copies the shape of these (Status, Context, Decision, Consequences), takes the next number, and is added to this table.
