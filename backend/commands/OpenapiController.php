@@ -34,7 +34,7 @@ final class OpenapiController extends Controller
      */
     public function actionExport(): int
     {
-        $file = $this->file();
+        $file = $this->getOpenApiFile();
         $directory = dirname($file);
         if (!is_dir($directory) && !mkdir($directory, 0o775, true) && !is_dir($directory)) {
             throw new RuntimeException("Unable to create the directory $directory.");
@@ -58,7 +58,7 @@ final class OpenapiController extends Controller
      */
     public function actionCheck(): int
     {
-        $file = $this->file();
+        $file = $this->getOpenApiFile();
         if (!is_file($file)) {
             $this->stderr("openapi/openapi.json is missing: run ./yii openapi/export and commit it.\n");
 
@@ -76,7 +76,7 @@ final class OpenapiController extends Controller
         return ExitCode::OK;
     }
 
-    private function file(): string
+    private function getOpenApiFile(): string
     {
         return Yii::getAlias('@app/openapi/openapi.json');
     }
