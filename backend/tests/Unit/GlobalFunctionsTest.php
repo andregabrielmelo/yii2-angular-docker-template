@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace tests\Unit;
 
 use Codeception\Test\Unit;
+use yii\base\InvalidConfigException;
 
 final class GlobalFunctionsTest extends Unit
 {
@@ -28,9 +29,11 @@ final class GlobalFunctionsTest extends Unit
         $this->assertSame('', env(self::NAME));
     }
 
-    public function testAnUnsetVariableIsNull(): void
+    public function testAnUnsetVariableIsAConfigurationError(): void
     {
-        $this->assertNull(env(self::NAME));
+        $this->expectException(InvalidConfigException::class);
+        $this->expectExceptionMessage('The environment variable TEST_ENV_VALUE is not set.');
+        env(self::NAME);
     }
 
     public function testReadsWhatTheDotenvLoaderWrote(): void

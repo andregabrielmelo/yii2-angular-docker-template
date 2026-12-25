@@ -19,7 +19,7 @@ final class SeedController extends Controller
     public string $email = '';
     /** Defaults to ADMIN_PASSWORD. */
     public string $password = '';
-    /** Defaults to ADMIN_NAME, then "Admin". */
+    /** Defaults to ADMIN_NAME. */
     public string $name = '';
 
     public function options($actionID): array
@@ -33,9 +33,9 @@ final class SeedController extends Controller
      */
     public function actionAdmin(): int
     {
-        $email = $this->email !== '' ? $this->email : (env('ADMIN_EMAIL') ?? '');
-        $password = $this->password !== '' ? $this->password : (env('ADMIN_PASSWORD') ?? '');
-        $name = $this->name !== '' ? $this->name : (env('ADMIN_NAME') ?? 'Admin');
+        $email = $this->email !== '' ? $this->email : env('ADMIN_EMAIL');
+        $password = $this->password !== '' ? $this->password : env('ADMIN_PASSWORD');
+        $name = $this->name !== '' ? $this->name : env('ADMIN_NAME');
         if ($email === '') {
             $this->stdout("No admin email (--email or ADMIN_EMAIL): nothing to do.\n");
 

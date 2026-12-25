@@ -81,9 +81,10 @@ RUN sed -i -e '/^user = /d' -e '/^group = /d' /usr/local/etc/php-fpm.d/www.conf 
 COPY docker/php/prod.ini "${PHP_INI_DIR}/conf.d/zz-app.ini"
 COPY docker/migrate.sh /usr/local/bin/app-migrate
 
-# Root owns the code, so the app can't change it; it writes only its runtime folders (the cache).
+# Root owns the code, so the app can't change it; it writes only its runtime folders (the cache,
+# the logs: compose.prod.yaml mounts a volume there, which starts with this folder's owner).
 COPY --from=vendor /app /app
-RUN mkdir -p runtime web/assets \
+RUN mkdir -p runtime/logs web/assets \
     && chown -R www-data:www-data runtime web/assets
 
 USER www-data

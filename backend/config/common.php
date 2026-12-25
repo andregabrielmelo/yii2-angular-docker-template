@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 /*
  * Configuration shared by the API and the console. Every setting that differs between
- * environments comes from an environment variable, read with env() (GlobalFunctions.php); there
- * are no *-local.php files to copy.
+ * environments comes from an environment variable, read with env() (GlobalFunctions.php), which
+ * fails when one isn't set; there are no *-local.php files to copy.
  */
 
 use app\core\auth\AuthorizationServiceInterface;
@@ -13,30 +13,33 @@ use app\core\auth\JwtIssuer;
 use app\core\auth\RbacAuthorizationService;
 use app\core\auth\RefreshTokenService;
 use app\core\components\RequestId;
+use app\core\db\ActiveQuery;
+use app\core\db\ActiveRecord;
 use app\core\log\FileTarget;
-use app\core\log\JsonStreamTarget;
 use app\core\log\PsrLogger;
 use app\core\openapi\OpenApiSpecificationBuilder;
 use app\core\openapi\SpecificationBuilderInterface;
 use app\core\services\UserService;
-use app\core\web\RequestLogBehavior;
+use app\core\web\RequestLog;
 use yii\base\InvalidConfigException;
 use yii\caching\FileCache;
 use yii\db\Connection;
 use yii\di\Instance;
+use yii\gii\generators\model\Generator as ModelGenerator;
+use yii\gii\Module as GiiModule;
 use yii\i18n\PhpMessageSource;
 use yii\rbac\DbManager;
 use yii\rbac\ManagerInterface;
 use yii\symfonymailer\Mailer;
 
-$jwtSecret = env('JWT_SECRET') ?? throw new InvalidConfigException('The environment variable JWT_SECRET is required.');
+$jwtSecret = env('JWT_SECRET');
 if (YII_ENV_PROD && str_contains($jwtSecret, 'development-only')) {
     // compose.yaml's default, copied to a server: anyone with this repository could sign tokens.
     throw new InvalidConfigException('JWT_SECRET is the development default: set your own (openssl rand -base64 48).');
 }
 
-return [
-    'name' => env('APP_NAME') ?? 'App',
+$config = [
+    'name' => env('APP_NAME'),
     'language' => 'en-US',
     'sourceLanguage' => 'en-US',
     'timeZone' => 'UTC',
@@ -51,7 +54,8 @@ return [
             // (not a singleton: the tests start a new application per test).
             ManagerInterface::class => static fn(): ManagerInterface => Instance::ensure('authManager', ManagerInterface::class),
             AuthorizationServiceInterface::class => RbacAuthorizationService::class,
-            // The API's description, from swagger-php; its messages go under their own log category.
+            // The API's description, from swagger-php; its messages go under their own log category
+            // (warnings and errors reach the log files).
             SpecificationBuilderInterface::class => static fn(): OpenApiSpecificationBuilder => new OpenApiSpecificationBuilder(
                 new PsrLogger(OpenApiSpecificationBuilder::LOG_CATEGORY),
             ),
@@ -59,12 +63,12 @@ return [
         'singletons' => [
             // One instance, injected by type and also served as the `refreshTokens` component.
             RefreshTokenService::class => [
-                'ttl' => (int) (env('REFRESH_TOKEN_TTL') ?? 1_209_600),
-                'maxTtl' => (int) (env('REFRESH_TOKEN_MAX_TTL') ?? 2_592_000),
+                'ttl' => (int) env('REFRESH_TOKEN_TTL'),
+                'maxTtl' => (int) env('REFRESH_TOKEN_MAX_TTL'),
             ],
             UserService::class => [
                 // Email links point to the frontend.
-                'appUrl' => rtrim(env('APP_URL') ?? 'http://localhost:4200', '/'),
+                'appUrl' => rtrim(env('APP_URL'), '/'),
             ],
         ],
     ],
@@ -76,9 +80,9 @@ return [
         'jwt' => [
             'class' => JwtIssuer::class,
             'secret' => $jwtSecret,
-            'issuer' => env('JWT_ISSUER') ?? 'app',
-            'audience' => env('JWT_AUDIENCE') ?? 'app',
-            'ttl' => (int) (env('ACCESS_TOKEN_TTL') ?? 900),
+            'issuer' => env('JWT_ISSUER'),
+            'audience' => env('JWT_AUDIENCE'),
+            'ttl' => (int) env('ACCESS_TOKEN_TTL'),
         ],
         // The container's singleton (above), so Instance::ensure('refreshTokens') and injection share it.
         'refreshTokens' => RefreshTokenService::class,
@@ -89,15 +93,11 @@ return [
         ],
         'db' => [
             'class' => Connection::class,
-            'dsn' => sprintf(
-                'pgsql:host=%s;port=%d;dbname=%s',
-                env('DB_HOST') ?? throw new InvalidConfigException('The environment variable DB_HOST is required.'),
-                (int) (env('DB_PORT') ?? 5432),
-                // The tests get a database of their own (docker/postgres/initdb creates it).
-                YII_ENV_TEST ? env('DB_TEST_NAME') ?? throw new InvalidConfigException('The environment variable DB_TEST_NAME is required.') : env('DB_NAME') ?? throw new InvalidConfigException('The environment variable DB_NAME is required.'),
-            ),
-            'username' => env('DB_USER') ?? throw new InvalidConfigException('The environment variable DB_USER is required.'),
-            'password' => env('DB_PASSWORD') ?? throw new InvalidConfigException('The environment variable DB_PASSWORD is required.'),
+            // pgsql:host=db;port=5432;dbname=app. The tests get a database of their own
+            // (docker/postgres/initdb creates it).
+            'dsn' => YII_ENV_TEST ? env('DB_TEST_DSN') : env('DB_DSN'),
+            'username' => env('DB_USER'),
+            'password' => env('DB_PASSWORD'),
             'charset' => 'utf8',
             'enableSchemaCache' => YII_ENV_PROD,
             'schemaCacheDuration' => 3600,
@@ -107,38 +107,18 @@ return [
             'class' => Mailer::class,
             'viewPath' => '@app/mail',
             // smtp://mailpit:1025 in development; null://null discards everything.
-            'transport' => ['dsn' => env('MAILER_DSN') ?? 'null://null'],
+            'transport' => ['dsn' => env('MAILER_DSN')],
         ],
         'requestId' => [
             'class' => RequestId::class,
         ],
         'log' => [
             'traceLevel' => YII_DEBUG ? 3 : 0,
-            // JSON lines on stderr, collected by Docker (docker compose logs api).
+            // One file a day per kind (runtime/logs/<kind>/<yyyymmdd>_app.log; a volume in production).
+            // Errors and warnings add the query string ($_GET: list parameters only); no other
+            // request variable, since cookies hold the refresh token. Client errors (404, 422, ...)
+            // are the client's; the request log has them.
             'targets' => [
-                'errors' => [
-                    'class' => JsonStreamTarget::class,
-                    'levels' => ['error', 'warning'],
-                    // Client errors (404, 422, ...) are the client's; the request log has them.
-                    'except' => ['yii\\web\\HttpException:4*'],
-                ],
-                'requests' => [
-                    'class' => JsonStreamTarget::class,
-                    'levels' => ['info'],
-                    'categories' => [RequestLogBehavior::CATEGORY],
-                ],
-                // What swagger-php reports while building the OpenAPI description, without its
-                // "Analysing source" debug lines (its warnings also reach stderr, through `errors`).
-                'openapi' => [
-                    'class' => FileTarget::class,
-                    'levels' => ['error', 'warning', 'info'],
-                    'categories' => [OpenApiSpecificationBuilder::LOG_CATEGORY],
-                    'logFile' => '@runtime/logs/openapi.log',
-                    'logVars' => [],
-                ],
-                // The same lines as files, one a day per kind (runtime/logs/<kind>/<yyyymmdd>_app.log),
-                // for reading on the server. Errors and warnings add the query string ($_GET: list
-                // parameters only); no other request variable, since cookies hold the refresh token.
                 'errorFile' => [
                     'class' => FileTarget::class,
                     'levels' => ['error'],
@@ -158,7 +138,7 @@ return [
                 'requestFile' => [
                     'class' => FileTarget::class,
                     'levels' => ['info'],
-                    'categories' => [RequestLogBehavior::CATEGORY],
+                    'categories' => [RequestLog::CATEGORY],
                     'logVars' => [],
                     'maxFileSize' => 1024,
                     'logFile' => '@runtime/logs/request/app.log',
@@ -193,3 +173,27 @@ return [
     ],
     'params' => require __DIR__ . '/params.php',
 ];
+
+if (YII_ENV_DEV) {
+    // Gii, for the console (./yii gii/model --tableName=project --modelClass=Project --ns='app\core\models')
+    // and the web form (http://localhost:8080/gii). Its models extend the core base classes.
+    // Any address may open the form: development ports bind to 127.0.0.1 only (compose.yaml).
+    $config['bootstrap'][] = 'gii';
+    $config['modules']['gii'] = [
+        'class' => GiiModule::class,
+        'allowedIPs' => ['*'],
+        'generators' => [
+            'model' => [
+                'class' => ModelGenerator::class,
+                'ns' => 'app\\core\\models',
+                'baseClass' => ActiveRecord::class,
+                'queryNs' => 'app\\core\\models',
+                'queryBaseClass' => ActiveQuery::class,
+                'singularize' => true,
+                'useClassConstant' => true,
+            ],
+        ],
+    ];
+}
+
+return $config;

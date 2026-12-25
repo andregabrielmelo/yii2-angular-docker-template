@@ -35,7 +35,7 @@ parameters:
     bootstrapFiles:
         - phpstan-bootstrap.php
 
-    # Set from the environment at runtime (config/constants.php): either branch can run.
+    # Set from the environment at runtime (web/index.php, yii): either branch can run.
     dynamicConstantNames:
         - YII_DEBUG
         - YII_ENV

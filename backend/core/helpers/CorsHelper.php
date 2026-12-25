@@ -8,7 +8,7 @@ use yii\base\InvalidConfigException;
 
 /**
  * The origins allowed to call the API from another site, from CORS_ALLOWED_ORIGINS
- * (comma-separated). Empty by default: the browser reaches the API through the app's own
+ * (comma-separated). Empty in the template: the browser reaches the API through the app's own
  * origin, so CORS is only needed when a second origin is added.
  */
 final class CorsHelper
@@ -21,7 +21,7 @@ final class CorsHelper
     public static function allowedOrigins(): array
     {
         $origins = array_values(array_filter(
-            array_map(trim(...), explode(',', env('CORS_ALLOWED_ORIGINS') ?? '')),
+            array_map(trim(...), explode(',', env('CORS_ALLOWED_ORIGINS'))),
             static fn(string $origin): bool => $origin !== '',
         ));
         foreach ($origins as $origin) {
