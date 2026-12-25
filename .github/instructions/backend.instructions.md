@@ -12,8 +12,8 @@ These extend [`AGENTS.md`](../../AGENTS.md); read it first. [Adding a feature, s
 
 ```php
 /** @extends ActiveController<Project> */
-#[OA\Get(path: '/api/projects', operationId: 'listProjects', /* ... */)]
-// ...one #[OA\...] per action, on the class
+#[OAS\Operation\Get(path: '/api/projects', operationId: 'listProjects', /* ... */)]
+// ...one #[OAS\Operation\...] per action, on the class
 final class ProjectsController extends ActiveController
 {
     #[Override]
@@ -31,11 +31,11 @@ final class ProjectsController extends ActiveController
 
 ## Any other endpoint
 
-Extend `app\core\rest\Controller`. Load and check the input with a request model in `requests/` (`$this->validate($model, $data)` throws the 422), call a service in `domain/<feature>/`, and return the model or a resource. Actions without a token are listed in `$noAuthActions`; give a public action that sends email or is costly a `RateLimitFilter`. Describe each action with `#[OA\Get]`/`#[OA\Post]`... on the method.
+Extend `app\core\rest\Controller`. Load and check the input with a request model in `requests/` (`$this->validate($model, $data)` throws the 422), call a service in `domain/<feature>/`, and return the model or a resource. Actions without a token are listed in `$noAuthActions`; give a public action that sends email or is costly a `RateLimitFilter`. Describe each action with `#[OAS\Operation\Get]`/`#[OAS\Operation\Post]`... on the method (`use OpenApi\Spec as OAS;`).
 
 ## Models
 
-- Generate with `./yii gii/model --tableName=<table> --modelClass=<Name> --ns='app\domain\<feature>'`, then: strict types, `final`, return types, rules only for client-settable fields, labels through `Yii::t('app', ...)`, and an `#[OA\Schema]`.
+- Generate with `./yii gii/model --tableName=<table> --modelClass=<Name> --ns='app\domain\<feature>'`, then: strict types, `final`, return types, rules only for client-settable fields, labels through `Yii::t('app', ...)`, and an `#[OAS\Schema]`.
 - Hide secrets and `deleted_at` in `fields()`; put relations in `extraFields()` for `?expand=`.
 - A model that shouldn't be audited sets `protected static bool $audited = false`.
 

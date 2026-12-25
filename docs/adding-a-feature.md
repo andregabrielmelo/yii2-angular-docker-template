@@ -81,7 +81,7 @@ docker compose exec api ./yii gii/model --tableName=project --modelClass=Project
 - **keep only the rules for what a client may set.** Gii adds `safe` and `integer` rules for `created_at`, `created_by`, `deleted_at` and the like, which would let a request set them. The base class fills them;
 - labels go through `Yii::t('app', ...)`, with their pt-BR translation in `core/messages/pt-BR/app.php` (`MessagesTest` fails on a missing one);
 - drop `deleted_at` from `fields()`: a client only ever sees rows that aren't deleted;
-- describe the response shape with `#[OA\Schema]` (step 5 uses it).
+- describe the response shape with `#[OAS\Schema]` (step 5 uses it).
 
 `domain/projects/Project.php`:
 
@@ -93,7 +93,7 @@ declare(strict_types=1);
 namespace app\domain\projects;
 
 use app\core\db\ActiveRecord;
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 use Override;
 use Yii;
 
@@ -111,21 +111,21 @@ use Yii;
  * @property int|null $updated_by
  * @property string|null $deleted_at
  */
-#[OA\Schema(
-    schema: 'Project',
-    required: ['id', 'name', 'description', 'archived', 'version', 'created_at', 'updated_at', 'created_by', 'updated_by'],
-    properties: [
-        new OA\Property(property: 'id', type: 'integer'),
-        new OA\Property(property: 'name', type: 'string', maxLength: 100),
-        new OA\Property(property: 'description', type: 'string', nullable: true),
-        new OA\Property(property: 'archived', type: 'boolean'),
-        new OA\Property(property: 'version', description: 'Send it back on update to catch conflicting changes (409).', type: 'integer'),
-        new OA\Property(property: 'created_at', type: 'string', format: 'date-time'),
-        new OA\Property(property: 'updated_at', type: 'string', format: 'date-time'),
-        new OA\Property(property: 'created_by', type: 'integer', nullable: true),
-        new OA\Property(property: 'updated_by', type: 'integer', nullable: true),
-    ],
+#[OAS\Schema(
     type: 'object',
+    properties: [
+        new OAS\Property(property: 'id', schema: new OAS\Schema(type: 'integer')),
+        new OAS\Property(property: 'name', schema: new OAS\Schema(type: 'string', maxLength: 100)),
+        new OAS\Property(property: 'description', schema: new OAS\Schema(type: ['string', 'null'])),
+        new OAS\Property(property: 'archived', schema: new OAS\Schema(type: 'boolean')),
+        new OAS\Property(property: 'version', schema: new OAS\Schema(description: 'Send it back on update to catch conflicting changes (409).', type: 'integer')),
+        new OAS\Property(property: 'created_at', schema: new OAS\Schema(type: 'string', format: 'date-time')),
+        new OAS\Property(property: 'updated_at', schema: new OAS\Schema(type: 'string', format: 'date-time')),
+        new OAS\Property(property: 'created_by', schema: new OAS\Schema(type: ['integer', 'null'])),
+        new OAS\Property(property: 'updated_by', schema: new OAS\Schema(type: ['integer', 'null'])),
+    ],
+    required: ['id', 'name', 'description', 'archived', 'version', 'created_at', 'updated_at', 'created_by', 'updated_by'],
+    component: 'Project',
 )]
 final class Project extends ActiveRecord
 {
@@ -252,7 +252,7 @@ final class ProjectSearch extends SearchModel
 }
 ```
 
-**The controller.** `ActiveController` gives `index`, `view`, `create`, `update` and `delete`, with the permission checks, pagination, sorting, optimistic locking (`version`, a 409 when stale), soft delete, and problem-details errors. It only needs the model, the search model and the resource name. The `#[OA\...]` attributes are step 5's; override `checkAccess()` for a rule about one record, as `UsersController` does to stop admins deleting themselves.
+**The controller.** `ActiveController` gives `index`, `view`, `create`, `update` and `delete`, with the permission checks, pagination, sorting, optimistic locking (`version`, a 409 when stale), soft delete, and problem-details errors. It only needs the model, the search model and the resource name. The `#[OAS\...]` attributes are step 5's; override `checkAccess()` for a rule about one record, as `UsersController` does to stop admins deleting themselves.
 
 ```php
 final class ProjectsController extends ActiveController
@@ -310,7 +310,7 @@ An action that isn't CRUD (`POST /api/projects/{id}/archive`, say) is a method o
 
 ## 5. The OpenAPI description
 
-Every endpoint is described with [swagger-php](https://zircote.github.io/swagger-php/) attributes, and `backend/openapi/openapi.json` is generated from them and committed. For an `ActiveController` the operations go on the class; the shapes go on the model (step 2), a request class in `requests/`, and a page class in `resources/`. Shared responses and parameters come from `core/openapi/` (`Components::NOT_FOUND`, `#/components/parameters/page`).
+Every endpoint is described with [swagger-php](https://zircote.github.io/swagger-php/)'s spec attributes (`use OpenApi\Spec as OAS;`), and `backend/openapi/openapi.json` is generated from them and committed. For an `ActiveController` the operations go on the class; the shapes go on the model (step 2), a request class in `requests/`, and a page class in `resources/`. Shared responses and parameters come from `core/openapi/` (`Components::NOT_FOUND`, `#/components/parameters/page`). A field's type and limits go in its `schema:`, a reusable component is named with `component:`, and descriptions go in `description:`: PHP docblocks don't reach the description.
 
 `modules/projects/requests/ProjectRequest.php`:
 
@@ -321,21 +321,21 @@ declare(strict_types=1);
 
 namespace app\modules\projects\requests;
 
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 
 /**
  * POST /api/projects and PATCH /api/projects/{id} (the Project model validates it). On PATCH
  * every field is optional; send `version` to catch a conflicting change (409).
  */
-#[OA\Schema(
-    required: ['name'],
-    properties: [
-        new OA\Property(property: 'name', type: 'string', maxLength: 100),
-        new OA\Property(property: 'description', type: 'string', nullable: true, maxLength: 2000),
-        new OA\Property(property: 'archived', type: 'boolean', default: false),
-        new OA\Property(property: 'version', type: 'integer'),
-    ],
+#[OAS\Schema(
     type: 'object',
+    properties: [
+        new OAS\Property(property: 'name', schema: new OAS\Schema(type: 'string', maxLength: 100)),
+        new OAS\Property(property: 'description', schema: new OAS\Schema(type: ['string', 'null'], maxLength: 2000)),
+        new OAS\Property(property: 'archived', schema: new OAS\Schema(type: 'boolean', default: false)),
+        new OAS\Property(property: 'version', schema: new OAS\Schema(type: 'integer')),
+    ],
+    required: ['name'],
 )]
 final class ProjectRequest {}
 ```
@@ -349,19 +349,19 @@ declare(strict_types=1);
 
 namespace app\modules\projects\resources;
 
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 
 /**
  * A page of projects (app\core\rest\Serializer's list shape).
  */
-#[OA\Schema(
-    required: ['items', 'total', '_meta'],
-    properties: [
-        new OA\Property(property: 'items', type: 'array', items: new OA\Items(ref: '#/components/schemas/Project')),
-        new OA\Property(property: 'total', type: 'integer'),
-        new OA\Property(property: '_meta', ref: '#/components/schemas/PageMeta'),
-    ],
+#[OAS\Schema(
     type: 'object',
+    properties: [
+        new OAS\Property(property: 'items', schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(ref: '#/components/schemas/Project'))),
+        new OAS\Property(property: 'total', schema: new OAS\Schema(type: 'integer')),
+        new OAS\Property(property: '_meta', schema: new OAS\Schema(ref: '#/components/schemas/PageMeta')),
+    ],
+    required: ['items', 'total', '_meta'],
 )]
 final class ProjectPage {}
 ```
@@ -381,7 +381,7 @@ use app\modules\projects\searches\ProjectSearch;
 use app\core\openapi\Components;
 use app\core\rest\ActiveController;
 use app\domain\projects\Project;
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 use Override;
 
 /**
@@ -389,82 +389,82 @@ use Override;
  *
  * @extends ActiveController<Project>
  */
-#[OA\Get(
+#[OAS\Operation\Get(
     path: '/api/projects',
     operationId: 'listProjects',
     summary: 'List projects',
     tags: ['projects'],
     parameters: [
-        new OA\Parameter(ref: '#/components/parameters/page'),
-        new OA\Parameter(ref: '#/components/parameters/limit'),
-        new OA\Parameter(ref: '#/components/parameters/sort'),
-        new OA\Parameter(ref: '#/components/parameters/q'),
-        new OA\Parameter(ref: '#/components/parameters/fields'),
-        new OA\Parameter(name: 'archived', in: 'query', schema: new OA\Schema(type: 'boolean')),
+        new OAS\Parameter(ref: '#/components/parameters/page'),
+        new OAS\Parameter(ref: '#/components/parameters/limit'),
+        new OAS\Parameter(ref: '#/components/parameters/sort'),
+        new OAS\Parameter(ref: '#/components/parameters/q'),
+        new OAS\Parameter(ref: '#/components/parameters/fields'),
+        new OAS\Parameter(name: 'archived', in: 'query', schema: new OAS\Schema(type: 'boolean')),
     ],
     responses: [
-        new OA\Response(response: 200, description: 'A page of projects.', content: new OA\JsonContent(ref: '#/components/schemas/ProjectPage')),
-        new OA\Response(ref: Components::UNAUTHORIZED, response: 401),
-        new OA\Response(ref: Components::FORBIDDEN, response: 403),
-        new OA\Response(ref: Components::VALIDATION_FAILED, response: 422),
+        new OAS\Response(response: 200, description: 'A page of projects.', content: new OAS\MediaType\Json(ref: '#/components/schemas/ProjectPage')),
+        new OAS\Response(response: 401, ref: Components::UNAUTHORIZED),
+        new OAS\Response(response: 403, ref: Components::FORBIDDEN),
+        new OAS\Response(response: 422, ref: Components::VALIDATION_FAILED),
     ],
 )]
-#[OA\Post(
+#[OAS\Operation\Post(
     path: '/api/projects',
     operationId: 'createProject',
     summary: 'Create a project',
-    requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/ProjectRequest')),
     tags: ['projects'],
+    requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(ref: '#/components/schemas/ProjectRequest')),
     responses: [
-        new OA\Response(response: 201, description: 'Created.', content: new OA\JsonContent(ref: '#/components/schemas/Project')),
-        new OA\Response(ref: Components::UNAUTHORIZED, response: 401),
-        new OA\Response(ref: Components::FORBIDDEN, response: 403),
-        new OA\Response(ref: Components::VALIDATION_FAILED, response: 422),
+        new OAS\Response(response: 201, description: 'Created.', content: new OAS\MediaType\Json(ref: '#/components/schemas/Project')),
+        new OAS\Response(response: 401, ref: Components::UNAUTHORIZED),
+        new OAS\Response(response: 403, ref: Components::FORBIDDEN),
+        new OAS\Response(response: 422, ref: Components::VALIDATION_FAILED),
     ],
 )]
-#[OA\Get(
+#[OAS\Operation\Get(
     path: '/api/projects/{id}',
     operationId: 'getProject',
     summary: 'Get a project',
     tags: ['projects'],
     parameters: [
-        new OA\Parameter(ref: '#/components/parameters/id'),
-        new OA\Parameter(ref: '#/components/parameters/fields'),
+        new OAS\Parameter(ref: '#/components/parameters/id'),
+        new OAS\Parameter(ref: '#/components/parameters/fields'),
     ],
     responses: [
-        new OA\Response(response: 200, description: 'The project.', content: new OA\JsonContent(ref: '#/components/schemas/Project')),
-        new OA\Response(ref: Components::UNAUTHORIZED, response: 401),
-        new OA\Response(ref: Components::FORBIDDEN, response: 403),
-        new OA\Response(ref: Components::NOT_FOUND, response: 404),
+        new OAS\Response(response: 200, description: 'The project.', content: new OAS\MediaType\Json(ref: '#/components/schemas/Project')),
+        new OAS\Response(response: 401, ref: Components::UNAUTHORIZED),
+        new OAS\Response(response: 403, ref: Components::FORBIDDEN),
+        new OAS\Response(response: 404, ref: Components::NOT_FOUND),
     ],
 )]
-#[OA\Patch(
+#[OAS\Operation\Patch(
     path: '/api/projects/{id}',
     operationId: 'updateProject',
     summary: 'Change a project',
-    requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/ProjectRequest')),
     tags: ['projects'],
-    parameters: [new OA\Parameter(ref: '#/components/parameters/id')],
+    parameters: [new OAS\Parameter(ref: '#/components/parameters/id')],
+    requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(ref: '#/components/schemas/ProjectRequest')),
     responses: [
-        new OA\Response(response: 200, description: 'The project.', content: new OA\JsonContent(ref: '#/components/schemas/Project')),
-        new OA\Response(ref: Components::UNAUTHORIZED, response: 401),
-        new OA\Response(ref: Components::FORBIDDEN, response: 403),
-        new OA\Response(ref: Components::NOT_FOUND, response: 404),
-        new OA\Response(ref: Components::CONFLICT, response: 409),
-        new OA\Response(ref: Components::VALIDATION_FAILED, response: 422),
+        new OAS\Response(response: 200, description: 'The project.', content: new OAS\MediaType\Json(ref: '#/components/schemas/Project')),
+        new OAS\Response(response: 401, ref: Components::UNAUTHORIZED),
+        new OAS\Response(response: 403, ref: Components::FORBIDDEN),
+        new OAS\Response(response: 404, ref: Components::NOT_FOUND),
+        new OAS\Response(response: 409, ref: Components::CONFLICT),
+        new OAS\Response(response: 422, ref: Components::VALIDATION_FAILED),
     ],
 )]
-#[OA\Delete(
+#[OAS\Operation\Delete(
     path: '/api/projects/{id}',
     operationId: 'deleteProject',
     summary: 'Delete a project',
     tags: ['projects'],
-    parameters: [new OA\Parameter(ref: '#/components/parameters/id')],
+    parameters: [new OAS\Parameter(ref: '#/components/parameters/id')],
     responses: [
-        new OA\Response(response: 204, description: 'Deleted.'),
-        new OA\Response(ref: Components::UNAUTHORIZED, response: 401),
-        new OA\Response(ref: Components::FORBIDDEN, response: 403),
-        new OA\Response(ref: Components::NOT_FOUND, response: 404),
+        new OAS\Response(response: 204, description: 'Deleted.'),
+        new OAS\Response(response: 401, ref: Components::UNAUTHORIZED),
+        new OAS\Response(response: 403, ref: Components::FORBIDDEN),
+        new OAS\Response(response: 404, ref: Components::NOT_FOUND),
     ],
 )]
 final class ProjectsController extends ActiveController

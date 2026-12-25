@@ -34,7 +34,7 @@ When two designs both work, choose the simpler one and say which principle decid
 - Permissions are `<resource>:<action>` cases of `app\domain\users\Permission`, granted to roles in `Role::permissions()`; `./yii rbac/sync` after changing them. The frontend's `Permission` mirrors the enum.
 - Errors are exceptions, never hand-built arrays: `ApiException($status, $code)`, `ValidationException` (`$this->validate($model, $data)`), Yii's `HttpException`s. A feature's codes are an enum implementing `ProblemCode` ([ADR 003](docs/adr/003-problem-details-errors.md)).
 - Every message a client sees goes through `Yii::t('app' | 'app/error', ...)`, with its pt-BR entry in `core/messages/pt-BR/` ([ADR 009](docs/adr/009-english-and-pt-br.md)).
-- Every endpoint is described with swagger-php attributes; run `composer openapi` and commit `openapi/openapi.json` ([ADR 011](docs/adr/011-committed-openapi-and-generated-types.md)).
+- Every endpoint is described with swagger-php's spec attributes (`OpenApi\Spec`, never the deprecated `OpenApi\Attributes`); run `composer openapi` and commit `openapi/openapi.json` ([ADR 011](docs/adr/011-committed-openapi-and-generated-types.md)).
 - JSON field names are the snake_case attribute names ([ADR 005](docs/adr/005-snake-case-json.md)).
 - The production image installs without dev packages, so swagger-php, Gii, the debug module and Codeception aren't there: code that runs in production can't use them.
 
