@@ -5,6 +5,7 @@ declare(strict_types=1);
 use PhpCsFixer\Config;
 use PhpCsFixer\Finder;
 use PhpCsFixer\Runner\Parallel\ParallelConfigFactory;
+use tools\CodeStyle\NoGlobalFunctionImportsFixer;
 use tools\CodeStyle\NoUnneededStringBracesFixer;
 
 $finder = new Finder()
@@ -15,7 +16,7 @@ $finder = new Finder()
 return new Config()
     ->setParallelConfig(ParallelConfigFactory::detect())
     ->setRiskyAllowed(true)
-    ->registerCustomFixers([new NoUnneededStringBracesFixer()])
+    ->registerCustomFixers([new NoGlobalFunctionImportsFixer(), new NoUnneededStringBracesFixer()])
     ->setRules([
         '@PER-CS' => true,
         '@PHP8x4Migration' => true,
@@ -24,10 +25,13 @@ return new Config()
         'strict_comparison' => true,
         'no_unused_imports' => true,
         'ordered_imports' => ['imports_order' => ['class', 'function', 'const'], 'sort_algorithm' => 'alpha'],
-        // Imports over qualifiers: `use function is_string;`, never `\is_string()` (docs/php-conventions.md, A1).
-        'global_namespace_import' => ['import_classes' => true, 'import_functions' => true, 'import_constants' => true],
-        'native_function_invocation' => false,
-        'native_constant_invocation' => false,
+        // Classes are imported; global functions and constants are called plainly: `is_string()`,
+        // never `\is_string()` or `use function is_string;` (docs/php-conventions.md, A1).
+        'global_namespace_import' => ['import_classes' => true, 'import_functions' => false, 'import_constants' => false],
+        'native_function_invocation' => ['include' => [], 'strict' => true],
+        'native_constant_invocation' => ['fix_built_in' => false, 'include' => [], 'strict' => true],
+        'App/no_global_function_imports' => true,
+        'no_extra_blank_lines' => true,
         // Imports the fully qualified names Rector writes (\app\domain\users\User in code).
         'fully_qualified_strict_types' => ['import_symbols' => true],
         'single_quote' => true,

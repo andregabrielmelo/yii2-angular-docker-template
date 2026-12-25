@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-
 return [
     // The languages the API answers in (Accept-Language), the default first. Full codes match
     // by prefix (pt-BR, en-US-x); the bare codes only exactly (browsers send them as

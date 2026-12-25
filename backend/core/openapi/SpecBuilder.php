@@ -11,10 +11,6 @@ use OpenApi\Utils\Pipeline;
 use RuntimeException;
 use yii\base\InvalidConfigException;
 
-use function array_slice;
-use function count;
-use function dirname;
-
 /**
  * Builds the OpenAPI description from the OpenApi\Spec attributes in controllers/, modules/,
  * core/openapi/ and domain/ (zircote/swagger-php, a development dependency). Any warning

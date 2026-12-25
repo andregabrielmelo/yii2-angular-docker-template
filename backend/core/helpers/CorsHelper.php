@@ -6,8 +6,6 @@ namespace app\core\helpers;
 
 use yii\base\InvalidConfigException;
 
-use function sprintf;
-
 /**
  * The origins allowed to call the API from another site, from CORS_ALLOWED_ORIGINS
  * (comma-separated). Empty by default: the browser reaches the API through the app's own

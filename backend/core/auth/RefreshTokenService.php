@@ -14,9 +14,6 @@ use yii\db\Connection;
 use yii\db\Expression;
 use yii\di\Instance;
 
-use function chr;
-use function ord;
-
 /**
  * Issues, rotates and revokes refresh tokens (table refresh_token).
  *

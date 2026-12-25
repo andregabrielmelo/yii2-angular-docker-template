@@ -15,9 +15,6 @@ use yii\db\AfterSaveEvent;
 use yii\db\BaseActiveRecord;
 use yii\db\JsonExpression;
 
-use function array_key_exists;
-use function in_array;
-
 /**
  * Records every change of its model in the `audit_log` table: who (user id, request id), what
  * (table, record id) and how (the old and new values of the attributes that changed).

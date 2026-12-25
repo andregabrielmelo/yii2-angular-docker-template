@@ -19,9 +19,6 @@ use yii\di\Instance;
 use yii\web\ErrorHandler;
 use yii\web\Response;
 
-use function is_array;
-use function is_string;
-
 /**
  * Turns every JSON error response into RFC 9457 problem details, served as
  * application/problem+json:

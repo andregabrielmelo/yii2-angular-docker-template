@@ -13,19 +13,6 @@ use PhpCsFixer\Tokenizer\Token;
 use PhpCsFixer\Tokenizer\Tokens;
 use SplFileInfo;
 
-use function count;
-use function preg_match;
-use function str_ends_with;
-
-use const T_CURLY_OPEN;
-use const T_DOLLAR_OPEN_CURLY_BRACES;
-use const T_ENCAPSED_AND_WHITESPACE;
-use const T_NULLSAFE_OBJECT_OPERATOR;
-use const T_OBJECT_OPERATOR;
-use const T_STRING;
-use const T_STRING_VARNAME;
-use const T_VARIABLE;
-
 /**
  * Removes the braces around a variable or a single property in an interpolated string when the
  * plain form means the same: `"role {$name}"` becomes `"role $name"`, `"{$user->email}"` becomes

@@ -13,10 +13,6 @@ use yii\di\Instance;
 use yii\web\Request;
 use yii\web\Response;
 
-use function count;
-use function is_array;
-use function is_scalar;
-
 /**
  * Limits how often an action runs per client: at most $limit requests per $window seconds,
  * counted per action, client IP and, optionally, a value from the request ($key, such as the

@@ -17,8 +17,6 @@ use yii\behaviors\TimestampBehavior;
 use yii\db\ActiveRecord as YiiActiveRecord;
 use yii\db\Expression;
 
-use function is_string;
-
 /**
  * Base class of the app's models. Conventions switch features on by column, so a table gets
  * what its columns ask for and nothing else:

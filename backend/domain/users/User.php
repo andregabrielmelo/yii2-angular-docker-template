@@ -17,8 +17,6 @@ use yii\base\Security;
 use yii\di\Instance;
 use yii\web\IdentityInterface;
 
-use function is_string;
-
 /**
  * A user account. Signs in with email and password; requests carry an access token (JWT) whose
  * `tv` claim must match token_version.

@@ -13,9 +13,6 @@ use Yii;
 use yii\log\Logger;
 use yii\log\Target;
 
-use function is_string;
-use function sprintf;
-
 /**
  * Writes each log message as one JSON line to a stream (stderr by default), where Docker
  * collects it. Every line carries the request id, so a request's lines can be found together.

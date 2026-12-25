@@ -9,8 +9,6 @@ use yii\base\Exception;
 use yii\helpers\FileHelper;
 use yii\log\FileTarget as YiiFileTarget;
 
-use function dirname;
-
 /**
  * yii\log\FileTarget (@runtime/logs/app.log by default, rotated by size), with an optional
  * date prefix: `'logFile' => '@runtime/logs/error/app.log'` and `enableDatePrefix` write to

@@ -10,9 +10,6 @@ use Stringable;
 use Yii;
 use yii\log\Logger;
 
-use function is_scalar;
-use function is_string;
-
 /**
  * A PSR-3 logger for libraries that take one (swagger-php, ...): each message goes to Yii's
  * log under $category, so the log targets in config/common.php route it like any other.

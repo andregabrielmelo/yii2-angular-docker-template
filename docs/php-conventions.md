@@ -8,20 +8,16 @@ How the backend's PHP is written, on top of the rules in [`AGENTS.md`](../AGENTS
 
 ### A1. Imports, not qualified names (tool)
 
-Import every class, function and constant with `use`, `use function` or `use const`, and write the short name. Code has no leading `\` and no namespace path.
+Import every class with `use` and write its short name. Call global functions and constants plainly: no `use function`, no `use const`, no leading `\`. PHP finds them without help. Code has no namespace paths.
 
 ```php
 use yii\db\Connection;
 
-use function is_string;
-
 $db = Instance::ensure('db', Connection::class);   // not \yii\db\Connection::class
-if (is_string($value)) {                           // not \is_string($value)
+if (is_string($value)) {                           // not \is_string($value), nor `use function is_string;`
 ```
 
 When a short name clashes, import it with an alias instead of qualifying it. A base class you extend is `Yii<Name>` (`use yii\rest\Controller as YiiController;`), and other clashes get a name that says what they are (`use yii\web\User as WebUser;`). The one namespace alias is `use OpenApi\Spec as OAS;` for the spec attributes (`#[OAS\Property(...)]`), whose names (`Response`, `Schema`, `Parameter`) clash with Yii's.
-
-`use function` keeps the speed of the old `\strlen()` form: PHP compiles imported built-ins to the same opcodes.
 
 ### A2. No unneeded braces in interpolated strings (tool)
 
@@ -118,6 +114,6 @@ Never write `"${name}"` (deprecated since PHP 8.2). `App/no_unneeded_string_brac
 
 ## The tools
 
-- `backend/.php-cs-fixer.dist.php`: PER-CS plus the rules marked (tool) above, and the custom `App/no_unneeded_string_braces`.
+- `backend/.php-cs-fixer.dist.php`: PER-CS plus the rules marked (tool) above, and the template's own `App/no_global_function_imports` (deletes `use function`/`use const` for global names) and `App/no_unneeded_string_braces`.
 - `backend/phpstan.neon`: level 8, phpstan-strict-rules (minus dynamic static calls, short ternaries and Yii's loose signatures), and phpstan-disallowed-calls (its dangerous, execution, insecure and loose lists, and `unserialize()`). A call that's genuinely needed gets `// @phpstan-ignore <identifier> (why)` on its line, or an `ignoreErrors` entry with a path.
 - `backend/rector.php`: the PHP version's sets, dead code, code quality, type declarations.

@@ -9,8 +9,6 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
 
-use function dirname;
-
 /**
  * Every message the code translates (Yii::t('app', ...) and Yii::t('app/error', ...)) has its
  * pt-BR translation, and no translation is left over.

@@ -10,8 +10,6 @@ use yii\base\Model;
 use yii\data\Pagination;
 use yii\rest\Serializer as YiiSerializer;
 
-use function array_key_exists;
-
 /**
  * Lists as `{ items, total, _meta: { totalCount, pageCount, currentPage, perPage } }`, without
  * HATEOAS links, and a model's validation errors as `{ errors: { field: [messages] } }` (which

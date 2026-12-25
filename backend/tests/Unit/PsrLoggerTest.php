@@ -10,8 +10,6 @@ use stdClass;
 use Yii;
 use yii\log\Logger;
 
-use function array_slice;
-
 final class PsrLoggerTest extends Unit
 {
     public function testForwardsToYiiUnderItsCategory(): void

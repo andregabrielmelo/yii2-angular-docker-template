@@ -13,8 +13,6 @@ use yii\db\Connection;
 use yii\di\Instance;
 use yii\web\Response;
 
-use function in_array;
-
 /**
  * Endpoints that belong to no resource: the health check that Compose and the deployment probe.
  */

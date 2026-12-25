@@ -7,8 +7,6 @@ namespace app\core\db;
 use yii\db\ColumnSchemaBuilder;
 use yii\db\Migration as YiiMigration;
 
-use function sprintf;
-
 /**
  * Base class of the app's migrations, with the column types and sets the core ActiveRecord's
  * conventions expect (see its column table).

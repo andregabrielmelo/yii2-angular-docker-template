@@ -17,8 +17,6 @@ use yii\web\Request;
 use yii\web\Response;
 use yii\web\UnprocessableEntityHttpException;
 
-use function is_array;
-
 /**
  * `POST /<resource>/{id}/clone`: copies the record with its CloneableBehavior and answers 201
  * with the copy and its Location. The body's attributes (safe in $scenario) are set on the copy,

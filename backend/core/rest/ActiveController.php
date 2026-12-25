@@ -23,8 +23,6 @@ use yii\web\NotFoundHttpException;
 use yii\web\Request;
 use yii\web\User;
 
-use function count;
-
 /**
  * CRUD endpoints for one model: index (paginated, sorted, searchable), view, create, update and
  * delete (soft, when the table supports it).

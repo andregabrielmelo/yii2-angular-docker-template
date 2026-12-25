@@ -11,11 +11,6 @@ use yii\web\Controller;
 use yii\web\Request;
 use yii\web\UrlManager;
 
-use function dirname;
-use function in_array;
-use function is_array;
-use function is_string;
-
 /**
  * openapi/openapi.json and the API agree: every operation it lists reaches an action, and every
  * action of the API's controllers is listed. (`composer check` checks the file is up to date.)

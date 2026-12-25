@@ -11,8 +11,6 @@ use app\domain\users\User;
 use app\domain\users\UserStatus;
 use yii\db\Query;
 
-use function is_string;
-
 /**
  * The users list: `q` searches name and email; filters `status` and `role`.
  *

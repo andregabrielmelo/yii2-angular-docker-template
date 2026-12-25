@@ -8,8 +8,6 @@ use Yii;
 use yii\base\Component;
 use yii\web\Application as WebApplication;
 
-use function is_string;
-
 /**
  * The id that ties together a request's log lines and its response (the X-Request-ID header,
  * the `requestId` of a problem). An id sent by the client or a proxy is kept when it looks like

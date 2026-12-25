@@ -8,8 +8,6 @@ use LogicException;
 use yii\di\Instance;
 use yii\rbac\DbManager;
 
-use function in_array;
-
 /**
  * Roles and permissions in the RBAC tables (yii\rbac\DbManager), kept in step with the Role
  * and Permission enums.

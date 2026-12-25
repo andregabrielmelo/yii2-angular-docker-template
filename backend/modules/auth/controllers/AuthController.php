@@ -30,9 +30,6 @@ use yii\web\Request;
 use yii\web\Response;
 use yii\web\User as WebUser;
 
-use function is_array;
-use function is_string;
-
 /**
  * Sign-up, sign-in and the password flows.
  *

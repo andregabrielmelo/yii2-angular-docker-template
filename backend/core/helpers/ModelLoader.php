@@ -9,9 +9,6 @@ use yii\base\Model;
 use yii\db\BaseActiveRecord;
 use yii\web\BadRequestHttpException;
 
-use function array_key_exists;
-use function is_array;
-
 /**
  * Builds models from nested request data, for endpoints that save a record with its children
  * in one request (an order and its lines):

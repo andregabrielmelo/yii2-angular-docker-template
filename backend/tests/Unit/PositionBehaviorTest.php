@@ -13,8 +13,6 @@ use yii\db\ActiveRecord as YiiActiveRecord;
 use yii\db\IntegrityException;
 use yii\db\Query;
 
-use function count;
-
 final class PositionBehaviorTest extends Unit
 {
     protected UnitTester $tester;

@@ -9,8 +9,6 @@ use Yii;
 use yii\console\Controller;
 use yii\console\ExitCode;
 
-use function dirname;
-
 /**
  * The OpenAPI description (backend/openapi/openapi.json), built from the attributes on the
  * API's controllers and models.

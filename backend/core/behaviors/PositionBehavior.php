@@ -11,8 +11,6 @@ use yii\db\AfterSaveEvent;
 use yii\db\BaseActiveRecord;
 use yii\db\Expression;
 
-use function array_key_exists;
-
 /**
  * Keeps an integer column as a 1..n order within each group of rows (the steps of one
  * checklist), after yii2tech/ar-position.

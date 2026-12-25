@@ -14,8 +14,6 @@ use yii\di\Instance;
 use yii\web\Request;
 use yii\web\User as WebUser;
 
-use function is_array;
-
 /**
  * The signed-in user's own account: GET /api/users/me (profile, role and permissions, what the
  * frontend loads after signing in) and PATCH /api/users/me (name).

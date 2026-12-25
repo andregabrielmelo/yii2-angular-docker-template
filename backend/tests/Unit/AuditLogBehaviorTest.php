@@ -11,8 +11,6 @@ use tests\Support\App\TestTag;
 use tests\Support\UnitTester;
 use yii\db\Query;
 
-use function is_string;
-
 final class AuditLogBehaviorTest extends Unit
 {
     protected UnitTester $tester;

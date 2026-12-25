@@ -71,7 +71,7 @@ When two designs both work, choose the simpler one and say which principle decid
 
 - LF line endings everywhere; four-space indents in PHP, two elsewhere.
 - PHP: PER-CS (PHP-CS-Fixer), PHPStan level 8 with strict rules and disallowed calls, Rector. TypeScript: Prettier, ESLint strictTypeChecked.
-- PHP imports every class, function and constant (`use function is_string;`) and writes the short name: no leading `\`, no namespace paths. A clashing name gets an alias (`use yii\rest\Controller as YiiController;`).
+- PHP imports every class and writes the short name, never a namespace path. A clashing name gets an alias (`use yii\rest\Controller as YiiController;`). Global functions and constants are called plainly: `is_string()`, never `\is_string()` or `use function is_string;`.
 - PHP strings interpolate without unneeded braces: `"role $name"`, `"$user->id"`; braces only for `{$row['id']}`, `{$a->b->c}`, calls, or a name character right after (`"{$count}th"`). `composer cs:fix` does both.
 - Comments say why, not what. Doc comments on classes say what they're for.
 
