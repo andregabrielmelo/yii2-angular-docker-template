@@ -8,9 +8,9 @@ use RuntimeException;
 use yii\base\InvalidConfigException;
 
 /**
- * Builds the API's description. The console's openapi/export and openapi/check and the
- * development docs at /api/docs depend on this, not on a library; config/common.php binds it
- * to OpenApiSpecificationBuilder.
+ * Builds the API's description. The console's openapi/export and openapi/check depend on this,
+ * not on a library; config/common.php binds it to OpenApiSpecificationBuilder. (/api/docs serves
+ * the file openapi/export writes, not a live build: ADR 020.)
  */
 interface SpecificationBuilderInterface
 {

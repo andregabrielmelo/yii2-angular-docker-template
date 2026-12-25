@@ -12,6 +12,10 @@ use yii\rest\UrlRule;
 return [
     'GET,HEAD api/health-check' => 'site/health-check',
 
+    // The API reference (Scalar) and the description it reads, openapi/openapi.json (ADR 020).
+    'GET,HEAD api/docs' => 'docs/index',
+    'GET,HEAD api/docs/openapi.json' => 'docs/spec',
+
     'POST api/auth/<action:(register|confirm-email|resend-confirmation|login|refresh|logout|forgot-password|reset-password|change-password)>' => 'auth/auth/<action>',
 
     'GET,HEAD api/users/me' => 'users/me/view',
