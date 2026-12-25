@@ -50,11 +50,11 @@ Set the new tags in `.env`, then `pull` and `up -d --wait` again. `migrate` runs
 ## Day to day
 
 ```bash
-docker compose -f compose.prod.yaml --env-file .env logs -f api      # JSON lines: one per request, plus errors
+docker compose -f compose.prod.yaml --env-file .env exec api sh -c 'tail -f runtime/logs/request/*_app.log'   # one line per request (error/, warning/ too; the logs volume)
 docker compose -f compose.prod.yaml --env-file .env run --rm api ./yii token/prune   # drop expired refresh tokens (a daily cron)
 docker compose -f compose.prod.yaml --env-file .env exec db pg_dump -U app app | gzip > app-$(date +%F).sql.gz   # a backup
 ```
 
 ## Checking the stack
 
-`scripts/smoke-test.sh` (from the repository root) builds both images, starts this stack under the `app-smoke` project with throwaway secrets on port 18090, and checks the app, a deep link, the headers, the cache, signing in (and the refresh cookie's attributes) and an authenticated request, then removes it. `--keep` leaves it running.
+`scripts/smoke-test.sh` (from the repository root) builds both images, starts this stack under the `app-smoke` project with throwaway secrets on port 18090, and checks the app, a deep link, the headers, the cache, the API reference, signing in (and the refresh cookie's attributes) and an authenticated request, then removes it. `--keep` leaves it running.

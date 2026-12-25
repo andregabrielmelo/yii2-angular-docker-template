@@ -482,7 +482,7 @@ final class ProjectsController extends ActiveController
 docker compose exec api composer openapi
 ```
 
-`OpenApiTest` fails when an action has no operation or an operation reaches no action, and `composer check` fails when `openapi.json` is stale. In development the reference is at <http://localhost:8080/api/docs>.
+`OpenApiTest` fails when an action has no operation or an operation reaches no action, and `composer check` fails when `openapi.json` is stale. The reference is at <http://localhost:8080/api/docs> (live from the code in development; production serves the committed file).
 
 ## 6. The API's tests
 
