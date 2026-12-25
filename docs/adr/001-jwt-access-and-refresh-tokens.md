@@ -1,6 +1,6 @@
 # 001. JWT access tokens in memory, rotating refresh tokens in a cookie
 
-Status: Accepted (2026-12-14)
+Status: Accepted (2026-12-14); the library superseded by [023](023-firebase-php-jwt.md)
 
 ## Context
 
@@ -8,7 +8,7 @@ The API serves an Angular app and, now and then, scripts and other clients. The 
 
 ## Decision
 
-- **Access token:** a JWT signed HS256 with `JWT_SECRET`, valid 15 minutes, with claims `sub` (the user), `tv` (the user's `token_version`), `iat`, `exp`, `jti`, `iss` and `aud`, and 30 seconds of leeway for clock drift. The Angular app keeps it in memory only (a signal in `AuthService`) and sends it as `Authorization: Bearer`. Library: `bizley/jwt` over `lcobucci/jwt`.
+- **Access token:** a JWT signed HS256 with `JWT_SECRET`, valid 15 minutes, with claims `sub` (the user), `tv` (the user's `token_version`), `iat`, `exp`, `jti`, `iss` and `aud`, and 30 seconds of leeway for clock drift. The Angular app keeps it in memory only (a signal in `AuthService`) and sends it as `Authorization: Bearer`. Library: `firebase/php-jwt` ([023](023-firebase-php-jwt.md); it was `bizley/jwt` over `lcobucci/jwt`).
 - **Refresh token:** an opaque random value in an HttpOnly, `Secure`, `SameSite=Strict` cookie with `Path=/api/auth`, stored only as a hash. It lasts 14 days from its last use and 30 days at most. Every refresh rotates it; a rotated token presented again after a 30-second grace window (two tabs refreshing at once) revokes its whole family.
 - **Revocation:** logout revokes the family. Setting a password, disabling or deleting a user bumps `token_version`, which fails every outstanding access token on its next request and revokes every refresh token.
 - `refresh` and `logout` only accept a JSON body, which a cross-site form can't send.

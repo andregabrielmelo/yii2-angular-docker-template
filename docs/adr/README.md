@@ -4,7 +4,7 @@ Each record is one decision: the situation, what was decided, and what follows f
 
 | # | Decision | Status |
 | --- | --- | --- |
-| [001](001-jwt-access-and-refresh-tokens.md) | JWT access tokens in memory, rotating refresh tokens in a cookie | Accepted |
+| [001](001-jwt-access-and-refresh-tokens.md) | JWT access tokens in memory, rotating refresh tokens in a cookie | Accepted; library superseded by 023 |
 | [002](002-one-origin-no-cors.md) | One origin for the app and the API, no CORS | Accepted |
 | [003](003-problem-details-errors.md) | Errors as RFC 9457 problem details, validation as 422 | Accepted; codes narrowed by 019 |
 | [004](004-postgresql.md) | PostgreSQL | Accepted |
@@ -27,5 +27,6 @@ Each record is one decision: the situation, what was decided, and what follows f
 | [020](020-required-environment-variables.md) | Every environment variable is required, and the entry points load `backend/.env` | Accepted |
 | [021](021-log-files-on-a-volume.md) | Log files only, on a volume in production | Accepted |
 | [022](022-api-reference-in-production.md) | The API reference in production too | Accepted |
+| [023](023-firebase-php-jwt.md) | firebase/php-jwt for access tokens | Accepted |
 
 A new record copies the shape of these (Status, Context, Decision, Consequences), takes the next number, and is added to this table.
