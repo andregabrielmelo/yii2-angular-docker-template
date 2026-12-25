@@ -18,7 +18,7 @@ It comes with what most projects need before their first feature:
 
 | Service | What it is | Address |
 | --- | --- | --- |
-| `frontend` | The Angular dev server; passes `/api` to nginx | <http://localhost:4200>. Sign in as `admin@example.com` / `admin12345` |
+| `frontend` | The Angular dev server; passes `/api` to nginx | <http://localhost:4200>. Register an account; the database starts empty |
 | `nginx` + `api` | The Yii2 API (PHP 8.5, FPM) behind nginx | <http://localhost:8080/api/health-check>; API reference at <http://localhost:8080/api/docs>, debug panel at <http://localhost:8080/debug> |
 | `db` | PostgreSQL 18, with `app` and `app_test` databases | `localhost:5432` (user and password `app`) |
 | `mailpit` | Catches outgoing email | SMTP `localhost:1025`, inbox at <http://localhost:8025> |
@@ -34,10 +34,10 @@ docker compose ps      # db should be "healthy"
 curl http://localhost:8080/api/health-check   # {"status":"ok","checks":{"db":"ok"}}
 ```
 
-The first start takes a little longer: the API container installs its Composer packages into `backend/vendor/`, applies the migrations, and creates the development admin (`ADMIN_EMAIL`, `ADMIN_PASSWORD`); the frontend container installs its npm packages (into a volume) and compiles the app. Then open <http://localhost:4200>. Emails (confirm your address, reset your password) arrive in Mailpit, with links back to the app.
+The first start takes a little longer: the API container installs its Composer packages into `backend/vendor/`, and applies the migrations; the frontend container installs its npm packages (into a volume) and compiles the app. Then open <http://localhost:4200>. Emails (confirm your address, reset your password) arrive in Mailpit, with links back to the app.
 
 ```bash
-curl -s -H 'Content-Type: application/json' -d '{"email":"admin@example.com","password":"admin12345"}' \
+curl -s -H 'Content-Type: application/json' -d '{"email":"you@example.com","password":"your-password"}' \
   http://localhost:8080/api/auth/login          # {"access_token": "...", "token_type": "Bearer", "expires_in": 900}
 curl -s -H "Authorization: Bearer <access_token>" http://localhost:8080/api/users/me
 ```
