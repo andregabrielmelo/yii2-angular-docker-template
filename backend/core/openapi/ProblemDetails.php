@@ -4,30 +4,27 @@ declare(strict_types=1);
 
 namespace app\core\openapi;
 
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 
 /**
  * The body of every error response (app\\core\\web\\ResponseHandler).
  */
-#[OA\Schema(
-    schema: 'ProblemDetails',
+#[OAS\Schema(
     description: 'RFC 9457 problem details: every error response.',
-    required: ['type', 'title', 'status', 'detail', 'code', 'requestId'],
+    type: 'object',
     properties: [
-        new OA\Property(property: 'type', type: 'string', example: 'about:blank'),
-        new OA\Property(property: 'title', type: 'string', example: 'Unprocessable entity'),
-        new OA\Property(property: 'status', type: 'integer', example: 422),
-        new OA\Property(property: 'detail', description: 'For people: translated, safe to show.', type: 'string', example: 'The data is invalid.'),
-        new OA\Property(property: 'code', description: 'For programs: validation_failed, not_found, invalid_credentials...', type: 'string', example: 'validation_failed'),
-        new OA\Property(property: 'requestId', description: 'The X-Request-ID of the request, also in the logs.', type: 'string'),
-        new OA\Property(
+        new OAS\Property(property: 'type', schema: new OAS\Schema(type: 'string', example: 'about:blank')),
+        new OAS\Property(property: 'title', schema: new OAS\Schema(type: 'string', example: 'Unprocessable entity')),
+        new OAS\Property(property: 'status', schema: new OAS\Schema(type: 'integer', example: 422)),
+        new OAS\Property(property: 'detail', schema: new OAS\Schema(description: 'For people: translated, safe to show.', type: 'string', example: 'The data is invalid.')),
+        new OAS\Property(property: 'code', schema: new OAS\Schema(description: 'For programs: validation_failed, not_found, invalid_credentials...', type: 'string', example: 'validation_failed')),
+        new OAS\Property(property: 'requestId', schema: new OAS\Schema(description: 'The X-Request-ID of the request, also in the logs.', type: 'string')),
+        new OAS\Property(
             property: 'errors',
-            description: 'Messages for each invalid field (422 only).',
-            type: 'object',
-            example: ['email' => ['Email is not a valid email address.']],
-            additionalProperties: new OA\AdditionalProperties(type: 'array', items: new OA\Items(type: 'string')),
+            schema: new OAS\Schema(description: 'Messages for each invalid field (422 only).', type: 'object', additionalProperties: new OAS\Schema\AdditionalProperties(type: 'array', items: new OAS\Schema\Items(type: 'string')), example: ['email' => ['Email is not a valid email address.']]),
         ),
     ],
-    type: 'object',
+    required: ['type', 'title', 'status', 'detail', 'code', 'requestId'],
+    component: 'ProblemDetails',
 )]
 final class ProblemDetails {}

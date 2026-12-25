@@ -23,7 +23,7 @@ use app\modules\auth\requests\LoginRequest;
 use app\modules\auth\requests\RegisterRequest;
 use app\modules\auth\requests\ResetPasswordRequest;
 use app\modules\auth\requests\TokenRequest;
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 use Override;
 use yii\di\Instance;
 use yii\web\Request;
@@ -82,19 +82,19 @@ final class AuthController extends Controller
         return array_fill_keys([...$this->noAuthActions, 'change-password'], ['POST']);
     }
 
-    #[OA\Post(
+    #[OAS\Operation\Post(
         path: '/api/auth/register',
         operationId: 'register',
-        description: 'The user is inactive until they follow the link emailed to them.',
         summary: 'Create an account',
-        security: [],
-        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/RegisterRequest')),
+        description: 'The user is inactive until they follow the link emailed to them.',
         tags: ['auth'],
+        requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(ref: '#/components/schemas/RegisterRequest')),
         responses: [
-            new OA\Response(response: 202, description: 'Created; the confirmation email is on its way.'),
-            new OA\Response(ref: Components::VALIDATION_FAILED, response: 422),
-            new OA\Response(ref: Components::TOO_MANY_REQUESTS, response: 429),
+            new OAS\Response(response: 202, description: 'Created; the confirmation email is on its way.'),
+            new OAS\Response(response: 422, ref: Components::VALIDATION_FAILED),
+            new OAS\Response(response: 429, ref: Components::TOO_MANY_REQUESTS),
         ],
+        security: [],
     )]
     public function actionRegister(): void
     {
@@ -104,19 +104,19 @@ final class AuthController extends Controller
         $this->response()->setStatusCode(202);
     }
 
-    #[OA\Post(
+    #[OAS\Operation\Post(
         path: '/api/auth/confirm-email',
         operationId: 'confirmEmail',
         summary: 'Confirm an email address',
-        security: [],
-        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/TokenRequest')),
         tags: ['auth'],
+        requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(ref: '#/components/schemas/TokenRequest')),
         responses: [
-            new OA\Response(response: 204, description: 'The account is active.'),
-            new OA\Response(ref: Components::BAD_REQUEST, response: 400),
-            new OA\Response(ref: Components::VALIDATION_FAILED, response: 422),
-            new OA\Response(ref: Components::TOO_MANY_REQUESTS, response: 429),
+            new OAS\Response(response: 204, description: 'The account is active.'),
+            new OAS\Response(response: 400, ref: Components::BAD_REQUEST),
+            new OAS\Response(response: 422, ref: Components::VALIDATION_FAILED),
+            new OAS\Response(response: 429, ref: Components::TOO_MANY_REQUESTS),
         ],
+        security: [],
     )]
     public function actionConfirmEmail(): void
     {
@@ -125,19 +125,19 @@ final class AuthController extends Controller
         $this->response()->setStatusCode(204);
     }
 
-    #[OA\Post(
+    #[OAS\Operation\Post(
         path: '/api/auth/resend-confirmation',
         operationId: 'resendConfirmation',
-        description: 'Always 202: it does not tell whether the address has an account.',
         summary: 'Send the confirmation link again',
-        security: [],
-        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/EmailRequest')),
+        description: 'Always 202: it does not tell whether the address has an account.',
         tags: ['auth'],
+        requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(ref: '#/components/schemas/EmailRequest')),
         responses: [
-            new OA\Response(response: 202, description: 'Sent, if there is an unconfirmed account.'),
-            new OA\Response(ref: Components::VALIDATION_FAILED, response: 422),
-            new OA\Response(ref: Components::TOO_MANY_REQUESTS, response: 429),
+            new OAS\Response(response: 202, description: 'Sent, if there is an unconfirmed account.'),
+            new OAS\Response(response: 422, ref: Components::VALIDATION_FAILED),
+            new OAS\Response(response: 429, ref: Components::TOO_MANY_REQUESTS),
         ],
+        security: [],
     )]
     public function actionResendConfirmation(): void
     {
@@ -149,21 +149,21 @@ final class AuthController extends Controller
     /**
      * @return array<string, mixed>
      */
-    #[OA\Post(
+    #[OAS\Operation\Post(
         path: '/api/auth/login',
         operationId: 'login',
-        description: 'Returns an access token and sets the refresh token cookie (HttpOnly, path /api/auth). 403 with code email_not_confirmed or account_disabled after a correct password.',
         summary: 'Sign in',
-        security: [],
-        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/LoginRequest')),
+        description: 'Returns an access token and sets the refresh token cookie (HttpOnly, path /api/auth). 403 with code email_not_confirmed or account_disabled after a correct password.',
         tags: ['auth'],
+        requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(ref: '#/components/schemas/LoginRequest')),
         responses: [
-            new OA\Response(response: 200, description: 'Signed in.', content: new OA\JsonContent(ref: '#/components/schemas/AccessTokenResponse')),
-            new OA\Response(ref: Components::UNAUTHORIZED, response: 401),
-            new OA\Response(ref: Components::FORBIDDEN, response: 403),
-            new OA\Response(ref: Components::VALIDATION_FAILED, response: 422),
-            new OA\Response(ref: Components::TOO_MANY_REQUESTS, response: 429),
+            new OAS\Response(response: 200, description: 'Signed in.', content: new OAS\MediaType\Json(ref: '#/components/schemas/AccessTokenResponse')),
+            new OAS\Response(response: 401, ref: Components::UNAUTHORIZED),
+            new OAS\Response(response: 403, ref: Components::FORBIDDEN),
+            new OAS\Response(response: 422, ref: Components::VALIDATION_FAILED),
+            new OAS\Response(response: 429, ref: Components::TOO_MANY_REQUESTS),
         ],
+        security: [],
     )]
     public function actionLogin(): array
     {
@@ -176,19 +176,19 @@ final class AuthController extends Controller
     /**
      * @return array<string, mixed>
      */
-    #[OA\Post(
+    #[OAS\Operation\Post(
         path: '/api/auth/refresh',
         operationId: 'refresh',
-        description: 'Trades the refresh token (cookie, or body for cli clients) for a new access token and rotates it. The body must be JSON.',
         summary: 'Get a new access token',
-        security: [],
-        requestBody: new OA\RequestBody(required: false, content: new OA\JsonContent(ref: '#/components/schemas/RefreshRequest')),
+        description: 'Trades the refresh token (cookie, or body for cli clients) for a new access token and rotates it. The body must be JSON.',
         tags: ['auth'],
+        requestBody: new OAS\RequestBody(required: false, content: new OAS\MediaType\Json(ref: '#/components/schemas/RefreshRequest')),
         responses: [
-            new OA\Response(response: 200, description: 'New tokens.', content: new OA\JsonContent(ref: '#/components/schemas/AccessTokenResponse')),
-            new OA\Response(ref: Components::UNAUTHORIZED, response: 401),
-            new OA\Response(ref: Components::UNSUPPORTED_MEDIA_TYPE, response: 415),
+            new OAS\Response(response: 200, description: 'New tokens.', content: new OAS\MediaType\Json(ref: '#/components/schemas/AccessTokenResponse')),
+            new OAS\Response(response: 401, ref: Components::UNAUTHORIZED),
+            new OAS\Response(response: 415, ref: Components::UNSUPPORTED_MEDIA_TYPE),
         ],
+        security: [],
     )]
     public function actionRefresh(): array
     {
@@ -215,18 +215,18 @@ final class AuthController extends Controller
         return $result;
     }
 
-    #[OA\Post(
+    #[OAS\Operation\Post(
         path: '/api/auth/logout',
         operationId: 'logout',
-        description: 'Revokes the session and clears the cookie. The body must be JSON.',
         summary: 'Sign out',
-        security: [],
-        requestBody: new OA\RequestBody(required: false, content: new OA\JsonContent(ref: '#/components/schemas/RefreshRequest')),
+        description: 'Revokes the session and clears the cookie. The body must be JSON.',
         tags: ['auth'],
+        requestBody: new OAS\RequestBody(required: false, content: new OAS\MediaType\Json(ref: '#/components/schemas/RefreshRequest')),
         responses: [
-            new OA\Response(response: 204, description: 'Signed out.'),
-            new OA\Response(ref: Components::UNSUPPORTED_MEDIA_TYPE, response: 415),
+            new OAS\Response(response: 204, description: 'Signed out.'),
+            new OAS\Response(response: 415, ref: Components::UNSUPPORTED_MEDIA_TYPE),
         ],
+        security: [],
     )]
     public function actionLogout(): void
     {
@@ -239,19 +239,19 @@ final class AuthController extends Controller
         $this->response()->setStatusCode(204);
     }
 
-    #[OA\Post(
+    #[OAS\Operation\Post(
         path: '/api/auth/forgot-password',
         operationId: 'forgotPassword',
-        description: 'Always 202: it does not tell whether the address has an account.',
         summary: 'Email a password reset link',
-        security: [],
-        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/EmailRequest')),
+        description: 'Always 202: it does not tell whether the address has an account.',
         tags: ['auth'],
+        requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(ref: '#/components/schemas/EmailRequest')),
         responses: [
-            new OA\Response(response: 202, description: 'Sent, if there is an account.'),
-            new OA\Response(ref: Components::VALIDATION_FAILED, response: 422),
-            new OA\Response(ref: Components::TOO_MANY_REQUESTS, response: 429),
+            new OAS\Response(response: 202, description: 'Sent, if there is an account.'),
+            new OAS\Response(response: 422, ref: Components::VALIDATION_FAILED),
+            new OAS\Response(response: 429, ref: Components::TOO_MANY_REQUESTS),
         ],
+        security: [],
     )]
     public function actionForgotPassword(): void
     {
@@ -260,20 +260,20 @@ final class AuthController extends Controller
         $this->response()->setStatusCode(202);
     }
 
-    #[OA\Post(
+    #[OAS\Operation\Post(
         path: '/api/auth/reset-password',
         operationId: 'resetPassword',
-        description: 'Ends every session of the user.',
         summary: 'Set a new password from an email link',
-        security: [],
-        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/ResetPasswordRequest')),
+        description: 'Ends every session of the user.',
         tags: ['auth'],
+        requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(ref: '#/components/schemas/ResetPasswordRequest')),
         responses: [
-            new OA\Response(response: 204, description: 'Password changed; sign in again.'),
-            new OA\Response(ref: Components::BAD_REQUEST, response: 400),
-            new OA\Response(ref: Components::VALIDATION_FAILED, response: 422),
-            new OA\Response(ref: Components::TOO_MANY_REQUESTS, response: 429),
+            new OAS\Response(response: 204, description: 'Password changed; sign in again.'),
+            new OAS\Response(response: 400, ref: Components::BAD_REQUEST),
+            new OAS\Response(response: 422, ref: Components::VALIDATION_FAILED),
+            new OAS\Response(response: 429, ref: Components::TOO_MANY_REQUESTS),
         ],
+        security: [],
     )]
     public function actionResetPassword(): void
     {
@@ -287,17 +287,17 @@ final class AuthController extends Controller
      *
      * @return array<string, mixed>
      */
-    #[OA\Post(
+    #[OAS\Operation\Post(
         path: '/api/auth/change-password',
         operationId: 'changePassword',
-        description: 'Ends every other session and returns new tokens for this client.',
         summary: 'Change the password',
-        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/ChangePasswordRequest')),
+        description: 'Ends every other session and returns new tokens for this client.',
         tags: ['auth'],
+        requestBody: new OAS\RequestBody(required: true, content: new OAS\MediaType\Json(ref: '#/components/schemas/ChangePasswordRequest')),
         responses: [
-            new OA\Response(response: 200, description: 'Password changed; new tokens.', content: new OA\JsonContent(ref: '#/components/schemas/AccessTokenResponse')),
-            new OA\Response(ref: Components::UNAUTHORIZED, response: 401),
-            new OA\Response(ref: Components::VALIDATION_FAILED, response: 422),
+            new OAS\Response(response: 200, description: 'Password changed; new tokens.', content: new OAS\MediaType\Json(ref: '#/components/schemas/AccessTokenResponse')),
+            new OAS\Response(response: 401, ref: Components::UNAUTHORIZED),
+            new OAS\Response(response: 422, ref: Components::VALIDATION_FAILED),
         ],
     )]
     public function actionChangePassword(): array

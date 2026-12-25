@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace app\controllers;
 
 use app\core\rest\Controller;
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 use Override;
 use Throwable;
 use Yii;
@@ -16,14 +16,14 @@ use yii\web\Response;
 /**
  * Endpoints that belong to no resource: the health check that Compose and the deployment probe.
  */
-#[OA\Schema(
-    schema: 'HealthStatus',
-    required: ['status', 'checks'],
-    properties: [
-        new OA\Property(property: 'status', type: 'string', enum: ['ok', 'unavailable']),
-        new OA\Property(property: 'checks', type: 'object', example: ['db' => 'ok'], additionalProperties: new OA\AdditionalProperties(type: 'string', enum: ['ok', 'failing'])),
-    ],
+#[OAS\Schema(
     type: 'object',
+    properties: [
+        new OAS\Property(property: 'status', schema: new OAS\Schema(type: 'string', enum: ['ok', 'unavailable'])),
+        new OAS\Property(property: 'checks', schema: new OAS\Schema(type: 'object', additionalProperties: new OAS\Schema\AdditionalProperties(type: 'string', enum: ['ok', 'failing']), example: ['db' => 'ok'])),
+    ],
+    required: ['status', 'checks'],
+    component: 'HealthStatus',
 )]
 final class SiteController extends Controller
 {
@@ -36,17 +36,17 @@ final class SiteController extends Controller
      *
      * @return array{status: string, checks: array<string, string>}
      */
-    #[OA\Get(
+    #[OAS\Operation\Get(
         path: '/api/health-check',
         operationId: 'healthCheck',
-        description: 'For load balancers and Compose healthchecks: 503 when the database is unreachable.',
         summary: 'Health',
-        security: [],
+        description: 'For load balancers and Compose healthchecks: 503 when the database is unreachable.',
         tags: ['system'],
         responses: [
-            new OA\Response(response: 200, description: 'Healthy.', content: new OA\JsonContent(ref: '#/components/schemas/HealthStatus')),
-            new OA\Response(response: 503, description: 'Unhealthy.', content: new OA\JsonContent(ref: '#/components/schemas/HealthStatus')),
+            new OAS\Response(response: 200, description: 'Healthy.', content: new OAS\MediaType\Json(ref: '#/components/schemas/HealthStatus')),
+            new OAS\Response(response: 503, description: 'Unhealthy.', content: new OAS\MediaType\Json(ref: '#/components/schemas/HealthStatus')),
         ],
+        security: [],
     )]
     public function actionHealthCheck(): array
     {

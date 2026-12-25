@@ -15,3 +15,7 @@ Every endpoint is described with swagger-php attributes, next to the code. `comp
 - A change to the API shows up in review as a diff of `openapi.json`, and a breaking one as a compile error in the frontend.
 - The description is browsable in development at `/api/docs` (Scalar).
 - swagger-php is a development dependency: the production image doesn't carry it.
+
+## Amendment (2026-12-25)
+
+swagger-php 7 deprecates its classic attributes (`OpenApi\Attributes`) and `OpenApi\Generator`, both removed in 8.0. The template uses the spec attributes (`OpenApi\Spec`) and `OpenApi\Builder`, migrated with the Rector set swagger-php ships (`rector/set/classic-to-spec.php`). The builder leaves out the `Docblocks` augmenter, so descriptions come only from the attributes: the docblocks are written for PHP readers and name internal classes.

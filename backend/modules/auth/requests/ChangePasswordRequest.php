@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace app\modules\auth\requests;
 
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 use yii\base\Model;
 
-#[OA\Schema(required: ['current_password', 'password'], type: 'object')]
+#[OAS\Schema(type: 'object', required: ['current_password', 'password'])]
 final class ChangePasswordRequest extends Model
 {
-    #[OA\Property(type: 'string', format: 'password')]
+    #[OAS\Property(schema: new OAS\Schema(type: 'string', format: 'password'))]
     public mixed $current_password = null;
-    #[OA\Property(type: 'string', format: 'password', maxLength: 72, minLength: 8)]
+    #[OAS\Property(schema: new OAS\Schema(type: 'string', format: 'password', minLength: 8, maxLength: 72))]
     public mixed $password = null;
-    #[OA\Property(description: 'cli: return the refresh token in the body instead of a cookie.', type: 'string', enum: ['cli'])]
+    #[OAS\Property(schema: new OAS\Schema(description: 'cli: return the refresh token in the body instead of a cookie.', type: 'string', enum: ['cli']))]
     public mixed $client = null;
 
     public function rules(): array

@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace app\modules\auth\requests;
 
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 use yii\base\Model;
 
-#[OA\Schema(required: ['name', 'email', 'password'], type: 'object')]
+#[OAS\Schema(type: 'object', required: ['name', 'email', 'password'])]
 final class RegisterRequest extends Model
 {
-    #[OA\Property(type: 'string')]
+    #[OAS\Property(schema: new OAS\Schema(type: 'string'))]
     public mixed $name = null;
-    #[OA\Property(type: 'string', format: 'email')]
+    #[OAS\Property(schema: new OAS\Schema(type: 'string', format: 'email'))]
     public mixed $email = null;
-    #[OA\Property(type: 'string', format: 'password', maxLength: 72, minLength: 8)]
+    #[OAS\Property(schema: new OAS\Schema(type: 'string', format: 'password', minLength: 8, maxLength: 72))]
     public mixed $password = null;
 
     public function rules(): array

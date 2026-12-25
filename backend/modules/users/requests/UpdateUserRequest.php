@@ -6,21 +6,21 @@ namespace app\modules\users\requests;
 
 use app\domain\users\Role;
 use app\domain\users\UserStatus;
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 
 /**
  * PUT/PATCH /api/users/{id}: any of these. A password ends the user's sessions, as does
  * status `disabled`.
  */
-#[OA\Schema(
-    properties: [
-        new OA\Property(property: 'name', type: 'string', maxLength: 100),
-        new OA\Property(property: 'email', type: 'string', format: 'email', maxLength: 255),
-        new OA\Property(property: 'password', type: 'string', format: 'password', maxLength: 72, minLength: 8),
-        new OA\Property(property: 'status', type: 'string', enum: UserStatus::class),
-        new OA\Property(property: 'role', type: 'string', enum: Role::class),
-        new OA\Property(property: 'version', description: 'The version read: a stale one is a 409.', type: 'integer'),
-    ],
+#[OAS\Schema(
     type: 'object',
+    properties: [
+        new OAS\Property(property: 'name', schema: new OAS\Schema(type: 'string', maxLength: 100)),
+        new OAS\Property(property: 'email', schema: new OAS\Schema(type: 'string', format: 'email', maxLength: 255)),
+        new OAS\Property(property: 'password', schema: new OAS\Schema(type: 'string', format: 'password', minLength: 8, maxLength: 72)),
+        new OAS\Property(property: 'status', schema: new OAS\Schema(type: 'string', enum: [UserStatus::class])),
+        new OAS\Property(property: 'role', schema: new OAS\Schema(type: 'string', enum: [Role::class])),
+        new OAS\Property(property: 'version', schema: new OAS\Schema(description: 'The version read: a stale one is a 409.', type: 'integer')),
+    ],
 )]
 final class UpdateUserRequest {}

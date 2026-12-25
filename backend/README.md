@@ -119,11 +119,13 @@ Users have one role (`app\domain\users\Role`: `admin`, `user`), each a set of pe
 
 ### OpenAPI
 
-`openapi/openapi.json` describes every endpoint. It is generated from [swagger-php](https://zircote.github.io/swagger-php/) attributes and committed, so a change to the API shows up in review, and the frontend generates its types from it:
+`openapi/openapi.json` describes every endpoint. It is generated from [swagger-php](https://zircote.github.io/swagger-php/)'s spec attributes (`use OpenApi\Spec as OAS;`; the classic `OpenApi\Attributes` are deprecated) and committed, so a change to the API shows up in review, and the frontend generates its types from it:
 
-- operations (`#[OA\Get]`, `#[OA\Post]`...) on the controller actions; for `ActiveController`, on the controller class;
-- shapes (`#[OA\Schema]`) on the models and request models, or on a class in `modules/<feature>/resources/` when the response is not a model;
-- the root, `ProblemDetails`, `PageMeta` and the shared responses and parameters in `core/openapi/` (`ref: Components::NOT_FOUND`, `ref: '#/components/parameters/page'`).
+- operations (`#[OAS\Operation\Get]`, `#[OAS\Operation\Post]`...) on the controller actions; for `ActiveController`, on the controller class;
+- shapes (`#[OAS\Schema]`, its fields as `new OAS\Property(property: 'name', schema: new OAS\Schema(type: 'string'))`) on the models and request models, or on a class in `modules/<feature>/resources/` when the response is not a model;
+- the root, `ProblemDetails`, `PageMeta` and the shared responses and parameters in `core/openapi/` (`ref: Components::NOT_FOUND`, `ref: '#/components/parameters/page'`). A reusable component is named with `component:`.
+
+Descriptions come from the attributes only: PHP docblocks are for PHP readers and don't reach the description.
 
 Run `composer openapi` after changing an endpoint. `composer check` fails when the file is out of date (and on any swagger-php warning); `OpenApiTest` fails when an action has no operation, or an operation reaches no action. In development the API reference is at <http://localhost:8080/api/docs> (Scalar), built live from the code.
 

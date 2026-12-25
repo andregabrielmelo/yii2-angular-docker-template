@@ -10,7 +10,7 @@ use app\core\db\ActiveQuery;
 use app\core\db\ActiveRecord;
 use app\core\web\CurrentUser;
 use Closure;
-use OpenApi\Attributes as OA;
+use OpenApi\Spec as OAS;
 use Yii;
 use yii\base\NotSupportedException;
 use yii\base\Security;
@@ -42,25 +42,25 @@ use yii\web\IdentityInterface;
  * @property int|null $updated_by
  * @property string|null $deleted_at
  */
-#[OA\Schema(
-    schema: 'User',
+#[OAS\Schema(
     description: 'A user account. `role` and `permissions` come with `?expand=role,permissions`.',
-    required: ['id', 'email', 'name', 'status', 'last_login_at', 'version', 'created_at', 'updated_at', 'created_by', 'updated_by'],
-    properties: [
-        new OA\Property(property: 'id', type: 'integer'),
-        new OA\Property(property: 'email', type: 'string', format: 'email'),
-        new OA\Property(property: 'name', type: 'string'),
-        new OA\Property(property: 'status', type: 'string', enum: UserStatus::class),
-        new OA\Property(property: 'last_login_at', type: 'string', format: 'date-time', nullable: true),
-        new OA\Property(property: 'version', description: 'Send it back on update to catch conflicting changes (409).', type: 'integer'),
-        new OA\Property(property: 'created_at', type: 'string', format: 'date-time'),
-        new OA\Property(property: 'updated_at', type: 'string', format: 'date-time'),
-        new OA\Property(property: 'created_by', type: 'integer', nullable: true),
-        new OA\Property(property: 'updated_by', type: 'integer', nullable: true),
-        new OA\Property(property: 'role', type: ['string', 'null'], enum: ['admin', 'user', null]),
-        new OA\Property(property: 'permissions', type: 'array', items: new OA\Items(type: 'string')),
-    ],
     type: 'object',
+    properties: [
+        new OAS\Property(property: 'id', schema: new OAS\Schema(type: 'integer')),
+        new OAS\Property(property: 'email', schema: new OAS\Schema(type: 'string', format: 'email')),
+        new OAS\Property(property: 'name', schema: new OAS\Schema(type: 'string')),
+        new OAS\Property(property: 'status', schema: new OAS\Schema(type: 'string', enum: [UserStatus::class])),
+        new OAS\Property(property: 'last_login_at', schema: new OAS\Schema(type: ['string', 'null'], format: 'date-time')),
+        new OAS\Property(property: 'version', schema: new OAS\Schema(description: 'Send it back on update to catch conflicting changes (409).', type: 'integer')),
+        new OAS\Property(property: 'created_at', schema: new OAS\Schema(type: 'string', format: 'date-time')),
+        new OAS\Property(property: 'updated_at', schema: new OAS\Schema(type: 'string', format: 'date-time')),
+        new OAS\Property(property: 'created_by', schema: new OAS\Schema(type: ['integer', 'null'])),
+        new OAS\Property(property: 'updated_by', schema: new OAS\Schema(type: ['integer', 'null'])),
+        new OAS\Property(property: 'role', schema: new OAS\Schema(type: ['string', 'null'], enum: ['admin', 'user', null])),
+        new OAS\Property(property: 'permissions', schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string'))),
+    ],
+    required: ['id', 'email', 'name', 'status', 'last_login_at', 'version', 'created_at', 'updated_at', 'created_by', 'updated_by'],
+    component: 'User',
 )]
 class User extends ActiveRecord implements IdentityInterface
 {
