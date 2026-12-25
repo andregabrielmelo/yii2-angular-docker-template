@@ -26,9 +26,9 @@ final class FileTarget extends YiiFileTarget
     public function init(): void
     {
         if ($this->logFile === null) {
-            $this->logFile = (string) Yii::getAlias('@runtime/logs/app.log');
+            $this->logFile = Yii::getAlias('@runtime/logs/app.log');
         } else {
-            $this->logFile = (string) Yii::getAlias($this->logFile);
+            $this->logFile = Yii::getAlias($this->logFile);
         }
 
         $logDirectory = dirname($this->logFile);

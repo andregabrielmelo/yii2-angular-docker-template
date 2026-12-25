@@ -79,7 +79,7 @@ final class JsonStreamTarget extends Target
         }
 
         // Where it was logged from: for errors and warnings only, not for every request line.
-        if ($level <= Logger::LEVEL_WARNING && !empty($message[4])) {
+        if ($level <= Logger::LEVEL_WARNING && isset($message[4]) && $message[4] !== []) {
             $entry['trace'] = array_map(
                 static fn(array $frame): string => ($frame['file'] ?? '?') . ':' . ($frame['line'] ?? '?'),
                 $message[4],

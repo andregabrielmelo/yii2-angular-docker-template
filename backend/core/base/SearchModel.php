@@ -138,7 +138,9 @@ abstract class SearchModel extends Model
 
     public function validateDeletedFilter(string $attribute): void
     {
-        if (!$this->deletedFilter && $this->$attribute !== null && $this->$attribute !== '') {
+        // @phpstan-ignore property.dynamicName (a validator reads the attribute it's given)
+        $value = $this->$attribute;
+        if (!$this->deletedFilter && $value !== null && $value !== '') {
             $this->addError($attribute, Yii::t('app/error', 'This list does not filter by {attribute}.', ['attribute' => $attribute]));
         }
     }
@@ -149,6 +151,7 @@ abstract class SearchModel extends Model
     public function validateNames(string $attribute, array $params): void
     {
         $allowed = $params['allowed'] === 'fieldNames' ? $this->fieldNames() : $this->expandNames();
+        // @phpstan-ignore property.dynamicName (a validator reads the attribute it's given)
         foreach ($this->names((string) $this->$attribute) as $name) {
             $root = explode('.', $name, 2)[0];
             if (!in_array($root, $allowed, true)) {

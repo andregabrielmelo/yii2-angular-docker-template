@@ -65,7 +65,7 @@ abstract class ActiveController extends Controller
     public function init(): void
     {
         parent::init();
-        // @phpstan-ignore function.alreadyNarrowedType (a check of the subclass, at runtime)
+        // @phpstan-ignore function.alreadyNarrowedType, cast.useless (a check of the subclass, at runtime)
         if (!is_a((string) $this->modelClass, ActiveRecord::class, true)) {
             throw new InvalidConfigException(static::class . '::$modelClass must be a ' . ActiveRecord::class . '.');
         }

@@ -26,7 +26,7 @@ final class FileTargetTest extends Unit
 
     public function testCreatesTheFolder(): void
     {
-        $folder = Yii::getAlias('@runtime') . '/logs/' . uniqid('test', true);
+        $folder = Yii::getAlias('@runtime') . '/logs/' . 'test' . bin2hex(random_bytes(8));
         new FileTarget(['logFile' => $folder . '/app.log']);
 
         $this->assertDirectoryExists($folder);

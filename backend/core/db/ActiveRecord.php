@@ -131,6 +131,7 @@ abstract class ActiveRecord extends YiiActiveRecord
      */
     public function isTransactional($operation): bool
     {
+        // @phpstan-ignore cast.useless (Yii documents bool but returns the bitmask's int)
         if ((bool) parent::isTransactional($operation)) {
             return true;
         }
