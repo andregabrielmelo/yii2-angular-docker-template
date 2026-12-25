@@ -2,6 +2,12 @@
 
 Releases follow [Semantic Versioning](https://semver.org/); each is a `release/<version>` (or, for a fix, `hotfix/<version>`) branch merged into `main` and tagged `v<version>`.
 
+## Unreleased
+
+- **Breaking: `domain/` is gone** ([ADR 018](docs/adr/018-models-enums-and-services-in-core.md)). Models are in `core/models/` (`app\core\models\User`), enums in `core/enums/` (`Role`, `Permission`, `UserStatus`), services in `core/services/` (`UserService`). Gii writes models to `app\core\models`.
+- **Breaking: errors throw Yii's HTTP exceptions** ([ADR 019](docs/adr/019-yii-http-exceptions-and-status-codes.md)). `ApiException` and `AuthError` are gone, and an error's `code` is its status in snake case unless a client must tell it apart: `invalid_credentials` and `session_expired` are now `unauthorized`, `account_disabled` and `own_account` `forbidden`, `invalid_link` `bad_request`. `email_not_confirmed` (`EmailNotConfirmedException`) stays. The reset-password page treats a 400 as a bad link.
+- **`AuthorizationServiceInterface`** (`core/auth/`, bound to `RbacAuthorizationService`, which takes the `authManager` as `yii\rbac\ManagerInterface` in its constructor) replaces the static `Rbac` helper: `assignRole()`, `roleOf()`, `permissionsOf()`, `hasPermission()`. The sync is now only in `RbacController` (`./yii rbac/sync`, unchanged).
+
 ## 0.2.0 (2026-12-24)
 
 - **Breaking: the backend is one Yii application** ([ADR 013](docs/adr/013-one-yii-application.md)). `api/`, `common/` and `console/` are gone. In their place are `config/` (`common.php`, `web.php`, `console.php`), `controllers/`, `modules/`, `domain/`, `core/` (now with `openapi/`), `commands/`, `migrations/` (templates in `migrations/templates/`), `mail/`, `web/` and one `runtime/`. Every class moved to the `app\` namespace. To keep an existing database, rename its migration history once:

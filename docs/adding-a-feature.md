@@ -7,8 +7,8 @@ Follow it with your own resource's name in place of *project*. The commands run 
 | Step | Where | What |
 | --- | --- | --- |
 | 1 | `backend/migrations/` | The table |
-| 2 | `backend/domain/projects/` | The model, from Gii |
-| 3 | `backend/domain/users/` | The permissions |
+| 2 | `backend/core/models/` | The model, from Gii |
+| 3 | `backend/core/enums/` | The permissions |
 | 4 | `backend/modules/projects/` | Search model, controller, module, route |
 | 5 | the same | The OpenAPI description |
 | 6 | `backend/tests/Functional/` | The API's tests |
@@ -73,7 +73,7 @@ docker compose exec api ./yii migrate
 Generate it with Gii:
 
 ```bash
-docker compose exec api ./yii gii/model --tableName=project --modelClass=Project --ns='app\domain\projects'
+docker compose exec api ./yii gii/model --tableName=project --modelClass=Project --ns='app\core\models'
 ```
 
 (or the Model Generator at <http://localhost:8080/gii>). The class extends `app\core\db\ActiveRecord` and lists the columns as `@property` tags. Then tidy it, because Gii writes for any Yii app:
@@ -83,14 +83,14 @@ docker compose exec api ./yii gii/model --tableName=project --modelClass=Project
 - drop `deleted_at` from `fields()`: a client only ever sees rows that aren't deleted;
 - describe the response shape with `#[OAS\Schema]` (step 5 uses it).
 
-`domain/projects/Project.php`:
+`core/models/Project.php`:
 
 ```php
 <?php
 
 declare(strict_types=1);
 
-namespace app\domain\projects;
+namespace app\core\models;
 
 use app\core\db\ActiveRecord;
 use OpenApi\Spec as OAS;
@@ -176,14 +176,14 @@ final class Project extends ActiveRecord
 'Description' => 'Descrição',
 ```
 
-Business rules that span more than one model, or that aren't about one record's fields, go in a service next to the model (`domain/users/UserService.php` is the example), never in a controller.
+Business rules that span more than one model, or that aren't about one record's fields, go in a service in `core/services/` (`core/services/UserService.php` is the example), never in a controller.
 
 ## 3. The permissions
 
-Permissions are `<resource>:<action>` cases of `app\domain\users\Permission`. An `ActiveController` with `$resource = 'projects'` checks `projects:read` (list, view) and `projects:write` (create, update, delete).
+Permissions are `<resource>:<action>` cases of `app\core\enums\Permission`. An `ActiveController` with `$resource = 'projects'` checks `projects:read` (list, view) and `projects:write` (create, update, delete).
 
 ```php
-// domain/users/Permission.php
+// core/enums/Permission.php
 case ProjectsRead = 'projects:read';
 case ProjectsWrite = 'projects:write';
 // ...and in description():
@@ -216,7 +216,7 @@ namespace app\modules\projects\searches;
 
 use app\core\base\SearchModel;
 use app\core\db\ActiveQuery;
-use app\domain\projects\Project;
+use app\core\models\Project;
 
 /**
  * The projects list: `q` searches the name and description; `archived` filters.
@@ -377,10 +377,10 @@ declare(strict_types=1);
 
 namespace app\modules\projects\controllers;
 
-use app\modules\projects\searches\ProjectSearch;
+use app\core\models\Project;
 use app\core\openapi\Components;
 use app\core\rest\ActiveController;
-use app\domain\projects\Project;
+use app\modules\projects\searches\ProjectSearch;
 use OpenApi\Spec as OAS;
 use Override;
 
@@ -497,7 +497,7 @@ declare(strict_types=1);
 
 namespace tests\Functional;
 
-use app\domain\projects\Project;
+use app\core\models\Project;
 use tests\Support\FunctionalTester;
 
 /**

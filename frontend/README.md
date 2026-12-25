@@ -48,6 +48,6 @@ There's no XSRF token: a cross-site page can't send the bearer token, and the AP
 
 ## Errors
 
-The API answers every error with problem details (`application/problem+json`): `code` (`invalid_credentials`, `validation_failed`...) for the page to decide what to do, `detail` for people, in their language, and on a 422 the `errors` map by snake_case field. Forms return `fieldErrorsFrom(error, { current_password: form.currentPassword })` from their `submit()` action, and show anything else with `problemMessage(error, 'Could not …')`.
+The API answers every error with problem details (`application/problem+json`): `code` (`validation_failed`, `email_not_confirmed`, or the status in snake case: `unauthorized`, `forbidden`...) for the page to decide what to do, `detail` for people, in their language, and on a 422 the `errors` map by snake_case field. Forms return `fieldErrorsFrom(error, { current_password: form.currentPassword })` from their `submit()` action, and show anything else with `problemMessage(error, 'Could not …')`.
 
 Links in the emails carry their token in the fragment (`/auth/reset-password#token=…`), which the browser never sends to a server; the pages read it with `takeFragmentParams()`, which also clears it from the address bar.

@@ -13,7 +13,7 @@ docker compose exec api composer cs:fix         # fix code style (PHP-CS-Fixer, 
 docker compose exec api composer rector:fix     # apply Rector's changes
 docker compose exec api ./yii migrate           # apply migrations (also done when the container starts)
 docker compose exec api ./yii migrate/create 'app\migrations\CreatePostTable'   # a table with the core columns
-docker compose exec api ./yii gii/model --tableName=post --modelClass=Post --ns='app\domain\posts'
+docker compose exec api ./yii gii/model --tableName=post --modelClass=Post --ns='app\core\models'
 docker compose exec api ./yii rbac/sync         # write the Role and Permission enums to the RBAC tables
 docker compose exec api ./yii seed/admin        # create the admin (ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME) when missing
 docker compose exec api ./yii token/prune       # delete expired and revoked refresh tokens (daily in production)
@@ -26,8 +26,7 @@ docker compose exec api ./yii token/prune       # delete expired and revoked ref
 | `config/` | `common.php` (shared by both applications: db, cache, mailer, log, i18n, auth), `web.php` (the API), `console.php` (`./yii`), `routes.php`, `params.php`, `gii.php`; `constants.php` and `bootstrap.php` run before either application |
 | `controllers/` | The API's own controllers (`site`, `docs`) |
 | `modules/<feature>/` | A feature's web code (`auth`, `users`): `controllers/`, `requests/` input models, `searches/`, `resources/` |
-| `domain/<feature>/` | A feature's models, services and enums (`users/`), used by the API and the console alike |
-| `core/` | The generic framework layer (below), including `openapi/` (the spec builder and its shared schemas) |
+| `core/` | Everything that isn't web code (below): the framework layer, and the models, enums and services the API and the console share ([ADR 018](../docs/adr/018-models-enums-and-services-in-core.md)) |
 | `commands/` | The console's controllers (`./yii openapi`, `rbac`, `seed`, `token`) |
 | `migrations/` | Namespaced migrations (`app\migrations\M<yymmddhhmmss><Name>`); `templates/` holds what `./yii migrate/create` writes |
 | `mail/` | Email views |
@@ -42,16 +41,17 @@ One application, two entry points: `web/index.php` merges `config/common.php` wi
 
 ## The core layer (`core`)
 
-Generic code every feature builds on. Nothing in it knows about a product.
+The framework layer every feature builds on, and the features' models, enums and services. Nothing in it reaches for `request`, `response` or the signed-in `user`.
 
 | Folder | What it gives you |
 | --- | --- |
-| `auth/` | `JwtIssuer` (access tokens), `RefreshTokenService` (rotation, reuse detection), `RefreshCookie`, `OpaqueToken` (random tokens, stored hashed) |
+| `models/`, `enums/`, `services/` | ActiveRecord models (`User`), backed enums (`Role`, `Permission`, `UserStatus`), services (`UserService`: registration, sign-in, password reset) |
+| `auth/` | `JwtIssuer` (access tokens), `RefreshTokenService` (rotation, reuse detection), `RefreshCookie`, `OpaqueToken` (random tokens, stored hashed), `AuthorizationServiceInterface` and `RbacAuthorizationService` (a user's role and permissions, over the `authManager`) |
 | `rest/` | `Controller`: JSON only, bearer-token auth except for `$noAuthActions`, `validate($model, $data)`. `ActiveController`: index/view/create/update/delete for one model, with `<resource>:read`/`:write` permissions, a `scope()` hook, pagination (`page`, `limit` ≤ 100), `sort=-name,id`, a search model, and `clone` when `$cloneable` is on. `CloneAction`: `POST /<resource>/{id}/clone`. `Serializer`: lists as `{items, total, _meta}` |
 | `base/` | `SearchModel`: `q` (text search, `unaccentLike()` ignores case and accents), `fields`/`expand` checked against the model, filters in `applyFilters()`, and `deleted=only\|with` when a subclass sets `$deletedFilter` |
 | `db/` | `ActiveRecord`: behaviors chosen by column (below). `ActiveQuery`: `notDeleted()`, `onlyDeleted()`, `filterDeleted()`. `Migration`: `timestampColumns()`, `blameColumns()`, `softDeleteColumns()`, `versionColumns()`, `positionColumn()`, `addPositionConstraint()` |
 | `behaviors/` | `SoftDeleteBehavior`, `AuditLogBehavior` (to `audit_log`), `BooleanTypecastBehavior`, `CloneableBehavior` (copy a record and what it owns), `PositionBehavior` (a 1..n order per group) |
-| `exceptions/` | `ProblemCode` (an error code enum: the problem's `code` and default message), `ErrorCode` (the core's codes), `ApiException` (any status with a code), `ValidationException` (422), `StaleRecordException` (409) |
+| `exceptions/` | `ErrorCode` (the few codes that aren't the status: `validation_failed`, `stale_record`, `internal_error`, `email_not_confirmed`), `ProblemCode` and `HasErrorCode` (what they implement), `ValidationException` (422), `StaleRecordException` (409), `EmailNotConfirmedException` (403). Everything else throws Yii's HTTP exceptions ([ADR 019](../docs/adr/019-yii-http-exceptions-and-status-codes.md)) |
 | `web/` | `ResponseHandler` (every error as problem details), `RequestLogBehavior` (one log line per request), `CurrentUser` |
 | `components/`, `log/` | `RequestId` (`X-Request-ID`), `JsonStreamTarget` (JSON lines on stderr), `FileTarget` (a file under `runtime/logs/`, optionally one a day), `PsrLogger` (a PSR-3 logger onto Yii's log, for libraries that take one) |
 | `helpers/`, `validators/`, `filters/` | `ModelLoader` (nested request data → models), `CorsHelper`; `ArrayValidator`; `PermissionFilter`, `RateLimitFilter` (429), `RequireJsonFilter` (415) |
@@ -59,7 +59,7 @@ Generic code every feature builds on. Nothing in it knows about a product.
 
 ### Models
 
-Generate a model with Gii, `./yii gii/model --tableName=project --modelClass=Project --ns='app\domain\projects'` (or the Model Generator at <http://localhost:8080/gii>): it extends `app\core\db\ActiveRecord`. Keep only the rules for what a client may set ([the feature guide](../docs/adding-a-feature.md), step 2). The base class looks at the table's columns:
+Generate a model with Gii, `./yii gii/model --tableName=project --modelClass=Project --ns='app\core\models'` (or the Model Generator at <http://localhost:8080/gii>): it extends `app\core\db\ActiveRecord`. Keep only the rules for what a client may set ([the feature guide](../docs/adding-a-feature.md), step 2). The base class looks at the table's columns:
 
 | Column(s) | Behavior |
 | --- | --- |
@@ -116,7 +116,7 @@ Requests carry an access token, `Authorization: Bearer <jwt>`: HS256 with `JWT_S
 
 `refresh` and `logout` only accept a JSON body (CSRF protection for the cookie). Clients that aren't browsers send `"client": "cli"` to `login` (or `change-password`) and get `refresh_token` in the body, then send it as `refresh_token` to `refresh` and `logout`.
 
-Users have one role (`app\domain\users\Role`: `admin`, `user`), each a set of permissions (`Permission`: `users:read`, `users:write`). `GET /api/users/me` returns the profile with `role` and `permissions`; `PATCH /api/users/me` changes the name. `/api/users` is the admin (users:read, users:write): list with `q`, `status`, `role`, `?expand=role,permissions`; create and update take `name`, `email`, `password`, `status`, `role`.
+Users have one role (`app\core\enums\Role`: `admin`, `user`), each a set of permissions (`Permission`: `users:read`, `users:write`). `GET /api/users/me` returns the profile with `role` and `permissions`; `PATCH /api/users/me` changes the name. `/api/users` is the admin (users:read, users:write): list with `q`, `status`, `role`, `?expand=role,permissions`; create and update take `name`, `email`, `password`, `status`, `role`.
 
 ### OpenAPI
 

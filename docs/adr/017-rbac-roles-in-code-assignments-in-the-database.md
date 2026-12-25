@@ -16,10 +16,10 @@ Three alternatives were considered:
 
 ## Decision
 
-- **Roles and permissions are defined in code**, as the `Role` and `Permission` enums in `app\domain\users`. Permissions are named `<resource>:<read|write>`. A role is only a collection of permissions: `Role::permissions()`.
+- **Roles and permissions are defined in code**, as the `Role` and `Permission` enums in `app\core\enums`. Permissions are named `<resource>:<read|write>`. A role is only a collection of permissions: `Role::permissions()`.
 - **The manager is Yii's own `yii\rbac\DbManager`**, configured once in `config/common.php` (with the cache). Its tables come from a migration with Yii's PostgreSQL schema.
 - **`./yii rbac/sync` writes the enums to the item tables** (`auth_item`, `auth_item_child`): it adds and updates the roles and permissions, sets each role's permissions to exactly `Role::permissions()`, and removes what the enums no longer have. It is safe to repeat, and runs on every start of the development `api` container, in the production `migrate` job, and before the tests.
-- **The database links users to roles**, in `auth_assignment`. A user has exactly one role. `Rbac::assignRole()` writes it when a user is saved (`user` by default), replacing any other.
+- **The database links users to roles**, in `auth_assignment`. A user has exactly one role. `AuthorizationServiceInterface::assignRole()` (`app\core\auth\RbacAuthorizationService`, which wraps the `authManager`) writes it when a user is saved (`user` by default), replacing any other.
 - **Access is checked by permission, never by role.** `ActiveController::checkAccess()` maps `index`/`view` to `<resource>:read` and `create`/`update`/`delete`/`clone` to `<resource>:write`, and calls `Yii::$app->user->can()`. A controller without a `$resource` forbids every action. Other controllers use `PermissionFilter`. Checks that depend on the record (for example, not deleting your own account) go in a controller's `checkAccess()` override, after the parent's.
 
 ## Consequences
