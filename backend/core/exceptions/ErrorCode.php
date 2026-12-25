@@ -19,8 +19,7 @@ enum ErrorCode: string implements ProblemCode
     case ValidationFailed = 'validation_failed';
     case StaleRecord = 'stale_record';
     case InternalError = 'internal_error';
-    case UnsupportedMediaType = 'unsupported_media_type';
-    case TooManyRequests = 'too_many_requests';
+    case EmailNotConfirmed = 'email_not_confirmed';
 
     /**
      * The default message, in the request's language.
@@ -31,8 +30,7 @@ enum ErrorCode: string implements ProblemCode
             self::ValidationFailed => Yii::t('app/error', 'The data is invalid.'),
             self::StaleRecord => Yii::t('app/error', 'Someone else changed this item. Reload it and try again.'),
             self::InternalError => Yii::t('app/error', 'Something went wrong on our side. Try again later.'),
-            self::UnsupportedMediaType => Yii::t('app/error', 'Send the request body as JSON.'),
-            self::TooManyRequests => Yii::t('app/error', 'Too many attempts. Wait a few minutes and try again.'),
+            self::EmailNotConfirmed => Yii::t('app/error', 'Confirm your email address before signing in. We can send the link again.'),
         };
     }
 }

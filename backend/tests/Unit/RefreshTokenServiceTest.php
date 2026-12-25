@@ -7,8 +7,8 @@ namespace tests\Unit;
 use app\core\auth\OpaqueToken;
 use app\core\auth\RefreshToken;
 use app\core\auth\RefreshTokenService;
-use app\domain\users\User;
-use app\domain\users\UserStatus;
+use app\core\enums\UserStatus;
+use app\core\models\User;
 use Codeception\Test\Unit;
 use tests\Support\FrozenClock;
 

@@ -62,9 +62,9 @@ export class ResetPasswordPage {
           throw error;
         }
         // A wrong, used or expired link is about the link, not the new password: the API says
-        // so with its code, or with a field error on the token.
-        const { code, errors } = readProblem(error);
-        if (code === 'invalid_link' || 'token' in errors) {
+        // so with a 400, or with a field error on the token.
+        const { status, errors } = readProblem(error);
+        if (status === 400 || 'token' in errors) {
           this.status.set('invalid-link');
           return undefined;
         }

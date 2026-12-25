@@ -1,6 +1,6 @@
 # 013. One Yii application, with a web and a console entry point
 
-Status: Accepted (2026-12-24)
+Status: Accepted (2026-12-24). The `domain/<feature>/` folder is superseded by [ADR 018](018-models-enums-and-services-in-core.md).
 
 ## Context
 

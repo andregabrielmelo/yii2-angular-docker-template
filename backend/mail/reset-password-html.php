@@ -8,7 +8,7 @@ declare(strict_types=1);
  * @var string $url
  */
 
-use app\domain\users\User;
+use app\core\models\User;
 use yii\helpers\Html;
 use yii\web\View;
 

@@ -31,7 +31,7 @@ $config = [
 ];
 
 if (YII_ENV_DEV) {
-    // ./yii gii/model --tableName=project --modelClass=Project --ns='app\domain\projects'
+    // ./yii gii/model --tableName=project --modelClass=Project --ns='app\core\models'
     $config['bootstrap'][] = 'gii';
     $config['modules']['gii'] = (require __DIR__ . '/gii.php')();
 }

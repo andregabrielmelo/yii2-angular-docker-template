@@ -38,7 +38,7 @@ final class MessagesTest extends Unit
     {
         $used = [];
         $root = dirname(__DIR__, 2);
-        foreach (['commands', 'config', 'controllers', 'core', 'domain', 'mail', 'modules'] as $dir) {
+        foreach (['commands', 'config', 'controllers', 'core', 'mail', 'modules'] as $dir) {
             $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/$dir", RecursiveDirectoryIterator::SKIP_DOTS));
             foreach ($files as $file) {
                 if (!$file instanceof SplFileInfo || $file->getExtension() !== 'php' || str_contains($file->getPathname(), '/messages/')) {

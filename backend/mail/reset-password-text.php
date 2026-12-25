@@ -1,7 +1,7 @@
 <?php
 
 declare(strict_types=1);
-use app\domain\users\User;
+use app\core\models\User;
 
 /**
  * @var User $user
