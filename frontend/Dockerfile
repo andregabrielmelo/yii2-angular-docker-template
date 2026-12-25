@@ -55,6 +55,7 @@ ENV API_UPSTREAM=api:9000 \
 
 COPY docker/nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY docker/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
+COPY docker/nginx/docs-security-headers.conf /etc/nginx/snippets/docs-security-headers.conf
 COPY docker/nginx/40-real-ip.sh /docker-entrypoint.d/40-real-ip.sh
 COPY --from=build /app/dist/frontend/browser /usr/share/nginx/html
 

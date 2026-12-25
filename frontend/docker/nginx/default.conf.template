@@ -21,7 +21,20 @@ server {
 
     include /etc/nginx/snippets/security-headers.conf;
 
-    location /api/ {
+    # The API reference page: the /api/ block with the CSP Scalar needs (its description,
+    # /api/docs/openapi.json, stays under /api/).
+    location = /api/docs {
+        include /etc/nginx/snippets/docs-security-headers.conf;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME /app/web/index.php;
+        fastcgi_param SCRIPT_NAME /index.php;
+        fastcgi_pass ${API_UPSTREAM};
+        fastcgi_read_timeout 60s;
+    }
+
+    # ^~: every /api/ path goes to PHP, even one that ends in an extension (/api/docs/openapi.json),
+    # which the static-file regex locations below would otherwise take.
+    location ^~ /api/ {
         include /etc/nginx/snippets/security-headers.conf;
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME /app/web/index.php;
