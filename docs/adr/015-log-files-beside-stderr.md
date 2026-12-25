@@ -1,6 +1,6 @@
 # 015. Log files beside stderr, with the query string on errors
 
-Status: Accepted (2026-12-25). Amends [010](010-configuration-from-the-environment.md) and [014](014-env-function-and-dotenv.md) on request variables in logs.
+Status: Accepted (2026-12-25); superseded in part by [021](021-log-files-on-a-volume.md) (no stderr targets, a volume in production). Amends [010](010-configuration-from-the-environment.md) and [014](014-env-function-and-dotenv.md) on request variables in logs.
 
 ## Context
 

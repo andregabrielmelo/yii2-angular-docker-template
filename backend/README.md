@@ -22,7 +22,7 @@ docker compose exec api ./yii token/prune       # delete expired and revoked ref
 
 | Folder | What goes there |
 | --- | --- |
-| `config/` | `common.php` (shared by both applications: db, cache, mailer, log, i18n, auth), `web.php` (the API), `console.php` (`./yii`), `routes.php`, `params.php`, `gii.php`; `constants.php` and `bootstrap.php` run before either application |
+| `config/` | `common.php` (shared by both applications: db, cache, mailer, log, i18n, auth), `web.php` (the API), `console.php` (`./yii`), `routes.php` (every route, the API reference's included), `params.php`; Gii's settings are in `common.php`, in development only |
 | `controllers/` | The API's own controllers (`site`, `docs`) |
 | `modules/<feature>/` | A feature's web code (`auth`, `users`): `controllers/`, `requests/` input models, `searches/`, `resources/` |
 | `core/` | Everything that isn't web code (below): the framework layer, and the models, enums and services the API and the console share ([ADR 018](../docs/adr/018-models-enums-and-services-in-core.md)) |
@@ -51,8 +51,8 @@ The framework layer every feature builds on, and the features' models, enums and
 | `db/` | `ActiveRecord`: behaviors chosen by column (below). `ActiveQuery`: `notDeleted()`, `onlyDeleted()`, `filterDeleted()`. `Migration`: `timestampColumns()`, `blameColumns()`, `softDeleteColumns()`, `versionColumns()`, `positionColumn()`, `addPositionConstraint()` |
 | `behaviors/` | `SoftDeleteBehavior`, `AuditLogBehavior` (to `audit_log`), `BooleanTypecastBehavior`, `CloneableBehavior` (copy a record and what it owns), `PositionBehavior` (a 1..n order per group) |
 | `exceptions/` | `ErrorCode` (the few codes that aren't the status: `validation_failed`, `stale_record`, `internal_error`, `email_not_confirmed`), `ProblemCode` and `HasErrorCode` (what they implement), `ValidationException` (422), `StaleRecordException` (409), `EmailNotConfirmedException` (403). Everything else throws Yii's HTTP exceptions ([ADR 019](../docs/adr/019-yii-http-exceptions-and-status-codes.md)) |
-| `web/` | `ResponseHandler` (every error as problem details), `RequestLogBehavior` (one log line per request), `CurrentUser` |
-| `components/`, `log/` | `RequestId` (`X-Request-ID`), `JsonStreamTarget` (JSON lines on stderr), `FileTarget` (a file under `runtime/logs/`, optionally one a day), `PsrLogger` (a PSR-3 logger onto Yii's log, for libraries that take one) |
+| `web/` | `ResponseHandler` (every error as problem details), `RequestLog` (one log line per request), both run by the response's `beforeSend`/`afterSend` events (`config/web.php`), `CurrentUser` |
+| `components/`, `log/` | `RequestId` (`X-Request-ID`), `FileTarget` (a file under `runtime/logs/`, optionally one a day), `PsrLogger` (a PSR-3 logger onto Yii's log, for libraries that take one) |
 | `helpers/`, `validators/`, `filters/` | `ModelLoader` (nested request data → models), `CorsHelper`; `ArrayValidator`; `PermissionFilter`, `RateLimitFilter` (429), `RequireJsonFilter` (415) |
 | `messages/` | pt-BR translations of the `app` and `app/error` categories (English is the source) |
 
@@ -127,21 +127,21 @@ Users have one role (`app\core\enums\Role`: `admin`, `user`), each a set of perm
 
 Descriptions come from the attributes only: PHP docblocks are for PHP readers and don't reach the description.
 
-Run `composer openapi` after changing an endpoint. `composer check` fails when the file is out of date (and on any swagger-php warning); `OpenApiTest` fails when an action has no operation, or an operation reaches no action. In development the API reference is at <http://localhost:8080/api/docs> (Scalar), built live from the code.
+Run `composer openapi` after changing an endpoint. `composer check` fails when the file is out of date (and on any swagger-php warning); `OpenApiTest` fails when an action has no operation, or an operation reaches no action. The API reference is at `/api/docs` (Scalar; <http://localhost:8080/api/docs> in development, built live from the code) in every environment; outside development it serves the committed `openapi/openapi.json`, which the production image carries ([ADR 022](../docs/adr/022-api-reference-in-production.md)).
 
 ### Logs
 
-The API logs JSON lines on stderr (`docker compose logs api`): one `request` line per request, and errors and warnings with their exception. The same lines are also written to files in `runtime/logs/`, one a day per kind: `error/`, `warning/` (both with the query string), `request/`, and `debug/` (warnings logged under the `debug` category), as `<yyyymmdd>_app.log`. In production `runtime/` has no volume, so these files are gone when the container is replaced; stderr is the record. What swagger-php reports while building the OpenAPI description goes to `runtime/logs/openapi.log` (category `openapi`). Apart from that query string, no log target records request variables: `$_SERVER` holds the environment and its secrets, and the cookies hold the refresh token.
+The API logs to files in `runtime/logs/`, one a day per kind: `error/`, `warning/` (both with the query string), `request/` (one line per request), and `debug/` (warnings logged under the `debug` category), as `<yyyymmdd>_app.log`. In production they are on the `logs` volume (`deploy/compose.prod.yaml`), so they survive a deploy ([ADR 021](../docs/adr/021-log-files-on-a-volume.md)). Apart from that query string, no log target records request variables: `$_SERVER` holds the environment and its secrets, and the cookies hold the refresh token.
 
 ## Configuration
 
-Settings come from environment variables, read with `env('NAME')` from `GlobalFunctions.php`: the value, or `null` when it isn't set. Defaults, casts and required checks are written where each setting is read (`env('DB_PORT') ?? 5432`, `env('JWT_SECRET') ?? throw ...`). In development `compose.yaml` passes them to the container. To run PHP outside Compose, copy `.env.example` to `.env`: `config/constants.php` loads it, and a variable that is already set always wins over it. The images never contain it, and there are no `*-local.php` files ([ADR 014](../docs/adr/014-env-function-and-dotenv.md)).
+Settings come from environment variables, read with `env('NAME')` from `GlobalFunctions.php`. Every one is required: `env()` throws when a variable isn't set, and the code writes no defaults (`env('APP_NAME')`, `(int) env('ACCESS_TOKEN_TTL')`). `compose.yaml` and `deploy/compose.prod.yaml` pass them all; the database is one `DB_DSN` (`DB_TEST_DSN` for the tests). To run PHP outside Compose, copy `.env.example` to `.env`: the entry points (`web/index.php`, `yii`, `tests/_bootstrap.php`) load it, and a variable that is already set always wins over it. The images never contain it, and there are no `*-local.php` files ([ADR 014](../docs/adr/014-env-function-and-dotenv.md), [ADR 020](../docs/adr/020-required-environment-variables.md)).
 
-`YII_ENV` (`dev`, `test`, `prod`) and `YII_DEBUG` come from the environment too (`config/constants.php`); without them the app runs as production. In `dev`, the debug panel (`/debug`) and Gii (`/gii`) are on.
+`YII_ENV` (`dev`, `test`, `prod`) and `YII_DEBUG` come from the environment too, defined by the entry points. In `dev`, the debug panel (`/debug`) and Gii (`/gii`) are on, open to any address (the development ports bind to 127.0.0.1).
 
 ## Tests
 
-`composer test` sets `YII_ENV=test`, which points the app at the test database (`DB_TEST_NAME`, `<DB_NAME>_test`), applies the migrations there (including `tests/Support/Migrations`), and runs both suites. Each test runs inside a transaction that is rolled back.
+`composer test` sets `YII_ENV=test`, which points the app at the test database (`DB_TEST_DSN`, `<DB_NAME>_test`), applies the migrations there (including `tests/Support/Migrations`), and runs both suites. Each test runs inside a transaction that is rolled back.
 
 - `Unit`: classes on their own, with the database (`tests/Unit/*Test.php`).
 - `Functional`: HTTP requests through the whole app, in-process (`tests/Functional/*Cest.php`). `$I->amSignedInAs(Role::Admin)` or `$I->amSignedInWith('x:read')` signs in as a new user; `$I->grabJson()` decodes the response.

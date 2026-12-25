@@ -8,7 +8,7 @@ Every command, by task. Run them from the repository root. PHP, Composer and `./
 cp .env.example .env              # optional: every value has a default
 docker compose up -d              # db, mailpit, api + nginx, frontend
 docker compose ps                 # db "healthy", the rest "running"
-docker compose logs -f api        # JSON lines, one per request
+docker compose logs -f api        # PHP-FPM's output; the app logs to backend/runtime/logs/
 docker compose restart api        # after changing compose.yaml or a PHP setting
 docker compose down               # stop; data stays in the volumes
 docker compose down --volumes     # stop and delete the database (and node_modules)
@@ -17,7 +17,7 @@ docker compose down --volumes     # stop and delete the database (and node_modul
 | Address | What |
 | --- | --- |
 | <http://localhost:4200> | The app (register an account; it starts empty) |
-| <http://localhost:8080/api/docs> | API reference (Scalar) |
+| <http://localhost:8080/api/docs> | API reference (Scalar; also served in production) |
 | <http://localhost:8080/debug> | Yii's debug panel |
 | <http://localhost:8080/gii> | Gii |
 | <http://localhost:8025> | Mailpit: the emails the API sent |

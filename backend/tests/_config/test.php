@@ -33,12 +33,6 @@ return ArrayHelper::merge(
             'authManager' => [
                 'cache' => null,
             ],
-            'log' => [
-                'targets' => [
-                    'errors' => ['enabled' => false],
-                    'requests' => ['enabled' => false],
-                ],
-            ],
             'mailer' => [
                 'useFileTransport' => true,
             ],

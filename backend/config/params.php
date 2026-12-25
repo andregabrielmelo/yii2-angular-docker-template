@@ -13,5 +13,5 @@ return [
         'pt' => 'pt-BR',
     ],
     // The sender of every email the app sends.
-    'mailer.from' => [env('MAILER_FROM') ?? 'no-reply@example.com' => env('APP_NAME') ?? 'App'],
+    'mailer.from' => [env('MAILER_FROM') => env('APP_NAME')],
 ];

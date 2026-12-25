@@ -8,7 +8,7 @@ A project template: an **Angular** frontend and a **Yii2 REST API** (PHP) on **P
 
 [`PLAN.md`](PLAN.md) records how the template was built: where each part comes from (the Cartly frontend, yii2-app-advanced, forecho/yii2-rest-api, seonsfenix's `api/core`), the settled decisions (section 1), the target layout (section 2) and the build order (section 10). The decisions themselves live in [`docs/adr/`](docs/adr/README.md): a new or changed decision gets an ADR.
 
-**Current state: the template is complete (phases 1 to 9).** The development stack runs `db`, `mailpit`, the Yii2 API (`api` + `nginx`) and the Angular dev server (`frontend`, ported from Cartly): the `core` layer (problem-details errors, request IDs and JSON logs, base `ActiveRecord`/`ActiveController`/`SearchModel`, JWT and refresh tokens), auth (`/api/auth/*`) and users (`/api/users`, `/api/users/me`) with roles and permissions, all covered by Codeception tests, and described by `backend/openapi/openapi.json` (OpenAPI 3.1, browsable at `/api/docs` in development); the Angular app at <http://localhost:4200> covers sign-in and the account pages, the profile and the users admin. Production runs `deploy/compose.prod.yaml` (images: `backend/docker/Dockerfile` target `prod`, `frontend/Dockerfile` target `web`), checked end to end by `scripts/smoke-test.sh`. CI is in `.github/` (below). [`docs/`](docs/README.md) has getting started, the step-by-step feature guide and the ADRs; [`USAGE.md`](USAGE.md) every command; `scripts/rename-template.sh` turns a copy into a named project.
+**Current state: the template is complete (phases 1 to 9).** The development stack runs `db`, `mailpit`, the Yii2 API (`api` + `nginx`) and the Angular dev server (`frontend`, ported from Cartly): the `core` layer (problem-details errors, request IDs and daily log files, base `ActiveRecord`/`ActiveController`/`SearchModel`, JWT and refresh tokens), auth (`/api/auth/*`) and users (`/api/users`, `/api/users/me`) with roles and permissions, all covered by Codeception tests, and described by `backend/openapi/openapi.json` (OpenAPI 3.1, browsable at `/api/docs`, in production too); the Angular app at <http://localhost:4200> covers sign-in and the account pages, the profile and the users admin. Production runs `deploy/compose.prod.yaml` (images: `backend/docker/Dockerfile` target `prod`, `frontend/Dockerfile` target `web`), checked end to end by `scripts/smoke-test.sh`. CI is in `.github/` (below). [`docs/`](docs/README.md) has getting started, the step-by-step feature guide and the ADRs; [`USAGE.md`](USAGE.md) every command; `scripts/rename-template.sh` turns a copy into a named project.
 
 ## Commands
 
@@ -16,7 +16,7 @@ A project template: an **Angular** frontend and a **Yii2 REST API** (PHP) on **P
 docker compose up -d              # start the stack (reads .env; every variable has a default)
 docker compose ps                 # db should report "healthy"
 curl localhost:8080/api/health-check
-docker compose logs -f api
+docker compose logs -f api        # PHP-FPM's output; the app logs to backend/runtime/logs/
 docker compose exec api composer check        # validate + PHP-CS-Fixer + PHPStan (level 8) + Rector; must pass
 docker compose exec api composer cs:fix       # fix code style
 docker compose exec api composer test         # migrate the test database, then run the Unit and Functional suites; must pass

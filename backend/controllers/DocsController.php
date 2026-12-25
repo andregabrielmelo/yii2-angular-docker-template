@@ -7,13 +7,14 @@ namespace app\controllers;
 use app\core\openapi\SpecificationBuilderInterface;
 use yii\helpers\Html;
 use yii\web\Controller;
-use yii\web\NotFoundHttpException;
 use yii\web\Response;
+use yii\web\ServerErrorHttpException;
 
 /**
- * Development only: the API reference at /api/docs (Scalar), from the OpenAPI description
- * built live from the attributes, so it shows the code as it is now (the committed
- * openapi/openapi.json is what `./yii openapi/export` last wrote).
+ * The API reference at /api/docs (Scalar). In development its OpenAPI description is built live
+ * from the attributes, so it shows the code as it is now; elsewhere it is the committed
+ * openapi/openapi.json (what `./yii openapi/export` last wrote, which `composer check` keeps
+ * current), since swagger-php is a development dependency.
  */
 final class DocsController extends Controller
 {
@@ -28,15 +29,6 @@ final class DocsController extends Controller
         $config = [],
     ) {
         parent::__construct($id, $module, $config);
-    }
-
-    public function beforeAction($action): bool
-    {
-        if (!YII_ENV_DEV) {
-            throw new NotFoundHttpException();
-        }
-
-        return parent::beforeAction($action);
     }
 
     public function actionIndex(): string
@@ -55,7 +47,7 @@ final class DocsController extends Controller
               <title>API reference</title>
             </head>
             <body>
-              <script id="api-reference" data-url="$specUrl"></script>
+              <script id="api-reference" data-url="$specUrl" data-configuration='{"withDefaultFonts":false}'></script>
               <script src="$scalarUrl" integrity="$integrity" crossorigin="anonymous"></script>
             </body>
             </html>
@@ -67,6 +59,12 @@ final class DocsController extends Controller
         $this->response->format = Response::FORMAT_RAW;
         $this->response->getHeaders()->set('Content-Type', 'application/json; charset=UTF-8');
 
-        return $this->specificationBuilder->json();
+        if (YII_ENV_DEV) {
+            return $this->specificationBuilder->json();
+        }
+        $file = __DIR__ . '/../openapi/openapi.json';
+        $json = is_file($file) ? file_get_contents($file) : false;
+
+        return $json !== false ? $json : throw new ServerErrorHttpException('openapi/openapi.json is missing.');
     }
 }

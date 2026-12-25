@@ -44,10 +44,9 @@ services:
       YII_ENV: dev
       YII_DEBUG: 1
       APP_NAME: ${APP_NAME:-App}
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_NAME: ${DB_NAME:-app}
-      DB_TEST_NAME: ${DB_NAME:-app}_test
+      DB_DSN: pgsql:host=db;port=5432;dbname=${DB_NAME:-app}
+      # The tests' own database (docker/postgres/initdb creates it).
+      DB_TEST_DSN: pgsql:host=db;port=5432;dbname=${DB_NAME:-app}_test
       DB_USER: ${DB_USER:-app}
       DB_PASSWORD: ${DB_PASSWORD:-app}
       MAILER_DSN: smtp://mailpit:1025
@@ -56,6 +55,14 @@ services:
       APP_URL: ${APP_URL:-http://localhost:${FRONTEND_HOST_PORT:-4200}}
       # Development only: production gets its own secret (openssl rand -base64 48).
       JWT_SECRET: ${JWT_SECRET:-development-only-jwt-secret-change-me-in-production}
+      JWT_ISSUER: app
+      JWT_AUDIENCE: app
+      # Seconds: access tokens 15 minutes, refresh tokens 14 days, a session at most 30 days.
+      ACCESS_TOKEN_TTL: 900
+      REFRESH_TOKEN_TTL: 1209600
+      REFRESH_TOKEN_MAX_TTL: 2592000
+      # Other sites allowed to call the API (comma-separated); none: the app proxies /api.
+      CORS_ALLOWED_ORIGINS: ''
       # The refresh cookie is Secure in production; plain-HTTP localhost needs it off.
       AUTH_COOKIE_SECURE: 0
       # off, or debug (step debugging), coverage, profile...

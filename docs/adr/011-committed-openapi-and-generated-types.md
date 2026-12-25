@@ -13,7 +13,7 @@ Every endpoint is described with swagger-php attributes, next to the code. `comp
 ## Consequences
 
 - A change to the API shows up in review as a diff of `openapi.json`, and a breaking one as a compile error in the frontend.
-- The description is browsable in development at `/api/docs` (Scalar).
+- The description is browsable in development at `/api/docs` (Scalar); in every environment since [022](022-api-reference-in-production.md).
 - swagger-php is a development dependency: the production image doesn't carry it.
 
 ## Amendment (2026-12-25)
