@@ -23,4 +23,13 @@ final class FileTargetTest extends Unit
 
         $this->assertSame(Yii::getAlias('@runtime') . '/logs/' . date('Ymd') . '_test.log', $target->logFile);
     }
+
+    public function testCreatesTheFolder(): void
+    {
+        $folder = Yii::getAlias('@runtime') . '/logs/' . uniqid('test', true);
+        new FileTarget(['logFile' => $folder . '/app.log']);
+
+        $this->assertDirectoryExists($folder);
+        rmdir($folder);
+    }
 }
