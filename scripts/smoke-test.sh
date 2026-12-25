@@ -26,8 +26,6 @@ DB_PASSWORD=$(openssl rand -hex 16)
 JWT_SECRET=$(openssl rand -base64 48)
 MAILER_DSN=null://null
 MAILER_FROM=no-reply@example.com
-ADMIN_EMAIL=$admin_email
-ADMIN_PASSWORD=$admin_password
 ENV
 
 compose() {
@@ -67,6 +65,21 @@ body=$(curl -sf "$base/api/health-check") || fail "health check"
 [ "$body" = '{"status":"ok","checks":{"db":"ok"}}' ] || fail "health check said $body"
 pass "GET /api/health-check: $body"
 
+# Nothing creates users on start, so add an active admin straight to the database: the hash
+# comes from the api image's PHP, in the format Yii's validatePassword() accepts.
+hash=$(compose exec -T api php -r 'echo password_hash($argv[1], PASSWORD_BCRYPT, ["cost" => 13]);' "$admin_password")
+compose exec -T db psql -q -U app -d app -v ON_ERROR_STOP=1 \
+    -v email="$admin_email" -v hash="$hash" >/dev/null <<'SQL' || fail "creating the admin"
+WITH admin AS (
+    INSERT INTO "user" (email, name, password_hash, status)
+    VALUES (:'email', 'Admin', :'hash', 'active')
+    RETURNING id
+)
+INSERT INTO auth_assignment (item_name, user_id, created_at)
+SELECT 'admin', id::text, extract(epoch FROM now())::int FROM admin;
+SQL
+pass "admin $admin_email added"
+
 curl -sf "$base/" | grep -q '<app-root>' || fail "the app's index.html"
 pass "GET / serves the app"
 
@@ -104,7 +117,7 @@ pass "POST /api/auth/login, refresh cookie HttpOnly, Secure, SameSite=Strict, pa
 
 me=$(curl -sf -H "Authorization: Bearer $token" "$base/api/users/me") || fail "GET /api/users/me"
 echo "$me" | grep -q "\"email\":\"$admin_email\"" || fail "users/me: $me"
-echo "$me" | grep -q '"role":"admin"' || fail "the first admin isn't an admin: $me"
-pass "GET /api/users/me as the first admin"
+echo "$me" | grep -q '"role":"admin"' || fail "the admin isn't an admin: $me"
+pass "GET /api/users/me as the admin"
 
 echo "Smoke test passed."
