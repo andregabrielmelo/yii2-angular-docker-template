@@ -26,6 +26,9 @@
         "zircote/swagger-php": "^7.15"
     },
     "autoload": {
+        "files": [
+            "GlobalFunctions.php"
+        ],
         "psr-4": {
             "app\\commands\\": "commands/",
             "app\\controllers\\": "controllers/",

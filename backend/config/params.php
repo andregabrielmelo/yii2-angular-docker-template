@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use app\core\helpers\Env;
 
 return [
     // The languages the API answers in (Accept-Language), the default first. Full codes match
@@ -15,5 +14,5 @@ return [
         'pt' => 'pt-BR',
     ],
     // The sender of every email the app sends.
-    'mailer.from' => [Env::string('MAILER_FROM', 'no-reply@example.com') => Env::string('APP_NAME', 'App')],
+    'mailer.from' => [env('MAILER_FROM') ?? 'no-reply@example.com' => env('APP_NAME') ?? 'App'],
 ];

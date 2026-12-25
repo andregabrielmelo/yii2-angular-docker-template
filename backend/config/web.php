@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use app\core\auth\RefreshCookie;
-use app\core\helpers\Env;
 use app\core\web\RequestLogBehavior;
 use app\core\web\ResponseHandler;
 use app\domain\users\User;
@@ -19,7 +18,10 @@ use yii\web\Response;
 // bind to the host's loopback (compose.yaml), so these never include the outside world.
 $params = require __DIR__ . '/params.php';
 
-$devAllowedIps = Env::list('DEV_ALLOWED_IPS', '127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16');
+$devAllowedIps = array_values(array_filter(
+    array_map(trim(...), explode(',', env('DEV_ALLOWED_IPS') ?? '127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16')),
+    static fn(string $ip): bool => $ip !== '',
+));
 
 $config = [
     'id' => 'app-api',
@@ -40,7 +42,7 @@ $config = [
         'refreshCookie' => [
             'class' => RefreshCookie::class,
             // Off only for plain-HTTP development (compose.yaml).
-            'secure' => Env::bool('AUTH_COOKIE_SECURE', true),
+            'secure' => filter_var(env('AUTH_COOKIE_SECURE') ?? '1', FILTER_VALIDATE_BOOL),
         ],
         // The response language, from Accept-Language, as the app starts: errors raised
         // before any controller runs (404) are translated too. See params 'languages'.
