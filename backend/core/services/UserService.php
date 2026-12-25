@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
-namespace app\domain\users;
+namespace app\core\services;
 
 use app\core\auth\OpaqueToken;
-use app\core\exceptions\ApiException;
+use app\core\enums\UserStatus;
+use app\core\exceptions\EmailNotConfirmedException;
 use app\core\exceptions\ValidationException;
+use app\core\models\User;
 use DateInterval;
 use DateTimeImmutable;
 use Yii;
@@ -14,6 +16,9 @@ use yii\base\Component;
 use yii\base\Security;
 use yii\di\Instance;
 use yii\mail\MailerInterface;
+use yii\web\BadRequestHttpException;
+use yii\web\ForbiddenHttpException;
+use yii\web\UnauthorizedHttpException;
 
 /**
  * The account flows: registration and email confirmation, signing in, password reset and
@@ -49,7 +54,7 @@ final class UserService extends Component
     /**
      * Activates the user a confirmation link was sent to.
      *
-     * @throws ApiException 400 invalid_link
+     * @throws BadRequestHttpException the link is invalid or expired
      */
     public function confirmEmail(string $token): User
     {
@@ -58,7 +63,7 @@ final class UserService extends Component
             'status' => UserStatus::Inactive->value,
         ])->andWhere(['>', 'email_verification_expires_at', $this->now()])->one();
         if ($user === null) {
-            throw new ApiException(400, AuthError::InvalidLink);
+            throw new BadRequestHttpException(Yii::t('app/error', 'This link is invalid or has expired.'));
         }
         $user->status = UserStatus::Active->value;
         $user->email_verification_token = null;
@@ -86,7 +91,9 @@ final class UserService extends Component
     /**
      * The user with these credentials, allowed to sign in.
      *
-     * @throws ApiException 401 invalid_credentials, 403 email_not_confirmed or account_disabled
+     * @throws UnauthorizedHttpException wrong email or password
+     * @throws EmailNotConfirmedException
+     * @throws ForbiddenHttpException the account is disabled
      */
     public function authenticate(string $email, string $password): User
     {
@@ -95,16 +102,16 @@ final class UserService extends Component
             // Spend the time a password check takes, so response times don't tell who exists.
             $this->security()->validatePassword($password, '$2y$13$' . str_repeat('a', 53));
 
-            throw new ApiException(401, AuthError::InvalidCredentials);
+            throw new UnauthorizedHttpException(Yii::t('app/error', 'Incorrect email or password.'));
         }
         if (!$user->validatePassword($password)) {
-            throw new ApiException(401, AuthError::InvalidCredentials);
+            throw new UnauthorizedHttpException(Yii::t('app/error', 'Incorrect email or password.'));
         }
         if ($user->status === UserStatus::Inactive->value) {
-            throw new ApiException(403, AuthError::EmailNotConfirmed);
+            throw new EmailNotConfirmedException();
         }
         if (!$user->isActive()) {
-            throw new ApiException(403, AuthError::AccountDisabled);
+            throw new ForbiddenHttpException(Yii::t('app/error', 'This account is disabled.'));
         }
         $user->updateAttributes(['last_login_at' => $this->now()]);
 
@@ -136,7 +143,7 @@ final class UserService extends Component
      * Sets the password of the user a reset link was sent to, and signs them out everywhere.
      * Following the link also proves the address, so an unconfirmed user becomes active.
      *
-     * @throws ApiException 400 invalid_link
+     * @throws BadRequestHttpException the link is invalid or expired
      * @throws ValidationException
      */
     public function resetPassword(string $token, string $password): User
@@ -147,7 +154,7 @@ final class UserService extends Component
             ->andWhere(['>', 'password_reset_expires_at', $this->now()])
             ->one();
         if ($user === null) {
-            throw new ApiException(400, AuthError::InvalidLink);
+            throw new BadRequestHttpException(Yii::t('app/error', 'This link is invalid or has expired.'));
         }
         $user->password = $password;
         $user->password_reset_token = null;

@@ -24,9 +24,8 @@ docker compose exec api composer openapi      # rewrite backend/openapi/openapi.
 docker compose exec api vendor/bin/codecept run Functional ActiveControllerCest   # one suite or test
 docker compose exec api ./yii migrate         # also runs when the api container starts
 docker compose exec api ./yii migrate/create 'app\migrations\CreatePostTable'   # a table with the core columns
-docker compose exec api ./yii gii/model --tableName=post --modelClass=Post --ns='app\domain\posts'
+docker compose exec api ./yii gii/model --tableName=post --modelClass=Post --ns='app\core\models'
 docker compose exec api ./yii rbac/sync       # write the Role/Permission enums to the RBAC tables (also on start)
-docker compose exec api ./yii seed/admin      # create the admin from ADMIN_EMAIL/ADMIN_PASSWORD when missing (also on start)
 docker compose exec db psql -U app app        # a psql shell (app_test for the test database)
 docker compose exec frontend npm test         # Vitest; also npm run lint, npm run format:check, npm run build
 docker compose exec frontend npm run api:generate   # frontend/src/app/core/types/api-types.ts after `composer openapi`; commit it
@@ -41,7 +40,7 @@ scripts/smoke-test.sh             # build the production images, start deploy/co
 - `frontend/`: the Angular app, ported from Cartly's (`core/`, `shared/`, `features/<feature>/`). [`frontend/README.md`](frontend/README.md) describes the layout, the session and the error handling. Node commands run in the `frontend` container (or on the host with Node 24); `node_modules` is a Compose volume.
 - `docs/`: getting started, [Adding a feature, step by step](docs/adding-a-feature.md) (follow it for new resources), [PHP and Yii 2 conventions](docs/php-conventions.md), the ADRs. `USAGE.md`: every command. `AGENTS.md`: the rules (`.claude/` has the path-scoped rules and the PHP-CS-Fixer hook; `.cursor/rules/` and `.github/copilot-instructions.md` point to the rules). `scripts/`: `smoke-test.sh`, and `rename-template.sh` (deletes itself once run).
 - `deploy/`: production. `compose.prod.yaml` (`web`, `api`, the one-shot `migrate`, `db`), `env.template` (every setting; required ones have no value), and [`deploy/README.md`](deploy/README.md) (first deploy, TLS, updates, backups). The `web` image's nginx config is in `frontend/docker/nginx/`.
-- `backend/`: the Yii2 API, one application with a web and a console entry point (ADR 013): `config/`, `controllers/`, `modules/<feature>/`, `domain/<feature>/`, `core/` (the framework layer), `commands/`, `migrations/`, `mail/`, `web/`, `tests/`, `tools/` (dev-only code-style rules), `docker/` (the PHP image, the dev nginx config). [`backend/README.md`](backend/README.md) describes each folder.
+- `backend/`: the Yii2 API, one application with a web and a console entry point (ADR 013): `config/`, `controllers/`, `modules/<feature>/`, `core/` (the framework layer, and the models, enums and services: ADR 018), `commands/`, `migrations/`, `mail/`, `web/`, `tests/`, `tools/` (dev-only code-style rules), `docker/` (the PHP image, the dev nginx config). [`backend/README.md`](backend/README.md) describes each folder.
 - PostgreSQL is pinned to major 18 (`postgres:18-alpine`); its data volume mounts `/var/lib/postgresql`, not `.../data`, as the 18+ images expect.
 
 ## Rules

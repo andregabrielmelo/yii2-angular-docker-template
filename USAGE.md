@@ -16,7 +16,7 @@ docker compose down --volumes     # stop and delete the database (and node_modul
 
 | Address | What |
 | --- | --- |
-| <http://localhost:4200> | The app (`admin@example.com` / `admin12345`) |
+| <http://localhost:4200> | The app (register an account; it starts empty) |
 | <http://localhost:8080/api/docs> | API reference (Scalar) |
 | <http://localhost:8080/debug> | Yii's debug panel |
 | <http://localhost:8080/gii> | Gii |
@@ -46,7 +46,7 @@ docker compose exec api ./yii migrate/create 'app\migrations\CreatePostTable'   
 docker compose exec api ./yii migrate/create 'app\migrations\AddSlugToPost'     # any other change
 docker compose exec api ./yii migrate         # apply (also on container start)
 docker compose exec api ./yii migrate/down 1  # undo the last one
-docker compose exec api ./yii gii/model --tableName=post --modelClass=Post --ns='app\domain\posts'
+docker compose exec api ./yii gii/model --tableName=post --modelClass=Post --ns='app\core\models'
 docker compose exec db psql -U app app        # a psql shell (app_test: the test database)
 ```
 
@@ -54,7 +54,6 @@ docker compose exec db psql -U app app        # a psql shell (app_test: the test
 
 ```bash
 docker compose exec api ./yii rbac/sync       # write the Role and Permission enums to the RBAC tables (also on start)
-docker compose exec api ./yii seed/admin      # create the admin from ADMIN_EMAIL/ADMIN_PASSWORD when missing (also on start)
 docker compose exec api ./yii token/prune     # delete expired and revoked refresh tokens
 ```
 

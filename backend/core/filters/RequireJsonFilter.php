@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace app\core\filters;
 
-use app\core\exceptions\ApiException;
-use app\core\exceptions\ErrorCode;
+use Yii;
 use yii\base\ActionFilter;
 use yii\di\Instance;
 use yii\web\Request;
+use yii\web\UnsupportedMediaTypeHttpException;
 
 /**
  * Accepts only requests whose body is declared JSON (Content-Type: application/json), with a
@@ -22,7 +22,7 @@ final class RequireJsonFilter extends ActionFilter
     {
         $contentType = strtolower(Instance::ensure('request', Request::class)->getContentType());
         if (!str_starts_with($contentType, 'application/json')) {
-            throw new ApiException(415, ErrorCode::UnsupportedMediaType);
+            throw new UnsupportedMediaTypeHttpException(Yii::t('app/error', 'Send the request body as JSON.'));
         }
 
         return parent::beforeAction($action);

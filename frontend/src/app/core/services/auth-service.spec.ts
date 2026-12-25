@@ -69,7 +69,7 @@ describe('AuthService', () => {
     const done = firstValueFrom(service.login('ada@example.com', 'wrong'));
     httpMock
       .expectOne('api/auth/login')
-      .flush({ code: 'invalid_credentials' }, { status: 401, statusText: 'Unauthorized' });
+      .flush({ code: 'unauthorized' }, { status: 401, statusText: 'Unauthorized' });
 
     await expect(done).rejects.toBeTruthy();
     expect(service.accessToken()).toBeNull();
@@ -96,7 +96,7 @@ describe('AuthService', () => {
     const refreshed = firstValueFrom(service.refresh());
     httpMock
       .expectOne('api/auth/refresh')
-      .flush({ code: 'session_expired' }, { status: 401, statusText: 'Unauthorized' });
+      .flush({ code: 'unauthorized' }, { status: 401, statusText: 'Unauthorized' });
 
     expect(await refreshed).toBe(false);
     expect(service.accessToken()).toBeNull();

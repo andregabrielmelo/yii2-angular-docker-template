@@ -92,7 +92,7 @@ export interface paths {
     put?: never;
     /**
      * Sign in
-     * @description Returns an access token and sets the refresh token cookie (HttpOnly, path /api/auth). 403 with code email_not_confirmed or account_disabled after a correct password.
+     * @description Returns an access token and sets the refresh token cookie (HttpOnly, path /api/auth). After a correct password, 403 with code email_not_confirmed (the email is not confirmed yet) or forbidden (the account is disabled).
      */
     post: operations['login'];
     delete?: never;
@@ -253,7 +253,7 @@ export interface paths {
     post?: never;
     /**
      * Delete a user
-     * @description A soft delete: the user can no longer sign in and their email address is free again. 403 (own_account) for your own account.
+     * @description A soft delete: the user can no longer sign in and their email address is free again. 403 (forbidden) for your own account.
      */
     delete: operations['deleteUser'];
     options?: never;
@@ -410,7 +410,7 @@ export interface components {
        */
       detail: string;
       /**
-       * @description For programs: validation_failed, not_found, invalid_credentials...
+       * @description For programs: validation_failed, stale_record, email_not_confirmed, or the status in snake case (not_found, forbidden...)
        * @example validation_failed
        */
       code: string;

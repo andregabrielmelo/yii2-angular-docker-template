@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace app\domain\users;
+namespace app\core\enums;
 
 /**
  * The roles, each a set of permissions. A user has exactly one role. Changing this enum and

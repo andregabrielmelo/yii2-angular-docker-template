@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace tests\Functional;
 
 use app\core\auth\RefreshToken;
-use app\domain\users\User;
-use app\domain\users\UserStatus;
+use app\core\enums\UserStatus;
+use app\core\models\User;
 use tests\Support\FunctionalTester;
 
 /**
@@ -39,7 +39,7 @@ final class AuthCest
         $I->seeResponseCodeIs(204);
         $I->sendPost('/api/auth/confirm-email', ['token' => $token]);
         $I->seeResponseCodeIs(400);
-        $I->seeResponseContainsJson(['code' => 'invalid_link']);
+        $I->seeResponseContainsJson(['code' => 'bad_request']);
 
         $I->sendPost('/api/auth/login', ['email' => 'ana@example.com', 'password' => 'my-password-1']);
         $I->seeResponseCodeIs(200);
@@ -87,11 +87,11 @@ final class AuthCest
 
         $I->sendPost('/api/auth/login', ['email' => $user->email, 'password' => 'wrong-password']);
         $I->seeResponseCodeIs(401);
-        $I->seeResponseContainsJson(['code' => 'invalid_credentials', 'detail' => 'Incorrect email or password.']);
+        $I->seeResponseContainsJson(['code' => 'unauthorized', 'detail' => 'Incorrect email or password.']);
 
         $I->sendPost('/api/auth/login', ['email' => 'nobody@example.com', 'password' => 'wrong-password']);
         $I->seeResponseCodeIs(401);
-        $I->seeResponseContainsJson(['code' => 'invalid_credentials']);
+        $I->seeResponseContainsJson(['code' => 'unauthorized']);
     }
 
     public function aDisabledUserCantSignIn(FunctionalTester $I): void
@@ -100,7 +100,7 @@ final class AuthCest
         $I->sendPost('/api/auth/login', ['email' => $user->email, 'password' => FunctionalTester::PASSWORD]);
 
         $I->seeResponseCodeIs(403);
-        $I->seeResponseContainsJson(['code' => 'account_disabled']);
+        $I->seeResponseContainsJson(['code' => 'forbidden']);
     }
 
     public function signInAttemptsAreRateLimited(FunctionalTester $I): void
@@ -147,7 +147,7 @@ final class AuthCest
         $I->resetCookie('refresh_token', self::COOKIE);
         $I->sendPost('/api/auth/refresh', ['refresh_token' => $stolen]);
         $I->seeResponseCodeIs(401);
-        $I->seeResponseContainsJson(['code' => 'session_expired']);
+        $I->seeResponseContainsJson(['code' => 'unauthorized']);
 
         $I->assertSame(0, (int) RefreshToken::find()->where(['revoked_at' => null])->count(), 'the whole family is revoked');
     }
@@ -157,7 +157,7 @@ final class AuthCest
         $I->sendPost('/api/auth/refresh', []);
 
         $I->seeResponseCodeIs(401);
-        $I->seeResponseContainsJson(['code' => 'session_expired']);
+        $I->seeResponseContainsJson(['code' => 'unauthorized']);
     }
 
     public function refreshAndLogoutOnlyAcceptJson(FunctionalTester $I): void

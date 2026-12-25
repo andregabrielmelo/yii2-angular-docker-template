@@ -17,7 +17,7 @@ use OpenApi\Spec as OAS;
         new OAS\Property(property: 'title', schema: new OAS\Schema(type: 'string', example: 'Unprocessable entity')),
         new OAS\Property(property: 'status', schema: new OAS\Schema(type: 'integer', example: 422)),
         new OAS\Property(property: 'detail', schema: new OAS\Schema(description: 'For people: translated, safe to show.', type: 'string', example: 'The data is invalid.')),
-        new OAS\Property(property: 'code', schema: new OAS\Schema(description: 'For programs: validation_failed, not_found, invalid_credentials...', type: 'string', example: 'validation_failed')),
+        new OAS\Property(property: 'code', schema: new OAS\Schema(description: 'For programs: validation_failed, stale_record, email_not_confirmed, or the status in snake case (not_found, forbidden...)', type: 'string', example: 'validation_failed')),
         new OAS\Property(property: 'requestId', schema: new OAS\Schema(description: 'The X-Request-ID of the request, also in the logs.', type: 'string')),
         new OAS\Property(
             property: 'errors',
