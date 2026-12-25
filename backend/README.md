@@ -15,7 +15,6 @@ docker compose exec api ./yii migrate           # apply migrations (also done wh
 docker compose exec api ./yii migrate/create 'app\migrations\CreatePostTable'   # a table with the core columns
 docker compose exec api ./yii gii/model --tableName=post --modelClass=Post --ns='app\domain\posts'
 docker compose exec api ./yii rbac/sync         # write the Role and Permission enums to the RBAC tables
-docker compose exec api ./yii seed/admin        # create the admin (ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME) when missing
 docker compose exec api ./yii token/prune       # delete expired and revoked refresh tokens (daily in production)
 ```
 
@@ -28,7 +27,7 @@ docker compose exec api ./yii token/prune       # delete expired and revoked ref
 | `modules/<feature>/` | A feature's web code (`auth`, `users`): `controllers/`, `requests/` input models, `searches/`, `resources/` |
 | `domain/<feature>/` | A feature's models, services and enums (`users/`), used by the API and the console alike |
 | `core/` | The generic framework layer (below), including `openapi/` (the spec builder and its shared schemas) |
-| `commands/` | The console's controllers (`./yii openapi`, `rbac`, `seed`, `token`) |
+| `commands/` | The console's controllers (`./yii openapi`, `rbac`, `token`) |
 | `migrations/` | Namespaced migrations (`app\migrations\M<yymmddhhmmss><Name>`); `templates/` holds what `./yii migrate/create` writes |
 | `mail/` | Email views |
 | `web/` | `index.php`, the API's entry point (`yii` is the console's) |

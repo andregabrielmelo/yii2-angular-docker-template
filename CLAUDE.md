@@ -26,7 +26,6 @@ docker compose exec api ./yii migrate         # also runs when the api container
 docker compose exec api ./yii migrate/create 'app\migrations\CreatePostTable'   # a table with the core columns
 docker compose exec api ./yii gii/model --tableName=post --modelClass=Post --ns='app\domain\posts'
 docker compose exec api ./yii rbac/sync       # write the Role/Permission enums to the RBAC tables (also on start)
-docker compose exec api ./yii seed/admin      # create the admin from ADMIN_EMAIL/ADMIN_PASSWORD when missing (also on start)
 docker compose exec db psql -U app app        # a psql shell (app_test for the test database)
 docker compose exec frontend npm test         # Vitest; also npm run lint, npm run format:check, npm run build
 docker compose exec frontend npm run api:generate   # frontend/src/app/core/types/api-types.ts after `composer openapi`; commit it
