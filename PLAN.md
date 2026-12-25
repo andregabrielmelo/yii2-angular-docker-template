@@ -60,7 +60,7 @@ yii2-angular-docker-template/
 │   │   │   ├── exceptions/       # ErrorCode, HasErrorCode, ValidationException, StaleRecordException
 │   │   │   ├── auth/             # JwtIssuer, RefreshTokenService (rotation, families, grace window)
 │   │   │   ├── filters/          # PermissionFilter, (RateLimitFilter in phase 4)
-│   │   │   ├── helpers/          # Env, ModelLoader, CorsHelper
+│   │   │   ├── helpers/          # ModelLoader, CorsHelper
 │   │   │   ├── log/              # JsonStreamTarget (JSON lines on stderr)
 │   │   │   ├── messages/         # pt-BR (app.php, error.php); English is the source language
 │   │   │   ├── rest/             # Controller, ActiveController, Serializer

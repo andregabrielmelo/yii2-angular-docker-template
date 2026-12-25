@@ -9,5 +9,6 @@ define('YII_ENV', 'test');
 define('YII_DEBUG', false);
 
 require_once __DIR__ . '/../vendor/autoload.php';
+require_once __DIR__ . '/../config/constants.php';
 require_once __DIR__ . '/../vendor/yiisoft/yii2/Yii.php';
 require_once __DIR__ . '/../config/bootstrap.php';
