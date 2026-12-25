@@ -15,6 +15,9 @@ use yii\db\AfterSaveEvent;
 use yii\db\BaseActiveRecord;
 use yii\db\JsonExpression;
 
+use function array_key_exists;
+use function in_array;
+
 /**
  * Records every change of its model in the `audit_log` table: who (user id, request id), what
  * (table, record id) and how (the old and new values of the attributes that changed).
@@ -72,7 +75,7 @@ final class AuditLogBehavior extends Behavior
         }
 
         $action = 'updated';
-        if (\array_key_exists(ActiveRecord::DELETED_AT, $new)) {
+        if (array_key_exists(ActiveRecord::DELETED_AT, $new)) {
             $action = $new[ActiveRecord::DELETED_AT] === null ? 'restored' : 'deleted';
         }
         $old = $this->clean($old);
@@ -99,7 +102,7 @@ final class AuditLogBehavior extends Behavior
         $clean = [];
         foreach ($attributes as $name => $value) {
             $name = (string) $name;
-            if (\in_array($name, $this->ignored, true)) {
+            if (in_array($name, $this->ignored, true)) {
                 continue;
             }
             $clean[$name] = preg_match($this->secretPattern, $name) === 1 && $value !== null ? self::REDACTED : $value;

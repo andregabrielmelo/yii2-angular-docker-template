@@ -17,6 +17,8 @@ use yii\web\Request;
 use yii\web\Response;
 use yii\web\UnprocessableEntityHttpException;
 
+use function is_array;
+
 /**
  * `POST /<resource>/{id}/clone`: copies the record with its CloneableBehavior and answers 201
  * with the copy and its Location. The body's attributes (safe in $scenario) are set on the copy,
@@ -54,7 +56,7 @@ final class CloneAction extends Action
 
         $body = Instance::ensure('request', Request::class)->getBodyParams();
         /** @var array<string, mixed> $attributes */
-        $attributes = \is_array($body) ? $body : [];
+        $attributes = is_array($body) ? $body : [];
         $copy = $behavior->cloneRecord($attributes, $this->scenario);
         if (!$copy instanceof ActiveRecord) {
             throw new UnprocessableEntityHttpException(Yii::t('app/error', 'This item can\'t be copied.'));

@@ -14,6 +14,9 @@ use yii\db\Connection;
 use yii\db\Expression;
 use yii\di\Instance;
 
+use function chr;
+use function ord;
+
 /**
  * Issues, rotates and revokes refresh tokens (table refresh_token).
  *
@@ -177,8 +180,8 @@ final class RefreshTokenService extends Component
     private static function uuid(): string
     {
         $bytes = random_bytes(16);
-        $bytes[6] = \chr((\ord($bytes[6]) & 0x0F) | 0x40);
-        $bytes[8] = \chr((\ord($bytes[8]) & 0x3F) | 0x80);
+        $bytes[6] = chr((ord($bytes[6]) & 0x0F) | 0x40);
+        $bytes[8] = chr((ord($bytes[8]) & 0x3F) | 0x80);
 
         return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
     }

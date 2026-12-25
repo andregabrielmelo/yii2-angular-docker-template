@@ -14,13 +14,14 @@ use yii\db\StaleObjectException;
 use yii\filters\auth\HttpBearerAuth;
 use yii\filters\ContentNegotiator;
 use yii\filters\Cors;
+use yii\rest\Controller as YiiController;
 use yii\web\Response;
 
 /**
  * Base class of the API's controllers: JSON only, bearer-token authentication for every action
  * except those in $noAuthActions, and validate() for request models.
  */
-class Controller extends \yii\rest\Controller
+class Controller extends YiiController
 {
     /** @var list<string> Public actions: they skip authentication entirely. */
     public array $noAuthActions = [];

@@ -8,13 +8,16 @@ use app\core\exceptions\ValidationException;
 use Override;
 use yii\base\Model;
 use yii\data\Pagination;
+use yii\rest\Serializer as YiiSerializer;
+
+use function array_key_exists;
 
 /**
  * Lists as `{ items, total, _meta: { totalCount, pageCount, currentPage, perPage } }`, without
  * HATEOAS links, and a model's validation errors as `{ errors: { field: [messages] } }` (which
  * the ResponseHandler turns into a 422 problem).
  */
-class Serializer extends \yii\rest\Serializer
+class Serializer extends YiiSerializer
 {
     #[Override]
     public $collectionEnvelope = 'items';
@@ -26,7 +29,7 @@ class Serializer extends \yii\rest\Serializer
     {
         /** @var array<string, mixed> $result */
         $result = parent::serializeDataProvider($dataProvider);
-        if (!\array_key_exists('total', $result)) {
+        if (!array_key_exists('total', $result)) {
             $result['total'] = $dataProvider->getTotalCount();
         }
 

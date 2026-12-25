@@ -10,6 +10,8 @@ use yii\web\Cookie;
 use yii\web\Request;
 use yii\web\Response;
 
+use function is_string;
+
 /**
  * The cookie the browser keeps its refresh token in: HttpOnly (scripts can't read it),
  * SameSite=Strict, and only sent to the auth endpoints ($path). $secure is off only for
@@ -25,7 +27,7 @@ final class RefreshCookie extends Component
     {
         $value = $request->getCookies()->getValue($this->name);
 
-        return \is_string($value) && $value !== '' ? $value : null;
+        return is_string($value) && $value !== '' ? $value : null;
     }
 
     public function set(Response $response, IssuedRefreshToken $token): void

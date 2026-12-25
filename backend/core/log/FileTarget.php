@@ -7,13 +7,16 @@ namespace app\core\log;
 use Yii;
 use yii\base\Exception;
 use yii\helpers\FileHelper;
+use yii\log\FileTarget as YiiFileTarget;
+
+use function dirname;
 
 /**
  * yii\log\FileTarget (@runtime/logs/app.log by default, rotated by size), with an optional
  * date prefix: `'logFile' => '@runtime/logs/error/app.log'` and `enableDatePrefix` write to
  * `@runtime/logs/error/20261225_app.log`, one file a day. The folder is created up front.
  */
-final class FileTarget extends \yii\log\FileTarget
+final class FileTarget extends YiiFileTarget
 {
     public bool $enableDatePrefix = false;
 
@@ -28,7 +31,7 @@ final class FileTarget extends \yii\log\FileTarget
             $this->logFile = (string) Yii::getAlias($this->logFile);
         }
 
-        $logDirectory = \dirname($this->logFile);
+        $logDirectory = dirname($this->logFile);
 
         if ($this->enableDatePrefix) {
             $filename = basename($this->logFile);

@@ -4,15 +4,17 @@ declare(strict_types=1);
 
 namespace app\core\db;
 
+use yii\db\ActiveQuery as YiiActiveQuery;
+
 /**
  * The query every core ActiveRecord returns from find(), with the soft-delete scopes. Rows are
  * not filtered by default: callers say what they want, and the REST layer asks for notDeleted().
  * On a model without soft delete both scopes leave the query unchanged / empty.
  *
  * @template T of ActiveRecord|array = ActiveRecord|array<array-key, mixed>
- * @extends \yii\db\ActiveQuery<T>
+ * @extends YiiActiveQuery<T>
  */
-class ActiveQuery extends \yii\db\ActiveQuery
+class ActiveQuery extends YiiActiveQuery
 {
     /**
      * Only rows that are not soft-deleted.

@@ -13,6 +13,10 @@ use yii\di\Instance;
 use yii\web\Request;
 use yii\web\Response;
 
+use function count;
+use function is_array;
+use function is_scalar;
+
 /**
  * Limits how often an action runs per client: at most $limit requests per $window seconds,
  * counted per action, client IP and, optionally, a value from the request ($key, such as the
@@ -44,11 +48,11 @@ final class RateLimitFilter extends ActionFilter
         $request = Instance::ensure('request', Request::class);
         $cache = Instance::ensure($this->cache, CacheInterface::class);
         $extra = $this->key instanceof Closure ? ($this->key)($request) : '';
-        $cacheKey = [self::class, $action->getUniqueId(), $request->getUserIP(), \is_scalar($extra) ? mb_strtolower(trim((string) $extra)) : ''];
+        $cacheKey = [self::class, $action->getUniqueId(), $request->getUserIP(), is_scalar($extra) ? mb_strtolower(trim((string) $extra)) : ''];
 
         $now = time();
         $entry = $cache->get($cacheKey);
-        [$count, $resetAt] = \is_array($entry) && \count($entry) === 2 && $entry[1] > $now ? $entry : [0, $now + $this->window];
+        [$count, $resetAt] = is_array($entry) && count($entry) === 2 && $entry[1] > $now ? $entry : [0, $now + $this->window];
         if ($count >= $this->limit) {
             Instance::ensure('response', Response::class)->getHeaders()->set('Retry-After', (string) ($resetAt - $now));
 

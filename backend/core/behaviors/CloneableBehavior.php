@@ -11,6 +11,7 @@ use yii\base\Behavior;
 use yii\base\InvalidCallException;
 use yii\base\InvalidConfigException;
 use yii\base\Model;
+use yii\db\ActiveQuery as YiiActiveQuery;
 
 /**
  * Copies a record, and the records it owns, in one transaction:
@@ -128,12 +129,12 @@ final class CloneableBehavior extends Behavior
     }
 
     /**
-     * @return \yii\db\ActiveQuery<ActiveRecord>
+     * @return YiiActiveQuery<ActiveRecord>
      */
-    private function ownedRelation(ActiveRecord $source, string $name): \yii\db\ActiveQuery
+    private function ownedRelation(ActiveRecord $source, string $name): YiiActiveQuery
     {
         $query = $source->getRelation($name, false);
-        if (!$query instanceof \yii\db\ActiveQuery) {
+        if (!$query instanceof YiiActiveQuery) {
             throw new InvalidConfigException($source::class . " has no relation {$name} to clone.");
         }
         $primaryKey = $source::primaryKey();

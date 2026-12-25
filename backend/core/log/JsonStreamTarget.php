@@ -13,6 +13,9 @@ use Yii;
 use yii\log\Logger;
 use yii\log\Target;
 
+use function is_string;
+use function sprintf;
+
 /**
  * Writes each log message as one JSON line to a stream (stderr by default), where Docker
  * collects it. Every line carries the request id, so a request's lines can be found together.
@@ -69,7 +72,7 @@ final class JsonStreamTarget extends Target
                 'file' => $content->getFile() . ':' . $content->getLine(),
                 'trace' => explode("\n", $content->getTraceAsString()),
             ];
-        } elseif (\is_string($content)) {
+        } elseif (is_string($content)) {
             $entry['message'] = $content;
         } else {
             $entry['context'] = $content;
@@ -101,7 +104,7 @@ final class JsonStreamTarget extends Target
 
     private static function time(float $timestamp): ?string
     {
-        $time = DateTimeImmutable::createFromFormat('U.u', \sprintf('%.6F', $timestamp));
+        $time = DateTimeImmutable::createFromFormat('U.u', sprintf('%.6F', $timestamp));
 
         return $time === false ? null : $time->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.vP');
     }

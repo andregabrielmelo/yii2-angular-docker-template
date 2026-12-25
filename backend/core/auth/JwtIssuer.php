@@ -16,6 +16,10 @@ use Psr\Clock\ClockInterface;
 use yii\base\Component;
 use yii\base\InvalidConfigException;
 
+use function is_int;
+use function is_string;
+use function strlen;
+
 /**
  * Issues and checks access tokens: JWTs signed with HS256, claims sub (the user id), tv (the
  * user's token version), jti, iss, aud, iat, nbf and exp.
@@ -44,7 +48,7 @@ final class JwtIssuer extends Component
     public function init(): void
     {
         parent::init();
-        if (\strlen($this->secret) < 32) {
+        if (strlen($this->secret) < 32) {
             throw new InvalidConfigException('JWT_SECRET must be at least 32 bytes long.');
         }
         $this->clock ??= new SystemClock();
@@ -97,7 +101,7 @@ final class JwtIssuer extends Component
         }
         $subject = $parsed->claims()->get('sub');
         $version = $parsed->claims()->get('tv');
-        if (!\is_string($subject) || $subject === '' || !\is_int($version)) {
+        if (!is_string($subject) || $subject === '' || !is_int($version)) {
             return null;
         }
 

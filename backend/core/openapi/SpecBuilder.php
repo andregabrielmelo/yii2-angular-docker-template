@@ -11,6 +11,10 @@ use OpenApi\Utils\Pipeline;
 use RuntimeException;
 use yii\base\InvalidConfigException;
 
+use function array_slice;
+use function count;
+use function dirname;
+
 /**
  * Builds the OpenAPI description from the OpenApi\Spec attributes in controllers/, modules/,
  * core/openapi/ and domain/ (zircote/swagger-php, a development dependency). Any warning
@@ -34,8 +38,8 @@ final readonly class SpecBuilder
         if (!class_exists(Builder::class)) {
             throw new InvalidConfigException('zircote/swagger-php is a development dependency: run composer install without --no-dev.');
         }
-        $root = \dirname(__DIR__, 2);
-        $known = \count($this->logger->problems());
+        $root = dirname(__DIR__, 2);
+        $known = count($this->logger->problems());
         $result = new Builder($this->logger)
             ->setVersion('3.1.0')
             // Descriptions come from the attributes only: the docblocks are written for PHP
@@ -43,7 +47,7 @@ final readonly class SpecBuilder
             ->withAugmenters(static fn(Pipeline $augmenters): Pipeline => $augmenters->remove(Docblocks::class))
             ->addSource([$root . '/controllers', $root . '/modules', $root . '/core/openapi', $root . '/domain'])
             ->build();
-        $problems = \array_slice($this->logger->problems(), $known);
+        $problems = array_slice($this->logger->problems(), $known);
         if ($problems !== [] || !$result->isValid()) {
             throw new RuntimeException("The OpenAPI attributes have problems:\n- " . implode("\n- ", $problems));
         }

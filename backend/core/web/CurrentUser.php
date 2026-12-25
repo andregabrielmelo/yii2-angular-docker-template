@@ -8,6 +8,9 @@ use Yii;
 use yii\base\InvalidConfigException;
 use yii\web\Application as WebApplication;
 
+use function is_int;
+use function is_string;
+
 /**
  * Who is making the request, for code that also runs outside one (behaviors, logging): null in
  * the console, for guests, and while the app has no user component configured.
@@ -25,6 +28,6 @@ final class CurrentUser
             return null;
         }
 
-        return \is_int($id) || \is_string($id) ? $id : null;
+        return is_int($id) || is_string($id) ? $id : null;
     }
 }

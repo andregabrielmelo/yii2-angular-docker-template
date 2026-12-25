@@ -19,6 +19,9 @@ use yii\di\Instance;
 use yii\web\ErrorHandler;
 use yii\web\Response;
 
+use function is_array;
+use function is_string;
+
 /**
  * Turns every JSON error response into RFC 9457 problem details, served as
  * application/problem+json:
@@ -121,7 +124,7 @@ final class ResponseHandler extends Behavior
         if ($errorCode instanceof ProblemCode) {
             return $errorCode->message();
         }
-        if (\is_array($data) && isset($data['message']) && \is_string($data['message']) && $data['message'] !== '') {
+        if (is_array($data) && isset($data['message']) && is_string($data['message']) && $data['message'] !== '') {
             return $data['message'];
         }
 
@@ -136,19 +139,19 @@ final class ResponseHandler extends Behavior
      */
     private function errorsFrom(mixed $data): array
     {
-        if (!\is_array($data)) {
+        if (!is_array($data)) {
             return [];
         }
         $items = $data['errors'] ?? (array_is_list($data) ? $data : null);
-        if (!\is_array($items)) {
+        if (!is_array($items)) {
             return [];
         }
 
         $errors = [];
         foreach ($items as $key => $item) {
-            if (\is_string($key) && \is_array($item)) {
+            if (is_string($key) && is_array($item)) {
                 $errors[$key] = array_values(array_map(strval(...), array_filter($item, is_scalar(...))));
-            } elseif (\is_array($item) && isset($item['field'], $item['message'])) {
+            } elseif (is_array($item) && isset($item['field'], $item['message'])) {
                 $errors[(string) $item['field']][] = (string) $item['message'];
             }
         }

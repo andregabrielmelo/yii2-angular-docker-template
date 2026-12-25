@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace app\core\db;
 
 use yii\db\ColumnSchemaBuilder;
+use yii\db\Migration as YiiMigration;
+
+use function sprintf;
 
 /**
  * Base class of the app's migrations, with the column types and sets the core ActiveRecord's
  * conventions expect (see its column table).
  */
-abstract class Migration extends \yii\db\Migration
+abstract class Migration extends YiiMigration
 {
     /**
      * A PostgreSQL `timestamptz`: a moment in time, stored as UTC and read in the session's zone.
@@ -76,7 +79,7 @@ abstract class Migration extends \yii\db\Migration
         $db = $this->getDb();
         $columns = array_map($db->quoteColumnName(...), [...$groupColumns, $column]);
         $name = $db->getSchema()->getRawTableName($table) . '_' . $column . '_key';
-        $this->execute(\sprintf(
+        $this->execute(sprintf(
             'ALTER TABLE %s ADD CONSTRAINT %s UNIQUE (%s) DEFERRABLE INITIALLY DEFERRED',
             $db->quoteTableName($table),
             $db->quoteColumnName($name),

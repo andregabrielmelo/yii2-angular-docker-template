@@ -7,6 +7,8 @@ namespace app\core\validators;
 use Yii;
 use yii\validators\Validator;
 
+use function is_array;
+
 /**
  * Checks that a value is an array (a JSON list or object). Null is skipped; an empty array is
  * valid. Use `'list' => true` to require a list (["a", "b"], not {"a": 1}).
@@ -33,7 +35,7 @@ final class ArrayValidator extends Validator
      */
     protected function validateValue($value): ?array
     {
-        if (\is_array($value) && (!$this->list || array_is_list($value))) {
+        if (is_array($value) && (!$this->list || array_is_list($value))) {
             return null;
         }
 

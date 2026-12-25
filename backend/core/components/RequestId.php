@@ -8,6 +8,8 @@ use Yii;
 use yii\base\Component;
 use yii\web\Application as WebApplication;
 
+use function is_string;
+
 /**
  * The id that ties together a request's log lines and its response (the X-Request-ID header,
  * the `requestId` of a problem). An id sent by the client or a proxy is kept when it looks like
@@ -33,6 +35,6 @@ final class RequestId extends Component
         }
         $value = Yii::$app->getRequest()->getHeaders()->get($this->headerName);
 
-        return \is_string($value) && preg_match('/^[A-Za-z0-9._:-]{1,128}$/', $value) === 1 ? $value : null;
+        return is_string($value) && preg_match('/^[A-Za-z0-9._:-]{1,128}$/', $value) === 1 ? $value : null;
     }
 }

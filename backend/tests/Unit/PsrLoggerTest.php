@@ -10,6 +10,8 @@ use stdClass;
 use Yii;
 use yii\log\Logger;
 
+use function array_slice;
+
 final class PsrLoggerTest extends Unit
 {
     public function testForwardsToYiiUnderItsCategory(): void
@@ -23,8 +25,8 @@ final class PsrLoggerTest extends Unit
         Yii::setLogger($yiiLogger);
 
         $messages = $log->messages;
-        $this->assertSame(['Unknown schema on 12', Logger::LEVEL_WARNING, 'library'], \array_slice($messages[0], 0, 3));
-        $this->assertSame(['Parsed', Logger::LEVEL_TRACE, 'library'], \array_slice($messages[1], 0, 3));
+        $this->assertSame(['Unknown schema on 12', Logger::LEVEL_WARNING, 'library'], array_slice($messages[0], 0, 3));
+        $this->assertSame(['Parsed', Logger::LEVEL_TRACE, 'library'], array_slice($messages[1], 0, 3));
     }
 
     public function testKeepsWarningsAndAbove(): void

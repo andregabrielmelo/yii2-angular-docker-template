@@ -9,6 +9,9 @@ use yii\base\Model;
 use yii\db\BaseActiveRecord;
 use yii\web\BadRequestHttpException;
 
+use function array_key_exists;
+use function is_array;
+
 /**
  * Builds models from nested request data, for endpoints that save a record with its children
  * in one request (an order and its lines):
@@ -33,10 +36,10 @@ final class ModelLoader
      */
     public static function fromArray(array $data, string $class, string $key): ?Model
     {
-        if (!\array_key_exists($key, $data) || $data[$key] === null || $data[$key] === []) {
+        if (!array_key_exists($key, $data) || $data[$key] === null || $data[$key] === []) {
             return null;
         }
-        if (!\is_array($data[$key]) || array_is_list($data[$key])) {
+        if (!is_array($data[$key]) || array_is_list($data[$key])) {
             throw new BadRequestHttpException(Yii::t('app/error', '{key} must be an object.', ['key' => $key]));
         }
 
@@ -60,23 +63,23 @@ final class ModelLoader
      */
     public static function listFromArray(array $data, string $class, string $key, array $relations = []): ?array
     {
-        if (!\array_key_exists($key, $data) || $data[$key] === null) {
+        if (!array_key_exists($key, $data) || $data[$key] === null) {
             return null;
         }
         $rows = $data[$key];
-        if (!\is_array($rows) || !array_is_list($rows)) {
+        if (!is_array($rows) || !array_is_list($rows)) {
             throw new BadRequestHttpException(Yii::t('app/error', '{key} must be a list.', ['key' => $key]));
         }
 
         $models = [];
         foreach ($rows as $row) {
-            if (!\is_array($row)) {
+            if (!is_array($row)) {
                 throw new BadRequestHttpException(Yii::t('app/error', '{key} must be a list of objects.', ['key' => $key]));
             }
             $model = new $class();
             $model->load($row, '');
             foreach ($relations as $relation => $spec) {
-                [$childClass, $childRelations] = \is_array($spec) ? [$spec[0], $spec[1] ?? []] : [$spec, []];
+                [$childClass, $childRelations] = is_array($spec) ? [$spec[0], $spec[1] ?? []] : [$spec, []];
                 /** @var array<string, class-string<Model>|array{0: class-string<Model>, 1?: array<string, mixed>}> $childRelations */
                 $children = self::listFromArray($row, $childClass, $relation, $childRelations);
                 if ($children !== null && $model instanceof BaseActiveRecord) {

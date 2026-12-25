@@ -23,6 +23,8 @@ use yii\web\NotFoundHttpException;
 use yii\web\Request;
 use yii\web\User;
 
+use function count;
+
 /**
  * CRUD endpoints for one model: index (paginated, sorted, searchable), view, create, update and
  * delete (soft, when the table supports it).
@@ -146,7 +148,7 @@ abstract class ActiveController extends Controller
     {
         $modelClass = $this->modelClass;
         $keys = $modelClass::primaryKey();
-        if (\count($keys) !== 1) {
+        if (count($keys) !== 1) {
             throw new InvalidConfigException($modelClass . ' needs a single-column primary key for the REST actions.');
         }
 

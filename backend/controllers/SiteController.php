@@ -13,6 +13,8 @@ use yii\db\Connection;
 use yii\di\Instance;
 use yii\web\Response;
 
+use function in_array;
+
 /**
  * Endpoints that belong to no resource: the health check that Compose and the deployment probe.
  */
@@ -53,7 +55,7 @@ final class SiteController extends Controller
         $checks = [
             'db' => $this->databaseIsReachable(),
         ];
-        $healthy = !\in_array(false, $checks, true);
+        $healthy = !in_array(false, $checks, true);
 
         Instance::ensure('response', Response::class)->setStatusCode($healthy ? 200 : 503);
 

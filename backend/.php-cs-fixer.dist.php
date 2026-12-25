@@ -20,10 +20,12 @@ return new Config()
         'declare_strict_types' => true,
         'strict_param' => true,
         'strict_comparison' => true,
-        'native_function_invocation' => ['include' => ['@compiler_optimized'], 'scope' => 'namespaced'],
         'no_unused_imports' => true,
         'ordered_imports' => ['imports_order' => ['class', 'function', 'const'], 'sort_algorithm' => 'alpha'],
-        'global_namespace_import' => ['import_classes' => true, 'import_functions' => false, 'import_constants' => false],
+        // Imports over qualifiers: `use function is_string;`, never `\is_string()` (docs/php-conventions.md, A1).
+        'global_namespace_import' => ['import_classes' => true, 'import_functions' => true, 'import_constants' => true],
+        'native_function_invocation' => false,
+        'native_constant_invocation' => false,
         // Imports the fully qualified names Rector writes (\app\domain\users\User in code).
         'fully_qualified_strict_types' => ['import_symbols' => true],
         'single_quote' => true,

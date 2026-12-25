@@ -13,6 +13,8 @@ use yii\db\ActiveRecord as YiiActiveRecord;
 use yii\db\IntegrityException;
 use yii\db\Query;
 
+use function count;
+
 final class PositionBehaviorTest extends Unit
 {
     protected UnitTester $tester;
@@ -197,6 +199,6 @@ final class PositionBehaviorTest extends Unit
             ->orderBy(['position' => SORT_ASC])
             ->all(TestStep::getDb());
         $this->assertSame($names, array_column($rows, 'name'));
-        $this->assertSame(range(1, \count($names)), array_map(intval(...), array_column($rows, 'position')));
+        $this->assertSame(range(1, count($names)), array_map(intval(...), array_column($rows, 'position')));
     }
 }

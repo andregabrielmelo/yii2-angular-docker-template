@@ -11,6 +11,11 @@ use yii\web\Controller;
 use yii\web\Request;
 use yii\web\UrlManager;
 
+use function dirname;
+use function in_array;
+use function is_array;
+use function is_string;
+
 /**
  * openapi/openapi.json and the API agree: every operation it lists reaches an action, and every
  * action of the API's controllers is listed. (`composer check` checks the file is up to date.)
@@ -45,11 +50,11 @@ final class OpenApiTest extends Unit
     private function operations(): array
     {
         /** @var array{paths: array<string, array<string, mixed>>} $spec */
-        $spec = json_decode((string) file_get_contents(\dirname(__DIR__, 2) . '/openapi/openapi.json'), true, flags: JSON_THROW_ON_ERROR);
+        $spec = json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/openapi/openapi.json'), true, flags: JSON_THROW_ON_ERROR);
         $operations = [];
         foreach ($spec['paths'] as $path => $item) {
             foreach (array_keys($item) as $method) {
-                if (\in_array($method, ['get', 'post', 'put', 'patch', 'delete'], true)) {
+                if (in_array($method, ['get', 'post', 'put', 'patch', 'delete'], true)) {
                     $operations[] = [strtoupper($method), $path];
                 }
             }
@@ -72,13 +77,13 @@ final class OpenApiTest extends Unit
             $_SERVER = $server;
         }
 
-        return \is_array($parsed) && \is_string($parsed[0]) ? $parsed[0] : null;
+        return is_array($parsed) && is_string($parsed[0]) ? $parsed[0] : null;
     }
 
     private function actionExists(string $route): bool
     {
         $parts = Yii::$app?->createController($route);
-        if (!\is_array($parts) || !$parts[0] instanceof Controller) {
+        if (!is_array($parts) || !$parts[0] instanceof Controller) {
             return false;
         }
 
@@ -92,7 +97,7 @@ final class OpenApiTest extends Unit
      */
     private function apiRoutes(): array
     {
-        $root = \dirname(__DIR__, 2);
+        $root = dirname(__DIR__, 2);
         $routes = [];
         $files = [...glob("{$root}/controllers/*Controller.php") ?: [], ...glob("{$root}/modules/*/controllers/*Controller.php") ?: []];
         foreach ($files as $file) {

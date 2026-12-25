@@ -8,6 +8,8 @@ use LogicException;
 use yii\di\Instance;
 use yii\rbac\DbManager;
 
+use function in_array;
+
 /**
  * Roles and permissions in the RBAC tables (yii\rbac\DbManager), kept in step with the Role
  * and Permission enums.
@@ -76,14 +78,14 @@ final class Rbac
 
         $roles = Role::values();
         foreach ($manager->getRoles() as $name => $item) {
-            if (!\in_array($name, $roles, true)) {
+            if (!in_array($name, $roles, true)) {
                 $manager->remove($item);
                 $changes[] = "removed role {$name}";
             }
         }
         $permissions = array_column(Permission::cases(), 'value');
         foreach ($manager->getPermissions() as $name => $item) {
-            if (!\in_array($name, $permissions, true)) {
+            if (!in_array($name, $permissions, true)) {
                 $manager->remove($item);
                 $changes[] = "removed permission {$name}";
             }

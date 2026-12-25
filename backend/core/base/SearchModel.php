@@ -13,6 +13,10 @@ use yii\base\Model;
 use yii\data\ActiveDataProvider;
 use yii\db\Expression;
 
+use function in_array;
+use function is_int;
+use function sprintf;
+
 /**
  * The query behind a list endpoint, built from the request's query parameters:
  *
@@ -124,7 +128,7 @@ abstract class SearchModel extends Model
         $condition = ['or'];
         foreach ($columns as $column) {
             $condition[] = new Expression(
-                \sprintf('unaccent(%s) ILIKE unaccent(:search)', $this->modelClass()::getDb()->quoteColumnName($column)),
+                sprintf('unaccent(%s) ILIKE unaccent(:search)', $this->modelClass()::getDb()->quoteColumnName($column)),
                 [':search' => $pattern],
             );
         }
@@ -147,7 +151,7 @@ abstract class SearchModel extends Model
         $allowed = $params['allowed'] === 'fieldNames' ? $this->fieldNames() : $this->expandNames();
         foreach ($this->names((string) $this->$attribute) as $name) {
             $root = explode('.', $name, 2)[0];
-            if (!\in_array($root, $allowed, true)) {
+            if (!in_array($root, $allowed, true)) {
                 $this->addError($attribute, Yii::t('app/error', 'Unknown name in {attribute}: {name}.', [
                     'attribute' => $attribute,
                     'name' => $name,
@@ -206,7 +210,7 @@ abstract class SearchModel extends Model
     {
         $names = [];
         foreach ($definitions as $key => $value) {
-            $names[] = \is_int($key) ? (string) $value : $key;
+            $names[] = is_int($key) ? (string) $value : $key;
         }
 
         return $names;
