@@ -21,6 +21,15 @@ final class DocsController extends Controller
     private const string SCALAR_URL = 'https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.88.0/dist/browser/standalone.js';
     private const string SCALAR_INTEGRITY = 'sha384-EqxZbpc6fWzLoOtNJjm24j61zNQ6Rx5036TDFn84mI+ScgpUOYBghjuYMGddOviy';
 
+    public function __construct(
+        $id,
+        $module,
+        private readonly SpecBuilder $specBuilder,
+        $config = [],
+    ) {
+        parent::__construct($id, $module, $config);
+    }
+
     public function beforeAction($action): bool
     {
         if (!YII_ENV_DEV) {
@@ -58,6 +67,6 @@ final class DocsController extends Controller
         $this->response->format = Response::FORMAT_RAW;
         $this->response->getHeaders()->set('Content-Type', 'application/json; charset=UTF-8');
 
-        return SpecBuilder::json();
+        return $this->specBuilder->json();
     }
 }

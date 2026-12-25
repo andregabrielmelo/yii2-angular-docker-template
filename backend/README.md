@@ -52,7 +52,7 @@ Generic code every feature builds on. Nothing in it knows about a product.
 | `behaviors/` | `SoftDeleteBehavior`, `AuditLogBehavior` (to `audit_log`), `BooleanTypecastBehavior`, `CloneableBehavior` (copy a record and what it owns), `PositionBehavior` (a 1..n order per group) |
 | `exceptions/` | `ProblemCode` (an error code enum: the problem's `code` and default message), `ErrorCode` (the core's codes), `ApiException` (any status with a code), `ValidationException` (422), `StaleRecordException` (409) |
 | `web/` | `ResponseHandler` (every error as problem details), `RequestLogBehavior` (one log line per request), `CurrentUser` |
-| `components/`, `log/` | `RequestId` (`X-Request-ID`), `JsonStreamTarget` (JSON lines on stderr) |
+| `components/`, `log/` | `RequestId` (`X-Request-ID`), `JsonStreamTarget` (JSON lines on stderr), `FileTarget` (a file under `runtime/logs/`, optionally one a day), `PsrLogger` (a PSR-3 logger onto Yii's log, for libraries that take one) |
 | `helpers/`, `validators/`, `filters/` | `ModelLoader` (nested request data → models), `CorsHelper`; `ArrayValidator`; `PermissionFilter`, `RateLimitFilter` (429), `RequireJsonFilter` (415) |
 | `messages/` | pt-BR translations of the `app` and `app/error` categories (English is the source) |
 
@@ -131,7 +131,7 @@ Run `composer openapi` after changing an endpoint. `composer check` fails when t
 
 ### Logs
 
-The API logs JSON lines on stderr (`docker compose logs api`): one `request` line per request, and errors and warnings with their exception. No log target records `$_SERVER` or other request variables, because the environment holds the secrets.
+The API logs JSON lines on stderr (`docker compose logs api`): one `request` line per request, and errors and warnings with their exception. What swagger-php reports while building the OpenAPI description also goes to `runtime/logs/openapi.log` (category `openapi`). No log target records `$_SERVER` or other request variables, because the environment holds the secrets.
 
 ## Configuration
 
