@@ -57,6 +57,11 @@ return [
             ),
         ],
         'singletons' => [
+            // One instance, injected by type and also served as the `refreshTokens` component.
+            RefreshTokenService::class => [
+                'ttl' => (int) (env('REFRESH_TOKEN_TTL') ?? 1_209_600),
+                'maxTtl' => (int) (env('REFRESH_TOKEN_MAX_TTL') ?? 2_592_000),
+            ],
             UserService::class => [
                 // Email links point to the frontend.
                 'appUrl' => rtrim(env('APP_URL') ?? 'http://localhost:4200', '/'),
@@ -75,12 +80,9 @@ return [
             'audience' => env('JWT_AUDIENCE') ?? 'app',
             'ttl' => (int) (env('ACCESS_TOKEN_TTL') ?? 900),
         ],
-        'refreshTokens' => [
-            'class' => RefreshTokenService::class,
-            'ttl' => (int) (env('REFRESH_TOKEN_TTL') ?? 1_209_600),
-            'maxTtl' => (int) (env('REFRESH_TOKEN_MAX_TTL') ?? 2_592_000),
-        ],
-        // Roles and permissions: app\core\enums\Role and Permission, synced by ./yii rbac/sync.
+        // The container's singleton (above), so Instance::ensure('refreshTokens') and injection share it.
+        'refreshTokens' => RefreshTokenService::class,
+        // Roles and permissions: app\domain\users\Role and Permission, synced by ./yii rbac/sync.
         'authManager' => [
             'class' => DbManager::class,
             'cache' => 'cache',
