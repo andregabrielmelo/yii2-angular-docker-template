@@ -12,6 +12,7 @@ use RuntimeException;
 use Throwable;
 use yii\base\Event;
 use yii\di\Instance;
+use yii\helpers\Json;
 use yii\web\ErrorHandler;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
@@ -65,8 +66,8 @@ final class ResponseHandlerTest extends Unit
             ['field' => 'name', 'message' => 'Name is too short.'],
         ]);
 
-        $this->assertSame(['name' => ['Name cannot be blank.', 'Name is too short.']], $response->data['errors']);
-        $this->assertSame(ResponseHandler::FORMAT, $response->format);
+        $this->assertSame(['name' => ['Name cannot be blank.', 'Name is too short.']], $this->decode($response)['errors']);
+        $this->assertSame(ResponseHandler::CONTENT_TYPE, $response->getHeaders()->get('Content-Type'));
     }
 
     public function testSuccessfulResponsesAreLeftAlone(): void
@@ -75,6 +76,7 @@ final class ResponseHandlerTest extends Unit
 
         $this->assertSame(['ok' => true], $response->data);
         $this->assertSame(Response::FORMAT_JSON, $response->format);
+        $this->assertNotNull($response->getHeaders()->get('X-Request-ID'));
     }
 
     /**
@@ -82,10 +84,20 @@ final class ResponseHandlerTest extends Unit
      */
     private function problemFor(Throwable $exception, int $status): array
     {
-        $data = $this->send($exception, $status, ['message' => $exception->getMessage()])->data;
-        $this->assertIsArray($data);
+        return $this->decode($this->send($exception, $status, ['message' => $exception->getMessage()]));
+    }
 
-        return $data;
+    /**
+     * @return array<string, mixed>
+     */
+    private function decode(Response $response): array
+    {
+        $this->assertSame(Response::FORMAT_RAW, $response->format);
+        $this->assertIsString($response->data);
+        $problem = Json::decode($response->data);
+        $this->assertIsArray($problem);
+
+        return $problem;
     }
 
     private function send(?Throwable $exception, int $status, mixed $data): Response
@@ -95,8 +107,7 @@ final class ResponseHandlerTest extends Unit
 
         $response = new Response(['format' => Response::FORMAT_JSON, 'data' => $data]);
         $response->setStatusCode($status);
-        $response->attachBehavior('responseHandler', ResponseHandler::class);
-        $response->trigger(Response::EVENT_BEFORE_SEND, new Event());
+        new ResponseHandler(['event' => new Event(['sender' => $response])])->formatResponse();
         $errorHandler->exception = null;
 
         return $response;

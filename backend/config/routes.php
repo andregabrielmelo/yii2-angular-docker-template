@@ -12,7 +12,7 @@ use yii\rest\UrlRule;
 return [
     'GET,HEAD api/health-check' => 'site/health-check',
 
-    // The API reference (Scalar) and the description it reads, openapi/openapi.json (ADR 020).
+    // The API reference (Scalar) and its OpenAPI description: app\controllers\DocsController.
     'GET,HEAD api/docs' => 'docs/index',
     'GET,HEAD api/docs/openapi.json' => 'docs/spec',
 

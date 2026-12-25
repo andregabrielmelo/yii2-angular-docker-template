@@ -6,8 +6,8 @@ namespace app\controllers;
 
 use Yii;
 use yii\web\Controller;
-use yii\web\NotFoundHttpException;
 use yii\web\Response;
+use yii\web\ServerErrorHttpException;
 
 /**
  * The API reference at /api/docs (Scalar), in every environment, from openapi/openapi.json: the
@@ -38,7 +38,7 @@ final class DocsController extends Controller
               <title>API reference</title>
             </head>
             <body>
-              <script id="api-reference" data-url="$specUrl"></script>
+              <script id="api-reference" data-url="$specUrl" data-configuration='{"withDefaultFonts":false}'></script>
               <script src="$scalarUrl" integrity="$integrity" crossorigin="anonymous"></script>
             </body>
             </html>

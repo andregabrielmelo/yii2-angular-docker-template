@@ -48,7 +48,7 @@ Set the new tags in `.env`, then `pull` and `up -d --wait` again. `migrate` runs
 ## Day to day
 
 ```bash
-docker compose -f compose.prod.yaml --env-file .env logs -f api      # JSON lines: one per request, plus errors
+docker compose -f compose.prod.yaml --env-file .env exec api sh -c 'tail -f runtime/logs/request/*_app.log'   # one line per request (error/, warning/ too; the logs volume)
 docker compose -f compose.prod.yaml --env-file .env run --rm api ./yii token/prune   # drop expired refresh tokens (a daily cron)
 docker compose -f compose.prod.yaml --env-file .env exec db pg_dump -U app app | gzip > app-$(date +%F).sql.gz   # a backup
 ```

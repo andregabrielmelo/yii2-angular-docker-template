@@ -2,6 +2,15 @@
 # (falling back to index.html for the app's routes) and passes /api to PHP-FPM in the api
 # container. TLS, HTTP/2 and HSTS belong to the proxy in front of it (deploy/README.md).
 # ${API_UPSTREAM} comes from the environment (the image's default: api:9000).
+
+# The app's CSP is the one the dev server sends (angular.json), without the websocket the dev
+# server's live reload needs. The API reference (/api/docs, app\controllers\DocsController) also
+# loads Scalar from jsDelivr, pinned by its hash, and styles itself inline.
+map $uri $content_security_policy {
+    default "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+    /api/docs "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+}
+
 server {
     listen 8080;
     listen [::]:8080;
@@ -21,19 +30,7 @@ server {
 
     include /etc/nginx/snippets/security-headers.conf;
 
-    # The API reference page: the /api/ block with the CSP Scalar needs (its description,
-    # /api/docs/openapi.json, stays under /api/).
-    location = /api/docs {
-        include /etc/nginx/snippets/docs-security-headers.conf;
-        include fastcgi_params;
-        fastcgi_param SCRIPT_FILENAME /app/web/index.php;
-        fastcgi_param SCRIPT_NAME /index.php;
-        fastcgi_pass ${API_UPSTREAM};
-        fastcgi_read_timeout 60s;
-    }
-
-    # ^~: every /api/ path goes to PHP, even one that ends in an extension (/api/docs/openapi.json),
-    # which the static-file regex locations below would otherwise take.
+    # ^~: no regex location below takes an /api/ path, such as /api/docs/openapi.json.
     location ^~ /api/ {
         include /etc/nginx/snippets/security-headers.conf;
         include fastcgi_params;

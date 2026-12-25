@@ -12,12 +12,13 @@ $config = [
     'controllerMap' => [
         'migrate' => [
             'class' => MigrateController::class,
-            // Namespaced migrations (M<yymmddhhmmss><Name>), autoloaded like any class:
-            // ./yii migrate/create 'app\migrations\CreatePostTable'
+            // Namespaced migrations only: ./yii migrate/create 'app\migrations\CreatePostTable'.
+            // migrationPath must be null, or the files in @app/migrations are found a second
+            // time as migrations without a namespace (Yii matches their names case-insensitively).
             'migrationPath' => null,
             'migrationNamespaces' => ['app\migrations'],
-            'migrationTable' => '{{%migration}}',
-            // Strict types, final classes on app\core\db\Migration (migrations/templates).
+            // Strict types, final classes on app\core\db\Migration (migrations/templates). Every
+            // generator is listed: the config replaces Yii's list, it doesn't merge into it.
             'templateFile' => '@app/migrations/templates/migration.php',
             'generatorTemplateFiles' => [
                 'create_table' => '@app/migrations/templates/createTable.php',
@@ -29,12 +30,6 @@ $config = [
         ],
     ],
 ];
-
-if (YII_ENV_DEV) {
-    // ./yii gii/model --tableName=project --modelClass=Project --ns='app\core\models'
-    $config['bootstrap'][] = 'gii';
-    $config['modules']['gii'] = (require __DIR__ . '/gii.php')();
-}
 
 if (YII_ENV_TEST) {
     // The tables the tests' own models use (tests/Support/Migrations).

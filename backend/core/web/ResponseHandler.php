@@ -11,11 +11,12 @@ use app\core\exceptions\ProblemCode;
 use app\core\exceptions\ValidationException;
 use Throwable;
 use Yii;
-use yii\base\Behavior;
+use yii\base\BaseObject;
 use yii\base\Event;
 use yii\base\InvalidCallException;
 use yii\base\UserException;
 use yii\di\Instance;
+use yii\helpers\Json;
 use yii\web\ErrorHandler;
 use yii\web\Response;
 
@@ -34,37 +35,40 @@ use yii\web\Response;
  * `detail` is for people (translated, safe to show); `code` is for programs (ErrorCode, or the
  * status's name: not_found, forbidden…); `errors` maps fields to messages on a 422. Unexpected
  * exceptions answer a generic 500 and are logged; with YII_DEBUG on, the problem also carries
- * the exception (`debug`). Attached to the response component (`as responseHandler`).
+ * the exception (`debug`). Every response also gets its X-Request-ID header. Run by the response
+ * component's beforeSend event (config/web.php):
  *
- * @extends Behavior<Response>
+ * ```php
+ * Yii::createObject(['class' => ResponseHandler::class, 'event' => $event])->formatResponse();
+ * ```
  */
-final class ResponseHandler extends Behavior
+final class ResponseHandler extends BaseObject
 {
-    /** The response format (and formatter) problem details are written with. */
-    public const string FORMAT = 'problem';
+    public const string CONTENT_TYPE = 'application/problem+json; charset=UTF-8';
 
-    /**
-     * @return array<string, string>
-     */
-    public function events(): array
-    {
-        return [Response::EVENT_BEFORE_SEND => 'beforeSend'];
-    }
+    /** The response's beforeSend event. */
+    public ?Event $event = null;
 
-    public function beforeSend(Event $event): void
+    public function formatResponse(): void
     {
         $response = $this->response();
+        $requestId = Instance::ensure('requestId', RequestId::class);
+        $response->getHeaders()->set($requestId->headerName, $requestId->getId());
+
         if (!$response->getIsClientError() && !$response->getIsServerError()) {
             return;
         }
         // HTML pages (the debug panel, Gii) and files keep Yii's own error output.
-        if ($response->format !== Response::FORMAT_JSON && $response->format !== self::FORMAT) {
+        if ($response->format !== Response::FORMAT_JSON) {
             return;
         }
 
         $exception = Instance::ensure('errorHandler', ErrorHandler::class)->exception;
-        $response->data = $this->problem($response->statusCode, $exception, $response->data);
-        $response->format = self::FORMAT;
+        $problem = $this->problem($response->statusCode, $exception, $response->data);
+        // Written here, since the JSON formatter would set its own Content-Type.
+        $response->format = Response::FORMAT_RAW;
+        $response->data = Json::encode($problem, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $response->getHeaders()->set('Content-Type', self::CONTENT_TYPE);
     }
 
     /**
@@ -158,6 +162,8 @@ final class ResponseHandler extends Behavior
 
     private function response(): Response
     {
-        return $this->owner ?? throw new InvalidCallException(self::class . ' is not attached to a response.');
+        $sender = $this->event?->sender;
+
+        return $sender instanceof Response ? $sender : throw new InvalidCallException(self::class . ' needs the response\'s beforeSend event.');
     }
 }

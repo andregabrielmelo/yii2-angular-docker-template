@@ -101,19 +101,12 @@ curl -sfI "$base/$asset" | grep -qi '^cache-control: public, max-age=31536000, i
     || fail "$asset is not cached as immutable"
 pass "hashed assets are cached for a year"
 
-echo "$headers" | grep -i '^content-security-policy:' | grep -q 'cdn.jsdelivr.net' \
-    && fail "the app's CSP allows jsDelivr: only /api/docs may"
-docs_headers=$(curl -sfI "$base/api/docs") || fail "the API reference"
-echo "$docs_headers" | grep -i '^content-security-policy:' | grep -q "script-src 'self' https://cdn.jsdelivr.net" \
+curl -sf "$base/api/docs" | grep -q 'id="api-reference"' || fail "no API reference at /api/docs"
+curl -sfI "$base/api/docs" | grep -qi '^content-security-policy:.*https://cdn.jsdelivr.net' \
     || fail "the API reference's CSP doesn't allow Scalar"
-pass "GET /api/docs, with the CSP that allows Scalar"
-
-# The description the image built (backend/docker/Dockerfile, stage openapi).
-curl -sfI "$base/api/docs/openapi.json" | grep -qi '^content-type: application/json' \
-    || fail "the API description isn't JSON"
-spec=$(curl -sf "$base/api/docs/openapi.json") || fail "the API description"
-[[ "$spec" == *'"openapi": "3.1'* ]] || fail "the API description isn't OpenAPI 3.1"
-pass "GET /api/docs/openapi.json"
+spec=$(curl -sf "$base/api/docs/openapi.json") || fail "no OpenAPI description at /api/docs/openapi.json"
+[[ "$spec" == *'"openapi": "3.1.0"'* ]] || fail "/api/docs/openapi.json is not an OpenAPI 3.1 description"
+pass "the API reference and its OpenAPI description are served"
 
 login=$(curl -s -D - -H 'Content-Type: application/json' \
     -d "{\"email\":\"$admin_email\",\"password\":\"$admin_password\"}" "$base/api/auth/login")

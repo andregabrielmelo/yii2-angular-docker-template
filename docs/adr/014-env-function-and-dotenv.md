@@ -1,6 +1,6 @@
 # 014. Settings read with env(), and an optional backend/.env
 
-Status: Accepted (2026-12-25). Supersedes part of [010](010-configuration-from-the-environment.md): the `Env` helper and "no dotenv".
+Status: Accepted (2026-12-25); superseded in part by [020](020-required-environment-variables.md) (no defaults in the code, no `config/constants.php`). Supersedes part of [010](010-configuration-from-the-environment.md): the `Env` helper and "no dotenv".
 
 ## Context
 
