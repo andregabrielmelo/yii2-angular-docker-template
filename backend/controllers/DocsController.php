@@ -4,37 +4,28 @@ declare(strict_types=1);
 
 namespace app\controllers;
 
-use app\core\openapi\SpecificationBuilderInterface;
-use yii\helpers\Html;
+use Yii;
 use yii\web\Controller;
 use yii\web\Response;
 use yii\web\ServerErrorHttpException;
 
 /**
- * The API reference at /api/docs (Scalar). In development its OpenAPI description is built live
- * from the attributes, so it shows the code as it is now; elsewhere it is the committed
- * openapi/openapi.json (what `./yii openapi/export` last wrote, which `composer check` keeps
- * current), since swagger-php is a development dependency.
+ * The API reference at /api/docs (Scalar), in every environment, from openapi/openapi.json: the
+ * description `./yii openapi/export` writes from the attributes. In development that is the last
+ * export (run `composer openapi` to see a change); the production image builds it from the code
+ * it ships (docker/Dockerfile, stage `openapi`). See ADR 020.
  */
 final class DocsController extends Controller
 {
     /** Scalar's standalone bundle, pinned by version and hash. */
     private const string SCALAR_URL = 'https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.88.0/dist/browser/standalone.js';
     private const string SCALAR_INTEGRITY = 'sha384-EqxZbpc6fWzLoOtNJjm24j61zNQ6Rx5036TDFn84mI+ScgpUOYBghjuYMGddOviy';
-
-    public function __construct(
-        $id,
-        $module,
-        private readonly SpecificationBuilderInterface $specificationBuilder,
-        $config = [],
-    ) {
-        parent::__construct($id, $module, $config);
-    }
+    private const string SPEC_URL = '/api/docs/openapi.json';
 
     public function actionIndex(): string
     {
         $this->response->format = Response::FORMAT_HTML;
-        $specUrl = Html::encode('/api/docs/openapi.json');
+        $specUrl = self::SPEC_URL;
         $scalarUrl = self::SCALAR_URL;
         $integrity = self::SCALAR_INTEGRITY;
 
@@ -54,17 +45,23 @@ final class DocsController extends Controller
             HTML;
     }
 
+    /**
+     * @throws NotFoundHttpException when openapi/openapi.json is missing (never exported)
+     */
     public function actionSpec(): string
     {
+        $file = Yii::getAlias('@app/openapi/openapi.json');
+        $json = is_file($file) ? file_get_contents($file) : false;
+        if ($json === false) {
+            // Only a checkout that never ran the export: the file is committed, and built into the image.
+            Yii::warning("$file is missing: run composer openapi.", __METHOD__);
+
+            throw new NotFoundHttpException(Yii::t('app/error', 'The item was not found.'));
+        }
+
         $this->response->format = Response::FORMAT_RAW;
         $this->response->getHeaders()->set('Content-Type', 'application/json; charset=UTF-8');
 
-        if (YII_ENV_DEV) {
-            return $this->specificationBuilder->json();
-        }
-        $file = __DIR__ . '/../openapi/openapi.json';
-        $json = is_file($file) ? file_get_contents($file) : false;
-
-        return $json !== false ? $json : throw new ServerErrorHttpException('openapi/openapi.json is missing.');
+        return $json;
     }
 }

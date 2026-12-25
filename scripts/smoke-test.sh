@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Builds the production images, starts deploy/compose.prod.yaml under a project of its own with
 # throwaway secrets, and checks what a user would hit: the app, a deep link, the API's health,
-# the security headers, signing in (with the refresh cookie's attributes) and an authenticated
-# request. Then removes the stack and its volume. CI runs it; so can you:
+# the security headers, the API reference and its description, signing in (with the refresh
+# cookie's attributes) and an authenticated request. Then removes the stack and its volume. CI runs it; so can you:
 #   scripts/smoke-test.sh            # SMOKE_PORT=18090 by default
 #   scripts/smoke-test.sh --keep     # leave the stack running to look around
 set -euo pipefail

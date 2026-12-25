@@ -55,4 +55,7 @@ docker compose -f compose.prod.yaml --env-file .env exec db pg_dump -U app app |
 
 ## Checking the stack
 
+The API reference is public at `https://<host>/api/docs`, with the description the api image built from its code at `/api/docs/openapi.json` ([ADR 020](../docs/adr/020-public-api-reference-from-the-built-description.md)).
+
+
 `scripts/smoke-test.sh` (from the repository root) builds both images, starts this stack under the `app-smoke` project with throwaway secrets on port 18090, and checks the app, a deep link, the headers, the cache, the API reference, signing in (and the refresh cookie's attributes) and an authenticated request, then removes it. `--keep` leaves it running.
