@@ -2,6 +2,10 @@
 
 Releases follow [Semantic Versioning](https://semver.org/); each is a `release/<version>` (or, for a fix, `hotfix/<version>`) branch merged into `main` and tagged `v<version>`.
 
+## Unreleased
+
+- **Breaking: a user's role is the `user.role` column** ([ADR 014](docs/adr/014-roles-as-rbac-default-roles.md)). Roles are RBAC default roles that `RoleRule` grants by that column, and `authManager` is `app\core\rbac\DefaultRoleManager`, a `DbManager` without assignments. Migration `M261224100000AddUserRole` copies each user's role from `auth_assignment` and drops the table; `./yii rbac/sync` then attaches the rule to the roles (both run on start and deploy). `Rbac::assignRole()` is gone: set `$user->role` instead. The API is unchanged.
+
 ## 0.2.0 (2026-12-24)
 
 - **Breaking: the backend is one Yii application** ([ADR 013](docs/adr/013-one-yii-application.md)). `api/`, `common/` and `console/` are gone. In their place are `config/` (`common.php`, `web.php`, `console.php`), `controllers/`, `modules/`, `domain/`, `core/` (now with `openapi/`), `commands/`, `migrations/` (templates in `migrations/templates/`), `mail/`, `web/` and one `runtime/`. Every class moved to the `app\` namespace. To keep an existing database, rename its migration history once:

@@ -31,7 +31,7 @@ When two designs both work, choose the simpler one and say which principle decid
 - Migrations are namespaced (`./yii migrate/create 'app\migrations\Create<Name>Table'`), extend `app\core\db\Migration`, and create any PostgreSQL extension they use (`IF NOT EXISTS`).
 - Routes are explicit rules in `config/routes.php`, all under `api/`; an unlisted URL is a 404.
 - Controllers extend `app\core\rest\Controller`, or `ActiveController` for CRUD. Business rules live in models and services, not controllers.
-- Permissions are `<resource>:<action>` cases of `app\domain\users\Permission`, granted to roles in `Role::permissions()`; `./yii rbac/sync` after changing them. The frontend's `Permission` mirrors the enum.
+- Permissions are `<resource>:<action>` cases of `app\domain\users\Permission`, granted to roles in `Role::permissions()`; `./yii rbac/sync` after changing them. The frontend's `Permission` mirrors the enum. A user's role is the `user.role` column: roles are RBAC default roles granted by `RoleRule`, with no assignments ([ADR 014](docs/adr/014-roles-as-rbac-default-roles.md)), so set `role` and never call `assign()`.
 - Errors are exceptions, never hand-built arrays: `ApiException($status, $code)`, `ValidationException` (`$this->validate($model, $data)`), Yii's `HttpException`s. A feature's codes are an enum implementing `ProblemCode` ([ADR 003](docs/adr/003-problem-details-errors.md)).
 - Every message a client sees goes through `Yii::t('app' | 'app/error', ...)`, with its pt-BR entry in `core/messages/pt-BR/` ([ADR 009](docs/adr/009-english-and-pt-br.md)).
 - Every endpoint is described with swagger-php attributes; run `composer openapi` and commit `openapi/openapi.json` ([ADR 011](docs/adr/011-committed-openapi-and-generated-types.md)).
