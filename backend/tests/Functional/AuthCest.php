@@ -264,7 +264,7 @@ final class AuthCest
         [$header, , $signature] = explode('.', $I->amBearerOf($user));
         $payload = rtrim(strtr(base64_encode((string) json_encode(['sub' => (string) $user->id, 'tv' => 0, 'exp' => time() + 900, 'iss' => 'app', 'aud' => 'app'])), '+/', '-_'), '=');
 
-        $I->amAuthenticatedAs("{$header}.{$payload}.{$signature}");
+        $I->amAuthenticatedAs("$header.$payload.$signature");
         $I->sendGet('/api/users/me');
         $I->seeResponseCodeIs(401);
     }

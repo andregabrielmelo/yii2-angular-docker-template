@@ -36,7 +36,7 @@ final class OpenapiController extends Controller
             mkdir(dirname($file), 0o775, true);
         }
         file_put_contents($file, $this->specBuilder->json());
-        $this->stdout("Wrote {$file}\n");
+        $this->stdout("Wrote $file\n");
 
         return ExitCode::OK;
     }

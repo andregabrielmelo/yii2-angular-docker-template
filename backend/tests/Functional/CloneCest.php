@@ -25,7 +25,7 @@ final class CloneCest
     {
         $I->amSignedInWith('test-items:read', 'test-items:write');
         $I->haveHttpHeader('Content-Type', 'application/json');
-        $I->sendPost("/api/test-items/{$this->itemId}/clone", ['name' => 'Checklist (copy)']);
+        $I->sendPost("/api/test-items/$this->itemId/clone", ['name' => 'Checklist (copy)']);
 
         $I->seeResponseCodeIs(201);
         $body = $I->grabJson();
@@ -39,7 +39,7 @@ final class CloneCest
     public function anEmptyBodyCopiesAsIs(FunctionalTester $I): void
     {
         $I->amSignedInWith('test-items:read', 'test-items:write');
-        $I->sendPost("/api/test-items/{$this->itemId}/clone");
+        $I->sendPost("/api/test-items/$this->itemId/clone");
 
         $I->seeResponseCodeIs(201);
         $I->assertSame('Checklist', $I->grabJson()['name']);
@@ -48,7 +48,7 @@ final class CloneCest
     public function readersCantClone(FunctionalTester $I): void
     {
         $I->amSignedInWith('test-items:read');
-        $I->sendPost("/api/test-items/{$this->itemId}/clone");
+        $I->sendPost("/api/test-items/$this->itemId/clone");
 
         $I->seeResponseCodeIs(403);
     }
@@ -57,7 +57,7 @@ final class CloneCest
     {
         $I->amSignedInWith('test-items:read', 'test-items:write');
         $I->haveHttpHeader('Content-Type', 'application/json');
-        $I->sendPost("/api/test-items/{$this->itemId}/clone", ['name' => '']);
+        $I->sendPost("/api/test-items/$this->itemId/clone", ['name' => '']);
 
         $I->seeResponseCodeIs(422);
         $I->seeResponseContainsJson(['code' => 'validation_failed']);
@@ -71,14 +71,14 @@ final class CloneCest
         $I->seeResponseCodeIs(404);
 
         TestItem::findOne($this->itemId)?->delete();
-        $I->sendPost("/api/test-items/{$this->itemId}/clone");
+        $I->sendPost("/api/test-items/$this->itemId/clone");
         $I->seeResponseCodeIs(404);
     }
 
     public function onlyPostCopies(FunctionalTester $I): void
     {
         $I->amSignedInWith('test-items:read', 'test-items:write');
-        $I->sendGet("/api/test-items/{$this->itemId}/clone");
+        $I->sendGet("/api/test-items/$this->itemId/clone");
 
         $I->seeResponseCodeIs(404);
     }

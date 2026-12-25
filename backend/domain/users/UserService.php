@@ -203,7 +203,7 @@ final class UserService extends Component
     private function send(User $user, string $view, string $subject, array $params): void
     {
         $sent = Instance::ensure('mailer', MailerInterface::class)
-            ->compose(['html' => "{$view}-html", 'text' => "{$view}-text"], ['user' => $user, ...$params])
+            ->compose(['html' => "$view-html", 'text' => "$view-text"], ['user' => $user, ...$params])
             ->setFrom(Yii::$app?->params['mailer.from'] ?? 'no-reply@example.com')
             ->setTo([$user->email => $user->name])
             ->setSubject($subject)

@@ -181,7 +181,7 @@ final class PositionBehaviorTest extends Unit
 
     private function reload(TestStep $step): TestStep
     {
-        return TestStep::findOne($step->id) ?? throw new RuntimeException("Step {$step->id} is gone.");
+        return TestStep::findOne($step->id) ?? throw new RuntimeException("Step $step->id is gone.");
     }
 
     /**

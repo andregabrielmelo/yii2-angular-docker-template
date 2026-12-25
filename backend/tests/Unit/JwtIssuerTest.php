@@ -54,8 +54,8 @@ final class JwtIssuerTest extends Unit
         [$header, $payload, $signature] = explode('.', $issuer->issue(1, 0)->value);
         $forged = rtrim(strtr(base64_encode((string) json_encode(['sub' => '2', 'tv' => 0, 'exp' => time() + 900])), '+/', '-_'), '=');
 
-        $this->assertNull($issuer->parse("{$header}.{$forged}.{$signature}"));
-        $this->assertNull($issuer->parse("{$header}.{$payload}."));
+        $this->assertNull($issuer->parse("$header.$forged.$signature"));
+        $this->assertNull($issuer->parse("$header.$payload."));
         $this->assertNull($issuer->parse('not-a-jwt'));
         $this->assertNull($issuer->parse(''));
     }

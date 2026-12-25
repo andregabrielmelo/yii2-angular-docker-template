@@ -135,13 +135,13 @@ final class CloneableBehavior extends Behavior
     {
         $query = $source->getRelation($name, false);
         if (!$query instanceof YiiActiveQuery) {
-            throw new InvalidConfigException($source::class . " has no relation {$name} to clone.");
+            throw new InvalidConfigException($source::class . " has no relation $name to clone.");
         }
         $primaryKey = $source::primaryKey();
         $pointsHere = $query->link !== [] && array_diff(array_values($query->link), $primaryKey) === [];
         if ($query->via !== null || !$pointsHere) {
             throw new InvalidConfigException(
-                $source::class . "::{$name} can't be cloned: its records must point at this record's primary key, without via().",
+                $source::class . "::$name can't be cloned: its records must point at this record's primary key, without via().",
             );
         }
 

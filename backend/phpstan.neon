@@ -13,6 +13,7 @@ parameters:
         - migrations
         - modules
         - tests
+        - tools
         - web
         - yii
         - GlobalFunctions.php

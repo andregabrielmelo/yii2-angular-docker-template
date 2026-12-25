@@ -29,8 +29,8 @@ final class OpenApiTest extends Unit
     {
         foreach ($this->operations() as [$method, $path]) {
             $route = $this->resolve($method, $path);
-            $this->assertNotNull($route, "{$method} {$path} matches no URL rule");
-            $this->assertTrue($this->actionExists($route), "{$method} {$path} → {$route}, which doesn't exist");
+            $this->assertNotNull($route, "$method $path matches no URL rule");
+            $this->assertTrue($this->actionExists($route), "$method $path → $route, which doesn't exist");
         }
     }
 
@@ -99,7 +99,7 @@ final class OpenApiTest extends Unit
     {
         $root = dirname(__DIR__, 2);
         $routes = [];
-        $files = [...glob("{$root}/controllers/*Controller.php") ?: [], ...glob("{$root}/modules/*/controllers/*Controller.php") ?: []];
+        $files = [...glob("$root/controllers/*Controller.php") ?: [], ...glob("$root/modules/*/controllers/*Controller.php") ?: []];
         foreach ($files as $file) {
             $module = preg_match('#/modules/([^/]+)/controllers/#', $file, $m) === 1 ? $m[1] . '/' : '';
             $id = Inflector::camel2id(basename($file, 'Controller.php'));
@@ -116,7 +116,7 @@ final class OpenApiTest extends Unit
             }
             foreach (array_diff($actions, ['options']) as $action) {
                 $this->assertNotNull($controller->createAction((string) $action));
-                $routes[] = "{$module}{$id}/{$action}";
+                $routes[] = "$module$id/$action";
             }
         }
 

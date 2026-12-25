@@ -20,7 +20,7 @@ final class TokenController extends Controller
     public function actionPrune(): int
     {
         $count = Instance::ensure('refreshTokens', RefreshTokenService::class)->prune();
-        $this->stdout("Deleted {$count} refresh tokens.\n");
+        $this->stdout("Deleted $count refresh tokens.\n");
 
         return ExitCode::OK;
     }

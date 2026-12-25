@@ -127,7 +127,7 @@ final class ActiveControllerCest
     {
         $id = $this->idOf($I, 'Banana');
         $I->amSignedInWith('test-items:read', 'test-items:write');
-        $I->sendPatch("/api/test-items/{$id}", ['name' => 'Banana-prata', 'version' => 0]);
+        $I->sendPatch("/api/test-items/$id", ['name' => 'Banana-prata', 'version' => 0]);
 
         $I->seeResponseCodeIs(200);
         $I->seeResponseContainsJson(['name' => 'Banana-prata', 'version' => 1]);
@@ -137,8 +137,8 @@ final class ActiveControllerCest
     {
         $id = $this->idOf($I, 'Banana');
         $I->amSignedInWith('test-items:read', 'test-items:write');
-        $I->sendPatch("/api/test-items/{$id}", ['name' => 'First', 'version' => 0]);
-        $I->sendPatch("/api/test-items/{$id}", ['name' => 'Second', 'version' => 0]);
+        $I->sendPatch("/api/test-items/$id", ['name' => 'First', 'version' => 0]);
+        $I->sendPatch("/api/test-items/$id", ['name' => 'Second', 'version' => 0]);
 
         $I->seeResponseCodeIs(409);
         $I->seeResponseContainsJson(['code' => 'stale_record']);
@@ -149,10 +149,10 @@ final class ActiveControllerCest
     {
         $id = $this->idOf($I, 'Café');
         $I->amSignedInWith('test-items:read', 'test-items:write');
-        $I->sendDelete("/api/test-items/{$id}");
+        $I->sendDelete("/api/test-items/$id");
         $I->seeResponseCodeIs(204);
 
-        $I->sendGet("/api/test-items/{$id}");
+        $I->sendGet("/api/test-items/$id");
         $I->seeResponseCodeIs(404);
         $I->seeResponseContainsJson(['code' => 'not_found', 'detail' => 'The item was not found.']);
 

@@ -55,8 +55,8 @@ final class DocsController extends Controller
               <title>API reference</title>
             </head>
             <body>
-              <script id="api-reference" data-url="{$specUrl}"></script>
-              <script src="{$scalarUrl}" integrity="{$integrity}" crossorigin="anonymous"></script>
+              <script id="api-reference" data-url="$specUrl"></script>
+              <script src="$scalarUrl" integrity="$integrity" crossorigin="anonymous"></script>
             </body>
             </html>
             HTML;
