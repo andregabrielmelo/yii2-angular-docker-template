@@ -3,6 +3,7 @@ vendor
 runtime
 web/assets/*
 tests
+# The images build openapi/openapi.json themselves (docker/Dockerfile, stage openapi).
 openapi
 .env
 .env.*
