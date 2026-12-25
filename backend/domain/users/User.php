@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\domain\users;
 
+use app\core\auth\AuthorizationServiceInterface;
 use app\core\auth\JwtIssuer;
 use app\core\auth\RefreshTokenService;
 use app\core\db\ActiveQuery;
@@ -186,9 +187,7 @@ class User extends ActiveRecord implements IdentityInterface
         if ($this->getIsNewRecord()) {
             return null;
         }
-        $roles = Rbac::manager()->getRolesByUser($this->id);
-
-        return $roles === [] ? null : (string) array_key_first($roles);
+        return self::authorization()->roleOf($this->id)?->value;
     }
 
     /**
@@ -201,10 +200,7 @@ class User extends ActiveRecord implements IdentityInterface
         if ($this->getIsNewRecord()) {
             return [];
         }
-        $names = array_map(strval(...), array_keys(Rbac::manager()->getPermissionsByUser($this->id)));
-        sort($names);
-
-        return $names;
+        return self::authorization()->permissionsOf($this->id);
     }
 
     public function beforeSave($insert): bool
@@ -234,9 +230,9 @@ class User extends ActiveRecord implements IdentityInterface
         parent::afterSave($insert, $changedAttributes);
         $this->password = null;
         if ($this->role !== null) {
-            Rbac::assignRole($this->id, Role::from($this->role));
+            self::authorization()->assignRole($this->id, Role::from($this->role));
         } elseif ($insert) {
-            Rbac::assignRole($this->id, Role::User);
+            self::authorization()->assignRole($this->id, Role::User);
         }
         if ($this->endSessions) {
             $this->endSessions = false;
@@ -299,6 +295,14 @@ class User extends ActiveRecord implements IdentityInterface
     public function validateAuthKey($authKey): never
     {
         throw new NotSupportedException('Sessions and cookie logins are not used: requests carry an access token.');
+    }
+
+    /**
+     * An ActiveRecord can't take constructor injection, so the model asks the container.
+     */
+    private static function authorization(): AuthorizationServiceInterface
+    {
+        return Yii::$container->get(AuthorizationServiceInterface::class);
     }
 
     private static function security(): Security

@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace tests\Support;
 
 use app\core\auth\JwtIssuer;
-use app\domain\users\Rbac;
 use app\domain\users\Role;
 use app\domain\users\User;
 use app\domain\users\UserStatus;
 use Codeception\Actor;
+use Yii;
 use yii\di\Instance;
+use yii\rbac\ManagerInterface;
 use yii\symfonymailer\Message;
 
 final class FunctionalTester extends Actor
@@ -60,7 +61,7 @@ final class FunctionalTester extends Actor
     public function amSignedInWith(string ...$permissions): User
     {
         $user = $this->haveUser();
-        $manager = Rbac::manager();
+        $manager = Yii::$container->get(ManagerInterface::class);
         foreach ($permissions as $name) {
             $permission = $manager->getPermission($name);
             if ($permission === null) {
