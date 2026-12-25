@@ -65,6 +65,8 @@ COPY core core
 COPY mail mail
 COPY migrations migrations
 COPY modules modules
+# The API reference serves it at /api/docs/openapi.json.
+COPY openapi openapi
 COPY web web
 # Every class is in the classmap: no filesystem lookups for classes at run time.
 RUN composer dump-autoload --no-dev --classmap-authoritative --no-interaction
