@@ -25,5 +25,5 @@ ADR 010 read settings through `app\core\helpers\Env` (`string`, `int`, `bool`, `
 - PHP runs outside Compose with a copied `backend/.env`; inside Compose the file changes nothing that Compose sets.
 - Malformed values are no longer rejected. `(int) "15m"` is `15`, and a boolean other than 1/true/yes/on is `false`. Keep the values in `compose.yaml` and `deploy/env.template` well formed.
 - A required setting fails only where its `?? throw` is. `config/common.php` checks `JWT_SECRET` and `DB_*` as the app starts, and a new required setting needs its own `?? throw`.
-- `$_ENV` may hold secrets from `backend/.env`, so log targets keep `logVars` empty (`JsonStreamTarget`).
+- `$_ENV` may hold secrets from `backend/.env`, so log targets keep `logVars` empty (`JsonStreamTarget`; the error and warning files record `$_GET` only, [015](015-log-files-beside-stderr.md)).
 - A new global function goes in `GlobalFunctions.php`, with no `function_exists()` guard, so a clash with a package fails loudly.

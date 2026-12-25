@@ -131,7 +131,7 @@ Run `composer openapi` after changing an endpoint. `composer check` fails when t
 
 ### Logs
 
-The API logs JSON lines on stderr (`docker compose logs api`): one `request` line per request, and errors and warnings with their exception. What swagger-php reports while building the OpenAPI description also goes to `runtime/logs/openapi.log` (category `openapi`). No log target records `$_SERVER` or other request variables, because the environment holds the secrets.
+The API logs JSON lines on stderr (`docker compose logs api`): one `request` line per request, and errors and warnings with their exception. The same lines are also written to files in `runtime/logs/`, one a day per kind: `error/`, `warning/` (both with the query string), `request/`, and `debug/` (warnings logged under the `debug` category), as `<yyyymmdd>_app.log`. In production `runtime/` has no volume, so these files are gone when the container is replaced; stderr is the record. What swagger-php reports while building the OpenAPI description goes to `runtime/logs/openapi.log` (category `openapi`). Apart from that query string, no log target records request variables: `$_SERVER` holds the environment and its secrets, and the cookies hold the refresh token.
 
 ## Configuration
 

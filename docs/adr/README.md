@@ -18,5 +18,6 @@ Each record is one decision: the situation, what was decided, and what follows f
 | [012](012-docker-compose-everywhere.md) | Docker Compose for development and production | Accepted |
 | [013](013-one-yii-application.md) | One Yii application, with a web and a console entry point | Accepted |
 | [014](014-env-function-and-dotenv.md) | Settings read with `env()`, and an optional `backend/.env` | Accepted |
+| [015](015-log-files-beside-stderr.md) | Log files beside stderr, with the query string on errors | Accepted |
 
 A new record copies the shape of these (Status, Context, Decision, Consequences), takes the next number, and is added to this table.

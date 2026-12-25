@@ -53,7 +53,7 @@ When two designs both work, choose the simpler one and say which principle decid
 - The access token lives only in `AuthService`'s memory; never in `localStorage`, `sessionStorage` or a cookie the page can read ([ADR 001](docs/adr/001-jwt-access-and-refresh-tokens.md)).
 - Tokens are never stored in clear: refresh, confirmation and reset tokens are `OpaqueToken`s, saved as `OpaqueToken::hash()`. Anything that should end a user's sessions calls `User::endAllSessions()`.
 - Links in emails carry their token in the URL fragment (`#token=...`), never the query string, and point at `APP_URL`.
-- Never log request variables, tokens, passwords or email contents.
+- Never log request variables (beyond `$_GET` in the error and warning files, [ADR 015](docs/adr/015-log-files-beside-stderr.md)), tokens, passwords or email contents. Never put a secret in a query parameter.
 - Never commit `.env` or real credentials. The development defaults in `compose.yaml` and `.env.example` are fine; production secrets only come from the environment.
 
 ## 6. Tests
