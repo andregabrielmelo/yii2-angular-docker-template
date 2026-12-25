@@ -1,0 +1,7 @@
+---
+description: Backend PHP and Yii 2 rules
+globs: backend/**/*.php
+alwaysApply: false
+---
+
+Follow `AGENTS.md` (§3 and §10) and `docs/php-conventions.md`. The rules no tool checks (query safety, transactions, `fields()`, exceptions) are in `.claude/rules/backend-php.md`, which is shared with Claude Code. After editing PHP, run `docker compose exec api composer cs:fix`, then `composer check` and `composer test`, and report their real output.

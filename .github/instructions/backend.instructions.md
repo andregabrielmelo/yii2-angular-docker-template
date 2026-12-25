@@ -70,7 +70,7 @@ final class ProjectsCest
 
 ## Conventions
 
-Follow [PHP and Yii 2 conventions](../../docs/php-conventions.md): imports instead of qualified names, `"$name"` instead of `"{$name}"`, guard clauses, specific exceptions, no `unserialize`/`rand`/`md5`, request data never straight into `findOne()` or `where()`, eager loading on lists, transactions for multi-row writes. `composer cs:fix` applies the style rules; `composer check` reports the rest that a tool can see.
+Follow [PHP and Yii 2 conventions](../../docs/php-conventions.md). `composer cs:fix` applies its style rules, and `composer check` reports what a tool can see. The rules no tool checks (query safety, transactions, `fields()`, exceptions) are in [`.claude/rules/backend-php.md`](../../.claude/rules/backend-php.md), which is shared with Claude Code.
 
 ## Checks
 
