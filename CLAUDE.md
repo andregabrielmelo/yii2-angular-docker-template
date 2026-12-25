@@ -39,18 +39,18 @@ scripts/smoke-test.sh             # build the production images, start deploy/co
 - `compose.yaml`: the development stack. Every port binds to `127.0.0.1`. Settings come from `.env` (`.env.example` lists them, with the same defaults as `compose.yaml`).
 - `docker/postgres/initdb/`: runs once on an empty volume; creates `<DB_NAME>_test` and the `unaccent` extension. Migrations must also create any extension they rely on (`IF NOT EXISTS`), since production servers don't run these scripts.
 - `frontend/`: the Angular app, ported from Cartly's (`core/`, `shared/`, `features/<feature>/`). [`frontend/README.md`](frontend/README.md) describes the layout, the session and the error handling. Node commands run in the `frontend` container (or on the host with Node 24); `node_modules` is a Compose volume.
-- `docs/`: getting started, [Adding a feature, step by step](docs/adding-a-feature.md) (follow it for new resources), [PHP and Yii 2 conventions](docs/php-conventions.md), the ADRs. `USAGE.md`: every command. `AGENTS.md`: the rules (`.claude/rules/`, `.cursor/rules/` and `.github/copilot-instructions.md` load them for each AI tool). `scripts/`: `smoke-test.sh`, and `rename-template.sh` (deletes itself once run).
+- `docs/`: getting started, [Adding a feature, step by step](docs/adding-a-feature.md) (follow it for new resources), [PHP and Yii 2 conventions](docs/php-conventions.md), the ADRs. `USAGE.md`: every command. `AGENTS.md`: the rules (`.claude/` has the path-scoped rules and the PHP-CS-Fixer hook; `.cursor/rules/` and `.github/copilot-instructions.md` point to the rules). `scripts/`: `smoke-test.sh`, and `rename-template.sh` (deletes itself once run).
 - `deploy/`: production. `compose.prod.yaml` (`web`, `api`, the one-shot `migrate`, `db`), `env.template` (every setting; required ones have no value), and [`deploy/README.md`](deploy/README.md) (first deploy, TLS, updates, backups). The `web` image's nginx config is in `frontend/docker/nginx/`.
 - `backend/`: the Yii2 API, one application with a web and a console entry point (ADR 013): `config/`, `controllers/`, `modules/<feature>/`, `domain/<feature>/`, `core/` (the framework layer), `commands/`, `migrations/`, `mail/`, `web/`, `tests/`, `tools/` (dev-only code-style rules), `docker/` (the PHP image, the dev nginx config). [`backend/README.md`](backend/README.md) describes each folder.
 - PostgreSQL is pinned to major 18 (`postgres:18-alpine`); its data volume mounts `/var/lib/postgresql`, not `.../data`, as the 18+ images expect.
 
 ## Rules
 
-The rules for working in this repository (backend, frontend, security, tests, style, what "done" means, and how agents work) are in [`AGENTS.md`](AGENTS.md); follow them. It's imported here so Claude Code always has it:
+The rules (backend, frontend, security, tests, style, "done", and how agents work) are in `AGENTS.md`, imported here:
 
 @AGENTS.md
 
-Path-scoped rules are in [`.claude/rules/`](.claude/rules/): `backend-php.md` is the PHP and Yii checklist, loaded when you work on `backend/**/*.php`. [`docs/adding-a-feature.md`](docs/adding-a-feature.md) walks through a complete feature, and [`docs/adr/`](docs/adr/) records the decisions behind the design.
+[`.claude/rules/`](.claude/rules/) adds short rules that load with matching files, and a hook in `.claude/settings.json` runs PHP-CS-Fixer on each PHP file you edit. [`docs/adding-a-feature.md`](docs/adding-a-feature.md) walks through a complete feature, and [`docs/adr/`](docs/adr/) records the decisions behind the design.
 
 ## CI (`.github/workflows/`)
 

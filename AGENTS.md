@@ -36,10 +36,7 @@ When two designs both work, choose the simpler one and say which principle decid
 - Every message a client sees goes through `Yii::t('app' | 'app/error', ...)`, with its pt-BR entry in `core/messages/pt-BR/` ([ADR 009](docs/adr/009-english-and-pt-br.md)).
 - Every endpoint is described with swagger-php's spec attributes (`OpenApi\Spec`, never the deprecated `OpenApi\Attributes`); run `composer openapi` and commit `openapi/openapi.json` ([ADR 011](docs/adr/011-committed-openapi-and-generated-types.md)).
 - JSON field names are the snake_case attribute names ([ADR 005](docs/adr/005-snake-case-json.md)).
-- Never pass request data straight to `findOne()`, `findAll()` or `where()`: cast it or key it (`findOne((int) $id)`, `['id' => $id]`). Conditions are hash or operator format, or a string with bound `params`; never interpolate a value into SQL, and never take a column name from the request without an allowlist.
-- Eager-load relations on lists (`with()`, `joinWith()` to filter or sort by them). Writes to more than one row or table go in `$db->transaction(...)`. Check what `save()` returns.
-- `fields()` never includes hashes, tokens or keys; an attribute a client must never set stays out of `rules()`.
-- The rest of the PHP and Yii conventions, and which tool checks each, are in [PHP and Yii 2 conventions](docs/php-conventions.md) ([ADR 016](docs/adr/016-php-coding-conventions.md)).
+- Request data never goes straight into `findOne()` or `where()`, and never into SQL text; `fields()` never returns secrets. These and the other PHP and Yii rules are in [PHP and Yii 2 conventions](docs/php-conventions.md) ([ADR 016](docs/adr/016-php-coding-conventions.md)).
 - The production image installs without dev packages, so swagger-php, Gii, the debug module and Codeception aren't there: code that runs in production can't use them.
 
 ## 4. Frontend (`frontend/`)
@@ -58,7 +55,6 @@ When two designs both work, choose the simpler one and say which principle decid
 - Tokens are never stored in clear: refresh, confirmation and reset tokens are `OpaqueToken`s, saved as `OpaqueToken::hash()`. Anything that should end a user's sessions calls `User::endAllSessions()`.
 - Links in emails carry their token in the URL fragment (`#token=...`), never the query string, and point at `APP_URL`.
 - Never log request variables (beyond `$_GET` in the error and warning files, [ADR 015](docs/adr/015-log-files-beside-stderr.md)), tokens, passwords or email contents. Never put a secret in a query parameter.
-- Never `unserialize()` data (use `Json::decode()`). Random values come from `random_int()`, `random_bytes()` or `OpaqueToken`, never `rand`, `mt_rand` or `uniqid`. Passwords go through Yii's `Security`; never `md5` or `sha1` for anything secret. PHPStan rejects these calls.
 - Never commit `.env` or real credentials. The development defaults in `compose.yaml` and `.env.example` are fine; production secrets only come from the environment.
 
 ## 6. Tests
@@ -71,8 +67,7 @@ When two designs both work, choose the simpler one and say which principle decid
 
 - LF line endings everywhere; four-space indents in PHP, two elsewhere.
 - PHP: PER-CS (PHP-CS-Fixer), PHPStan level 8 with strict rules and disallowed calls, Rector. TypeScript: Prettier, ESLint strictTypeChecked.
-- PHP imports every class and writes the short name, never a namespace path. A clashing name gets an alias (`use yii\rest\Controller as YiiController;`). Global functions and constants are called plainly: `is_string()`, never `\is_string()` or `use function is_string;`.
-- PHP strings interpolate without unneeded braces: `"role $name"`, `"$user->id"`; braces only for `{$row['id']}`, `{$a->b->c}`, calls, or a name character right after (`"{$count}th"`). `composer cs:fix` does both.
+- PHP style is what `composer cs:fix` writes (imported classes, plain `is_string()`, `"$name"` without braces); PHPStan rejects unsafe calls (`unserialize`, `rand`, `md5`...). Don't hand-format against them.
 - Comments say why, not what. Doc comments on classes say what they're for.
 
 ## 8. Git
@@ -97,21 +92,12 @@ After changing an endpoint, also `composer openapi` and `npm run api:generate`, 
 
 ## 10. Coding agents
 
-These apply on top of everything above, to any AI assistant working here.
+How AI assistants work here, on top of the rules above ([ADR 017](docs/adr/017-rules-for-coding-agents.md)). Claude Code gets this file through `CLAUDE.md` and short path-scoped rules from `.claude/rules/`; Copilot, Cursor and Codex read it directly or through a pointer.
 
-**Where the rules load from.** Codex and most agents read this file. Claude Code reads [`CLAUDE.md`](CLAUDE.md), which imports this file, and [`.claude/rules/`](.claude/rules/) by path. Copilot reads [`.github/copilot-instructions.md`](.github/copilot-instructions.md) and [`.github/instructions/`](.github/instructions/) by path. Cursor reads [`.cursor/rules/`](.cursor/rules/) by path. `backend-php` (in `.claude/rules/` and `.cursor/rules/`) is the PHP checklist; `.github/instructions/backend.instructions.md` gives Copilot the same. A rule that changes here or in `docs/php-conventions.md` changes in those files in the same commit ([ADR 017](docs/adr/017-rules-for-coding-agents.md)).
-
-**Follow the repository, not your defaults.** When this repository does something one way, do it that way even if you'd usually do otherwise: problem details, not error arrays; Signal Forms, not reactive forms; `Instance::ensure()`, not `Yii::$app->db`; plain `is_string()`, not `\is_string()`. Copy the `users` feature and `backend/core`, not code from memory or from other projects.
-
-**Don't invent.** Check that a method, option, class or package exists (`backend/vendor`, `frontend/node_modules`, the code here) before using it. Add a dependency only when the user agrees or an ADR calls for it, and pin it the way the others are.
-
-**Fix the code, not the checks.** Never lower the PHPStan level, add a baseline or an `ignoreErrors` entry, disable a PHP-CS-Fixer, Rector or ESLint rule, skip or delete a test, or loosen a type to make something pass. An inline ignore (`// @phpstan-ignore <identifier> (reason)`, `// eslint-disable-next-line <rule> -- reason`) is only for code that is right where the tool is wrong, and you mention it in your summary.
-
-**Generated files are regenerated, never edited**: `backend/openapi/openapi.json` (`composer openapi`), `frontend/src/app/core/types/api-types.ts` (`npm run api:generate`), `composer.lock` and `package-lock.json` (through Composer and npm).
-
-**Stay in scope.** Change what the task needs. No drive-by refactors, renames, reformatting of untouched files or dependency upgrades; suggest them instead. When the task or an ADR is unclear, ask, or state the assumption you made.
-
-**Ask before anything hard to undo**: `docker compose down --volumes`, dropping or rewriting data, force-pushing, rewriting pushed history, or deleting files you didn't create. Commit, push or open a PR only when asked, and then follow §8.
-
-**Report honestly.** Say what changed, which checks from §9 you ran and their real results, what you couldn't run and why, and any ignore or assumption you added. Never say a check passed without running it.
-
+- Follow this repository over your defaults: copy the `users` feature and `backend/core`, not code from memory.
+- Check that a method, option or package exists (`backend/vendor`, `frontend/node_modules`) before using it. Add a dependency only when the user agrees or an ADR calls for it.
+- Fix the code, not the checks: never lower PHPStan, add a baseline or `ignoreErrors`, disable a fixer, Rector or ESLint rule, or skip a test to get green. An inline ignore needs its identifier and a reason, and goes in your summary.
+- Regenerate generated files (`openapi.json`, `api-types.ts`, lock files); never edit them.
+- Stay in scope: no drive-by refactors, reformatting or upgrades. If the task or an ADR is unclear, ask or state your assumption.
+- Ask before anything hard to undo (`down --volumes`, dropping data, force-pushing). Commit, push or open a PR only when asked.
+- Report what changed, the §9 checks you ran with their real results, and what you didn't run.

@@ -1,19 +1,23 @@
-# 017. Rules for coding agents: one source, a loader per tool
+# 017. Rules for coding agents: one source, short path-scoped rules, a fixer hook
 
 Status: Accepted (2026-12-25)
 
 ## Context
 
-People work in this repository with several AI assistants (Claude Code, Copilot, Cursor, Codex), and each reads its instructions from its own place. Rules written separately for each drift apart, and an agent that hasn't loaded the PHP conventions ([ADR 016](016-php-coding-conventions.md)) when it edits PHP falls back on habits the template rejects, like `\is_string()`, `"{$name}"`, `Yii::$app->db` or error arrays. Agents also tend to make a failing check pass by weakening the check.
+People work here with several AI assistants (Claude Code, Copilot, Cursor, Codex), and each reads instructions from its own place. Agents that haven't loaded the PHP conventions ([ADR 016](016-php-coding-conventions.md)) fall back on habits the template rejects. But always-loaded instructions cost context on every task and are followed less well as they grow: Claude Code's docs suggest under 200 lines per `CLAUDE.md`, and only what the agent can't work out from the code. Rules copied into each tool's file drift apart.
 
 ## Decision
 
-- [`AGENTS.md`](../../AGENTS.md) holds the rules, and §10 covers how agents work: follow the repository over their defaults, don't invent APIs or dependencies, fix the code instead of the checks, regenerate generated files instead of editing them, stay in scope, ask before anything hard to undo, report the real results.
-- Each tool gets a thin loader: `CLAUDE.md` imports `AGENTS.md` (`@AGENTS.md`), `.github/copilot-instructions.md` points to it, and Codex reads it directly.
-- The PHP checklist, condensed from [`docs/php-conventions.md`](../php-conventions.md), loads by path when an agent touches `backend/**/*.php`: `.claude/rules/backend-php.md` (Claude Code), `.cursor/rules/backend-php.mdc` (Cursor), and the Conventions section of `.github/instructions/backend.instructions.md` (Copilot). The three carry the same text.
+- **One source.** [`docs/php-conventions.md`](../php-conventions.md) is the only full set of PHP and Yii rules, for people and agents. [`AGENTS.md`](../../AGENTS.md) holds the repository's rules and, in §10, how agents work (follow the repository, don't invent APIs, fix the code and not the checks, stay in scope, report real results). It doesn't repeat what the tools enforce.
+- **Always loaded, and short.** `CLAUDE.md` imports `AGENTS.md` (Claude Code reads `AGENTS.md` only through an import when a `CLAUDE.md` exists). Together they stay under 200 lines.
+- **Short rules by path.** `.claude/rules/` has a few files with `paths:` frontmatter, holding only what no tool checks: `backend-php.md` (query safety, transactions, `fields()`, exceptions, components) and `backend-migrations.md`. Claude Code loads one when it reads or edits a matching file.
+- **Pointers for the other tools.** `.cursor/rules/backend-php.mdc`, `.github/copilot-instructions.md` and the Conventions section of `.github/instructions/backend.instructions.md` point to the files above instead of copying them.
+- **A hook instead of style prose.** `.claude/settings.json` runs `.claude/hooks/php-cs-fix.sh` after each `Edit`, `MultiEdit` or `Write`. On a `backend/**/*.php` file it runs PHP-CS-Fixer in the `api` container. The hook does nothing when Docker or the container isn't running. It also does nothing when the container mounts another checkout: a git worktree shares the main checkout's Compose project name.
 
 ## Consequences
 
-- An agent gets the rules where it looks, without the user pasting them.
-- The checklist exists in three copies, because each tool needs it in its own file and format. A rule that changes in `docs/php-conventions.md` or `AGENTS.md` changes in all three in the same commit (§10 says so). If they drift, `docs/php-conventions.md` wins.
-- The rules only guide. `composer check`, `composer test` and CI still decide.
+- Style needs no instructions: the hook fixes it as Claude writes, and `composer check` catches what's left (and what other tools write).
+- An agent working on the frontend doesn't carry the backend's database rules.
+- A path-scoped rule doesn't load while the agent is still planning, nor when it edits through a shell command (`sed -i`), so `AGENTS.md` keeps a one-line summary of the most important ones.
+- Cursor and Copilot get pointers, not the text. If they turn out not to follow them, the fix is to generate their files from `.claude/rules/` and check for drift in CI, not to copy by hand.
+- The hook needs Docker and the running stack. Without them it's a no-op, so `composer cs:fix` stays in the "done" checks.

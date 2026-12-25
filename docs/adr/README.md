@@ -20,6 +20,6 @@ Each record is one decision: the situation, what was decided, and what follows f
 | [014](014-env-function-and-dotenv.md) | Settings read with `env()`, and an optional `backend/.env` | Accepted |
 | [015](015-log-files-beside-stderr.md) | Log files beside stderr, with the query string on errors | Accepted |
 | [016](016-php-coding-conventions.md) | PHP coding conventions, enforced where a tool can | Accepted |
-| [017](017-rules-for-coding-agents.md) | Rules for coding agents: one source, a loader per tool | Accepted |
+| [017](017-rules-for-coding-agents.md) | Rules for coding agents: one source, short path-scoped rules, a fixer hook | Accepted |
 
 A new record copies the shape of these (Status, Context, Decision, Consequences), takes the next number, and is added to this table.
