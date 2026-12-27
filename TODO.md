@@ -1,0 +1,46 @@
+# To do
+
+Open items to analyze and decide on later. When one is done, remove it here and record the decision (an ADR, if it's a significant one).
+
+## Refresh tokens and revocable sessions
+
+Sign-in is one 24-hour JWT for now, kept in the browser's `localStorage`, with nothing stored on the server ([ADR 027](docs/adr/027-one-jwt-in-local-storage.md)). That removed the refresh cookie, the `user_session` table, `token_version`, the logout endpoint, the `"client": "cli"` mode and `./yii token/prune`. It costs three things:
+
+- any script on the page (an XSS) can read the token and use it for up to a day;
+- a token can't be revoked: signing out, or changing or resetting the password, doesn't end other devices' tokens (disabling or deleting the user does, since every request looks the user up);
+- tokens are long-lived, where 15 minutes used to be enough.
+
+The design to bring back when a project needs it (it was built and tested once, on this branch's history):
+
+- **Two tokens.** A 15-minute JWT kept only in `AuthService`'s memory. A refresh token, a random `OpaqueToken`, in an HttpOnly, `Secure`, `SameSite=Strict` cookie on `/api/auth` (`AUTH_COOKIE_SECURE` off for plain-HTTP development). Clients that aren't browsers send `"client": "cli"` and get it in the body.
+- **A `user_session` row per sign-in**, with:
+  - `user_id`;
+  - `token_hash` (SHA-256 of the current refresh token, unique) and `previous_token_hash`;
+  - `rotated_at`;
+  - a sliding `expires_at` (`REFRESH_TOKEN_TTL`, 14 days) and `max_expires_at` (`REFRESH_TOKEN_MAX_TTL`, 30 days);
+  - `revoked_at`, `user_agent`, `ip`.
+- **Rotation in place.** Each refresh replaces `token_hash` with one conditional `UPDATE ... WHERE id = ? AND token_hash = ? AND revoked_at IS NULL`, so of two concurrent refreshes only one rotates. The other, and the previous token within 30 seconds (two tabs), get an access token and no new cookie. The previous token after that means it was copied, and the session is revoked.
+- **Revocation.** `logout` revokes the session. `token_version` on the user, carried in the JWT as `tv`, is bumped on a password change, a disabled status or a deletion, which fails every access token and revokes every session (`UserService::endAllSessions()`).
+- **Cleanup.** `./yii token/prune`, run daily, deletes expired and revoked sessions.
+- **Frontend.**
+  - At startup the app refreshes once to restore the session.
+  - The interceptor refreshes in the token's last minute, and on a 401 refreshes once and retries.
+  - A Web Lock serializes refreshes across tabs, and a `BroadcastChannel` signs them in and out together.
+- **The open question.** The cookie endpoints (`refresh`, `logout`) used to require a JSON body (a 415 otherwise). That forced a CORS preflight, which the API refuses (no CORS, [ADR 002](docs/adr/002-one-origin-no-cors.md)), so a forged form POST never reached them. `SameSite=Strict` already stops cross-site requests. The check only adds protection against same-site, cross-origin pages (a sibling subdomain) and clients that ignore `SameSite`. When bringing the cookie back, decide whether to rely on `SameSite=Strict` alone, bring the JSON check back, or check `Origin`/`Sec-Fetch-Site`.
+
+To decide: when a project needs logout that ends a session, sign-out everywhere, or a token out of reach of page scripts. Bringing it back reverses ADR 027 (a new ADR), with a migration for `user_session` and `token_version`.
+
+## An OpenAPI description generated from the code
+
+The swagger-php attributes, `./yii openapi/export`, `openapi/openapi.json`, the reference at `/api/docs` and the frontend's generated types (`api-types.ts`, `ApiSchema<'...'>`) were removed ([ADR 025](docs/adr/025-no-openapi-description-for-now.md)). The attributes repeated what the code already says, at greater length than the actions, and no Yii 2 tool infers a description from the code: Yii's OpenAPI packages are swagger-php underneath, and yii2-apidoc documents PHP classes, not HTTP endpoints. For now the frontend's types are written by hand.
+
+The idea: a console command (`./yii openapi/export`, say) that builds the description from what the code already holds, so an endpoint needs at most a docblock:
+
+- **Paths and methods** from `config/routes.php`: the explicit rules, and each `yii\rest\UrlRule`'s REST verbs for an `ActiveController`.
+- **Response shapes** from the model: column types from the table schema (`getTableSchema()`, nullability included), the names in `fields()` and `extraFields()` (`?expand=`), and enums from the `@property` tags or the native enum a column casts to. A field `fields()` builds with a closure needs its type from the closure's return type or a docblock.
+- **Request shapes** from the model's rules for the action's scenario (`required`, `string` with `max`, `email`, `in`/enum, `boolean`, `integer`), or from a request model's typed public properties.
+- **Error responses** from what the code says: 401 unless the action is in `$noAuthActions`, 403 when a permission applies (`$resource`, `PermissionFilter`), 404 for an action that loads a record, 409 when the model has a `version` column, 422 when the action validates input, and anything in `@throws` (mapped through the exception's status, `HasErrorCode` for its code).
+- **Summaries and descriptions** from the action's docblock, written for API readers.
+- **Lists** in the API's page shape (`items`, `total`, `_meta`), with `page`, `limit`, `sort`, `fields`, `q` and the search model's filters as query parameters.
+
+To decide: whether it's worth it against hand-written types (how many endpoints the projects built on the template have), how much it reads by reflection at run time against static analysis (PHPStan's or nikic/php-parser's, which can see closures' return types), and whether to bring back the committed `openapi.json` with a drift check, the generated frontend types and `/api/docs`.

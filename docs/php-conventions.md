@@ -17,7 +17,7 @@ $db = Instance::ensure('db', Connection::class);   // not \yii\db\Connection::cl
 if (is_string($value)) {                           // not \is_string($value), nor `use function is_string;`
 ```
 
-When a short name clashes, import it with an alias instead of qualifying it. A base class you extend is `Yii<Name>` (`use yii\rest\Controller as YiiController;`), and other clashes get a name that says what they are (`use yii\web\User as WebUser;`). The one namespace alias is `use OpenApi\Spec as OAS;` for the spec attributes (`#[OAS\Property(...)]`), whose names (`Response`, `Schema`, `Parameter`) clash with Yii's.
+When a short name clashes, import it with an alias instead of qualifying it. A base class you extend is `Yii<Name>` (`use yii\rest\Controller as YiiController;`), and other clashes get a name that says what they are (`use yii\web\User as WebUser;`).
 
 ### A2. No unneeded braces in interpolated strings (tool)
 
@@ -79,7 +79,7 @@ Never write `"${name}"` (deprecated since PHP 8.2). `App/no_unneeded_string_brac
 
 ### Dependencies
 
-- **B27.** A service gets what it needs through its constructor, or with `Instance::ensure()` in `init()` for a Yii component, never from `Yii::$app->...` or `Yii::$container->get()` halfway through a method. Hidden dependencies are hard to test.
+- **B27.** A service is a plain `final readonly` class, not a `Component`, and implements a `<Name>ServiceInterface`. It gets every component and setting it needs through its constructor, never from `Instance::ensure()`, `Yii::$app->...` or `Yii::$container->get()` halfway through a method. Hidden dependencies are hard to test ([ADR 028](adr/028-services-behind-interfaces-in-the-container.md)).
 
 ## C. Yii 2
 
@@ -109,7 +109,7 @@ Never write `"${name}"` (deprecated since PHP 8.2). `App/no_unneeded_string_brac
 ### Components and logging
 
 - **C12.** Log with a category: `Yii::info($message, __METHOD__)`, or use `PsrLogger` for libraries that take a PSR-3 logger. Never log request data or secrets ([`AGENTS.md`](../AGENTS.md#5-security)).
-- **C13.** Register shared services once, in `container` in `config/common.php` (`singletons` for stateless ones), and inject them. Don't `new` them inside actions.
+- **C13.** Bind each service's interface once, in `container.singletons` in `config/common.php`, with a factory closure that passes the constructor its components (`Instance::ensure()`) and its `env()` settings (read when the file loads, outside the closure). `UserServiceInterface` is the example. Inject the interface; don't `new` a service inside an action ([ADR 028](adr/028-services-behind-interfaces-in-the-container.md)).
 - **C14.** Use Yii's helpers instead of writing your own: `ArrayHelper`, `Json` and `Html::encode`. `Json::encode()` and `Json::decode()` throw on bad input, where `json_encode()` and `json_decode()` without flags fail silently.
 
 ## The tools

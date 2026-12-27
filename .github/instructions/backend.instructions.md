@@ -12,8 +12,6 @@ These extend [`AGENTS.md`](../../AGENTS.md); read it first. [Adding a feature, s
 
 ```php
 /** @extends ActiveController<Project> */
-#[OAS\Operation\Get(path: '/api/projects', operationId: 'listProjects', /* ... */)]
-// ...one #[OAS\Operation\...] per action, on the class
 final class ProjectsController extends ActiveController
 {
     #[Override]
@@ -25,17 +23,17 @@ final class ProjectsController extends ActiveController
 }
 ```
 
-- A rule about one record goes in `checkAccess()` (`UsersController` refuses deleting your own account), a filter on every query in `scope()`.
+- Permissions are checked by Yii's `AccessControl` (`ActiveController` builds it from `$resource`; other controllers configure it with `'permissions' => [...]`). A rule about one record goes in `checkAccess()` (`UsersController` refuses deleting your own account), a filter on every query in `scope()`.
 - The route is a `yii\rest\UrlRule` in `config/routes.php` (`'prefix' => 'api', 'pluralize' => false`); the module is registered in `config/web.php`.
 - The search model extends `app\core\base\SearchModel`: `modelClass()`, the filters' `rules()`, `applySearch()` (use `unaccentLike()`) and `applyFilters()`. Query-string booleans arrive as `true`/`false` or `1`/`0`.
 
 ## Any other endpoint
 
-Extend `app\core\rest\Controller`. Load and check the input with a request model in `requests/` (`$this->validate($model, $data)` throws the 422), call a service in `core/services/`, and return the model or a resource. Actions without a token are listed in `$noAuthActions`; give a public action that sends email or is costly a `RateLimitFilter`. Describe each action with `#[OAS\Operation\Get]`/`#[OAS\Operation\Post]`... on the method (`use OpenApi\Spec as OAS;`).
+Extend `app\core\rest\Controller`. Load and check the input with a request model in `requests/` (`$this->validate($model, $data)` throws the 422), call a service in `core/services/`, and return the model. Actions without a token are listed in `$noAuthActions`; give a public action that sends email or is costly a `RateLimitFilter`.
 
 ## Models
 
-- Generate with `./yii gii/model --tableName=<table> --modelClass=<Name> --ns='app\core\models'`, then: strict types, `final`, return types, rules only for client-settable fields, labels through `Yii::t('app', ...)`, and an `#[OAS\Schema]`.
+- Generate with `./yii gii/model --tableName=<table> --modelClass=<Name> --ns='app\core\models'`, then: strict types, `final`, return types, rules only for client-settable fields, and labels through `Yii::t('app', ...)`.
 - Hide secrets and `deleted_at` in `fields()`; put relations in `extraFields()` for `?expand=`.
 - A model that shouldn't be audited sets `protected static bool $audited = false`.
 
@@ -74,4 +72,4 @@ Follow [PHP and Yii 2 conventions](../../docs/php-conventions.md). `composer cs:
 
 ## Checks
 
-`composer check` (validate, PHP-CS-Fixer, PHPStan level 8, Rector, OpenAPI drift) and `composer test` must pass. `composer cs:fix` and `composer rector:fix` fix what they can.
+`composer check` (validate, PHP-CS-Fixer, PHPStan level 8, Rector) and `composer test` must pass. `composer cs:fix` and `composer rector:fix` fix what they can.

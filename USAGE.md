@@ -17,7 +17,6 @@ docker compose down --volumes     # stop and delete the database (and node_modul
 | Address | What |
 | --- | --- |
 | <http://localhost:4200> | The app (register an account; it starts empty) |
-| <http://localhost:8080/api/docs> | API reference (Scalar; also served in production) |
 | <http://localhost:8080/debug> | Yii's debug panel |
 | <http://localhost:8080/gii> | Gii |
 | <http://localhost:8025> | Mailpit: the emails the API sent |
@@ -28,13 +27,12 @@ Another project on the same ports? Set `FRONTEND_HOST_PORT`, `API_HOST_PORT`, `D
 ## Backend
 
 ```bash
-docker compose exec api composer check        # validate, code style, PHPStan (level 8), Rector, OpenAPI drift
+docker compose exec api composer check        # validate, code style, PHPStan (level 8), Rector
 docker compose exec api composer test         # migrate the test database, run Unit and Functional
 docker compose exec api vendor/bin/codecept run Functional UsersCest            # one class
 docker compose exec api vendor/bin/codecept run Functional UsersCest:meNeedsASignedInUser   # one test
 docker compose exec api composer cs:fix       # fix code style
 docker compose exec api composer rector:fix   # apply Rector's changes
-docker compose exec api composer openapi      # rewrite openapi/openapi.json after changing an endpoint
 docker compose exec api composer audit        # known vulnerabilities in the packages
 docker compose exec api composer require vendor/package   # add a package
 ```
@@ -54,7 +52,6 @@ docker compose exec db psql -U app app        # a psql shell (app_test: the test
 
 ```bash
 docker compose exec api ./yii rbac/sync       # write the Role and Permission enums to the RBAC tables (also on start)
-docker compose exec api ./yii token/prune     # delete expired and revoked refresh tokens
 ```
 
 ### Debugging
@@ -68,7 +65,6 @@ docker compose exec frontend npm test             # Vitest, once
 docker compose exec frontend npm run lint         # ESLint, theme tokens, folder structure
 docker compose exec frontend npm run format       # Prettier (format:check only checks)
 docker compose exec frontend npm run build        # the production build
-docker compose exec frontend npm run api:generate # types from backend/openapi/openapi.json; commit them
 docker compose exec frontend npx ng g @spartan-ng/cli:ui dialog   # add a Spartan component to shared/ui
 docker compose exec frontend npm install some-package             # add a package
 ```

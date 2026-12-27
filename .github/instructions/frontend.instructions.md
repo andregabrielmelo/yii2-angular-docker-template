@@ -10,22 +10,22 @@ These extend [`AGENTS.md`](../../AGENTS.md); read it first. [Adding a feature, s
 
 ```
 src/app/
-├── core/        what the app runs on: constants/, enums/ (Permission), interceptors/, router/ (guards), services/ (AuthService, CurrentUserService, ThemeService), types/ (generated API types, problem.ts)
+├── core/        what the app runs on: constants/, enums/ (Permission), interceptors/, router/ (guards), services/ (AuthService, CurrentUserService, ThemeService), types/ (User, CurrentUser, problem.ts)
 ├── shared/      what features reuse: components/ (layouts, data-table, field-errors...), validators/, ui/ (Spartan), testing/
 └── features/<feature>/
     ├── <feature>.routes.ts   loaded by app.routes.ts with loadChildren
     ├── pages/<name>-page/    one per route
     ├── components/<name>/    named for the feature's entity and what it does (project-form-dialog)
     ├── services/             the feature's API calls
-    └── types/                ApiSchema<'...'> aliases
+    └── types/                the API shapes the feature uses, written by hand
 ```
 
 Features never import each other; no folder exists empty. `npm run lint` checks both.
 
 ## HTTP and the session
 
-- Call the API with relative `api/...` URLs (`API_BASE`). The interceptor adds the bearer token, refreshes it, and sends a signed-out user to `/auth/login?returnUrl=...`; pages don't handle 401.
-- Types: `ApiSchema<'Project'>`, never hand-written. After the API changes, `npm run api:generate` and commit `api-types.ts`.
+- Call the API with relative `api/...` URLs (`API_BASE`). The interceptor adds the bearer token (kept in `localStorage`, ADR 027), refreshes it in its last hour, and on a 401 sends the user to `/auth/login?returnUrl=...`; pages don't handle 401.
+- Types: written by hand, mirroring the backend's `fields()` and request models (snake_case). Change them in the same change as the endpoint (ADR 025).
 - Guard routes with `permissionGuard(Permission.X)`; show or hide actions with `CurrentUserService.hasPermission()`. The API enforces permissions regardless.
 
 ## Components
