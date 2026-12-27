@@ -54,8 +54,8 @@ describe('ResetPasswordPage', () => {
             new HttpErrorResponse({
               status: 400,
               error: {
-                code: 'bad_request',
-                detail: 'The link is invalid or has expired. Ask for a new one.',
+                code: 0,
+                message: 'The link is invalid or has expired. Ask for a new one.',
               },
             }),
         ),
@@ -73,7 +73,7 @@ describe('ResetPasswordPage', () => {
         .fn()
         .mockReturnValue(
           throwError(
-            () => new HttpErrorResponse({ status: 500, error: { detail: 'Something broke.' } }),
+            () => new HttpErrorResponse({ status: 500, error: { message: 'Something broke.' } }),
           ),
         ),
     );

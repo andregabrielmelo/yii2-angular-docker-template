@@ -14,8 +14,6 @@ export interface User {
   status: UserStatus;
   /** ISO 8601. */
   last_login_at: string | null;
-  /** Send it back on update to catch conflicting changes (409). */
-  version: number;
   created_at: string;
   updated_at: string;
   created_by: number | null;

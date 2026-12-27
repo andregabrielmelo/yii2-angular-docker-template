@@ -1,42 +1,44 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { problemMessage, readProblem } from './problem';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { ErrorCode, problemMessage, readProblem } from './problem';
 
-const failure = (status: number, body: unknown) =>
-  new HttpErrorResponse({ status, statusText: 'Failed', error: body });
+const failure = (status: number, body: unknown, headers?: Record<string, string>) =>
+  new HttpErrorResponse({
+    status,
+    statusText: 'Failed',
+    error: body,
+    headers: new HttpHeaders(headers),
+  });
 
 describe('readProblem', () => {
-  it('reads problem details', () => {
+  it("reads Yii's error shape and the request id header", () => {
     const problem = readProblem(
-      failure(409, {
-        type: 'about:blank',
-        title: 'Conflict',
-        status: 409,
-        detail: 'Someone else changed this record.',
-        code: 'conflict',
-        requestId: 'abc123',
-      }),
+      failure(
+        409,
+        { name: 'Conflict', message: 'Someone else changed this record.', code: 0, status: 409 },
+        { 'X-Request-ID': 'abc123' },
+      ),
     );
 
     expect(problem).toEqual({
       status: 409,
-      code: 'conflict',
-      title: 'Conflict',
-      detail: 'Someone else changed this record.',
+      code: 0,
+      name: 'Conflict',
+      message: 'Someone else changed this record.',
       errors: {},
       requestId: 'abc123',
     });
   });
 
-  it("reads a validation problem's messages by field", () => {
+  it("reads a validation error's messages by field", () => {
     const problem = readProblem(
       failure(422, {
-        title: 'Unprocessable entity',
-        code: 'validation_failed',
+        name: 'Unprocessable entity',
+        code: ErrorCode.ValidationFailed,
         errors: { name: ['Required.', 'Too short.'], current_password: ['Incorrect.'] },
       }),
     );
 
-    expect(problem.code).toBe('validation_failed');
+    expect(problem.code).toBe(ErrorCode.ValidationFailed);
     expect(problem.errors).toEqual({
       name: ['Required.', 'Too short.'],
       current_password: ['Incorrect.'],
@@ -46,19 +48,18 @@ describe('readProblem', () => {
   it('leaves out members of the wrong type', () => {
     const problem = readProblem(
       failure(422, {
-        title: 42,
-        detail: { text: 'no' },
-        code: ['validation_failed'],
+        name: 42,
+        message: { text: 'no' },
+        code: 'validation_failed',
         errors: { name: 'Required.', age: [1, 'Too old.'] },
-        requestId: 7,
       }),
     );
 
     expect(problem).toEqual({
       status: 422,
       code: null,
-      title: null,
-      detail: null,
+      name: null,
+      message: null,
       errors: { age: ['Too old.'] },
       requestId: null,
     });
@@ -68,8 +69,8 @@ describe('readProblem', () => {
     expect(readProblem(failure(502, '<html>Bad gateway</html>'))).toEqual({
       status: 502,
       code: null,
-      title: null,
-      detail: null,
+      name: null,
+      message: null,
       errors: {},
       requestId: null,
     });
@@ -83,14 +84,14 @@ describe('readProblem', () => {
 
 describe('problemMessage', () => {
   it("shows the API's message", () => {
-    expect(problemMessage(failure(403, { detail: 'Only admins can.' }), 'Could not.')).toBe(
+    expect(problemMessage(failure(403, { message: 'Only admins can.' }), 'Could not.')).toBe(
       'Only admins can.',
     );
   });
 
   it('falls back to the message written where the request is made', () => {
     expect(problemMessage(failure(500, null), 'Could not save.')).toBe('Could not save.');
-    expect(problemMessage(failure(404, { detail: '   ' }), 'Could not save.')).toBe(
+    expect(problemMessage(failure(404, { message: '   ' }), 'Could not save.')).toBe(
       'Could not save.',
     );
   });

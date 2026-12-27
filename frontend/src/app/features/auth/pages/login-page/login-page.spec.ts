@@ -82,8 +82,8 @@ describe('LoginPage', () => {
       new HttpErrorResponse({
         status: 403,
         error: {
-          code: 'email_not_confirmed',
-          detail: 'Confirm your email address before signing in.',
+          code: 1,
+          message: 'Confirm your email address before signing in.',
         },
       }),
     );
@@ -102,7 +102,7 @@ describe('LoginPage', () => {
     [429, 'Too many requests. Try again later.'],
   ])("shows the API's message for a %s", async (status, message) => {
     const { fixture, page, authService, text } = setup();
-    failLogin(authService, new HttpErrorResponse({ status, error: { detail: message } }));
+    failLogin(authService, new HttpErrorResponse({ status, error: { message: message } }));
     page.model.set({ email: 'ada@example.com', password: 'secret' });
 
     await page.onSubmit();

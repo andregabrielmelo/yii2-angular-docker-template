@@ -15,7 +15,6 @@ describe('ProfilePage', () => {
     id: 7,
     name: 'Ada',
     email: 'ada@example.com',
-    version: 2,
     roles: ['user'],
     permissions: [],
   } as unknown as CurrentUser;
@@ -46,8 +45,8 @@ describe('ProfilePage', () => {
     expect(page.model().name).toBe('Ada');
   });
 
-  it('saves the trimmed name with the version it was loaded at', async () => {
-    const saved = { ...profile, name: 'Ada Lovelace', version: 3 };
+  it('saves the trimmed name', async () => {
+    const saved = { ...profile, name: 'Ada Lovelace' };
     const update = vi.fn().mockReturnValue(of(saved));
     const { fixture, page, set } = setup(update);
 
@@ -55,7 +54,7 @@ describe('ProfilePage', () => {
     await page.save();
     fixture.detectChanges();
 
-    expect(update).toHaveBeenCalledWith({ name: 'Ada Lovelace', version: 2 });
+    expect(update).toHaveBeenCalledWith({ name: 'Ada Lovelace' });
     expect(set).toHaveBeenCalledWith(saved);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Profile saved.');
   });
@@ -91,24 +90,6 @@ describe('ProfilePage', () => {
     expect(errors).toEqual(['Name is too long.', 'Name has a forbidden character.']);
     expect(page.status()).toBe('idle');
     expect(page.errorMessage()).toBeNull();
-  });
-
-  it('reloads the profile when it was saved elsewhere first (409)', async () => {
-    const update = vi.fn().mockReturnValue(
-      throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 409,
-            error: { code: 'conflict', detail: 'Someone else changed this record.' },
-          }),
-      ),
-    );
-    const { page, clear } = setup(update);
-
-    await page.save();
-
-    expect(clear).toHaveBeenCalled();
-    expect(page.errorMessage()).toBe('Someone else changed this record.');
   });
 
   it('changes the password and says so', async () => {

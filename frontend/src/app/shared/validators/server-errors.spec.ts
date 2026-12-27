@@ -10,7 +10,7 @@ describe('fieldErrorsFrom', () => {
   }
 
   const badRequest = (errors: Record<string, string[]>) =>
-    new HttpErrorResponse({ status: 422, error: { code: 'validation_failed', errors } });
+    new HttpErrorResponse({ status: 422, error: { code: 2, errors } });
 
   it('gives every message of every field the form shows, on that field', () => {
     const signup = signUp();
@@ -39,7 +39,7 @@ describe('fieldErrorsFrom', () => {
     const signup = signUp();
 
     expect(
-      fieldErrorsFrom(new HttpErrorResponse({ status: 409, error: { detail: 'Taken.' } }), {
+      fieldErrorsFrom(new HttpErrorResponse({ status: 409, error: { message: 'Taken.' } }), {
         email: signup.email,
       }),
     ).toEqual([]);
