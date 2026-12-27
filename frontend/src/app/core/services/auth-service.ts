@@ -1,13 +1,19 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DOCUMENT, DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { Router } from '@angular/router';
 import type { Observable } from 'rxjs';
-import { catchError, defer, finalize, from, map, of, shareReplay, switchMap, tap } from 'rxjs';
+import { catchError, finalize, map, of, shareReplay, tap } from 'rxjs';
 import { AUTH_PATH } from '../constants/api-paths';
-import type { ApiSchema } from '../types/api-schema';
 import { CurrentUserService } from './current-user-service';
 
-type AccessTokenResponse = ApiSchema<'AccessTokenResponse'>;
+/** What login and refresh return (UserService::accessToken() in the API). */
+interface AccessTokenResponse {
+  /** Send it as `Authorization: Bearer <access_token>`. */
+  access_token: string;
+  token_type: 'Bearer';
+  /** Seconds until the access token expires. */
+  expires_in: number;
+}
 
 /** The access token and when it stops working (ms since the epoch). */
 interface AccessToken {
@@ -15,47 +21,42 @@ interface AccessToken {
   expiresAt: number;
 }
 
-/** Refresh the access token this long before it expires (ms). */
-export const REFRESH_AHEAD_MS = 60_000;
-/** The Web Lock that serializes refreshes across this browser's tabs. */
-export const REFRESH_LOCK = 'app.auth.refresh';
-/** The BroadcastChannel that tells the other tabs about signing in and out. */
-export const SESSION_CHANNEL = 'app.auth.session';
-
-type SessionMessage = 'signed-in' | 'signed-out';
+/** Where the access token is kept, for reloads and the other tabs. */
+export const TOKEN_STORAGE_KEY = 'app.auth.token';
+/** Trade the access token for a new one this long before it expires (ms). */
+export const REFRESH_AHEAD_MS = 3_600_000;
 
 /**
- * The session. Signing in returns a short-lived access token (a JWT, 15 minutes), kept here in
- * memory only, never in storage, and sent as `Authorization: Bearer` by authInterceptor. The
- * API also sets the refresh token as an HttpOnly cookie on `/api/auth` that the app never sees;
- * `refresh()` trades it for a new access token (and a new cookie). A reload or a new tab starts
- * without a token, so the app refreshes once at startup (app.config.ts): that restores the
- * session, or finds there is none.
+ * The session: one access token (a JWT, 24 hours), the only token there is (ADR 027). It is
+ * kept in `localStorage`, so a reload or a new tab is still signed in, and authInterceptor
+ * sends it as `Authorization: Bearer`. While the app is used, the token is traded for a new
+ * one in its last hour. Signing out forgets it; the API can't revoke it.
  *
- * Tabs share the cookie, so they share the session: refreshes are serialized across tabs with a
- * Web Lock (two tabs rotating the same cookie at once would look like a stolen token, though
- * the API forgives a reuse within seconds), and a BroadcastChannel tells the other tabs when
- * this one signs in or out.
+ * Tabs share the storage: a `storage` event tells this tab when another signs in or out.
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly currentUser = inject(CurrentUserService);
+  private readonly window = inject(DOCUMENT).defaultView;
 
-  private readonly token = signal<AccessToken | null>(null);
+  private readonly token = signal<AccessToken | null>(this.read());
   private refreshing: Observable<boolean> | null = null;
-  private readonly channel =
-    typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(SESSION_CHANNEL);
 
   /** Whether this tab holds an access token. Who is signed in comes from CurrentUserService. */
   readonly hasToken = computed(() => this.token() !== null);
 
   constructor() {
-    const channel = this.channel;
-    if (channel !== null) {
-      channel.onmessage = (event: MessageEvent<SessionMessage>) => this.onOtherTab(event.data);
-      inject(DestroyRef).onDestroy(() => channel.close());
+    const window = this.window;
+    if (window !== null) {
+      const onStorage = (event: StorageEvent) => {
+        if (event.key === TOKEN_STORAGE_KEY || event.key === null) {
+          this.onOtherTab();
+        }
+      };
+      window.addEventListener('storage', onStorage);
+      inject(DestroyRef).onDestroy(() => window.removeEventListener('storage', onStorage));
     }
   }
 
@@ -64,7 +65,7 @@ export class AuthService {
     return this.token()?.value ?? null;
   }
 
-  /** Whether the token is missing its last minute: authInterceptor refreshes it first. */
+  /** Whether the token is in its last hour: authInterceptor refreshes it first. */
   isExpiringSoon(now: number = Date.now()): boolean {
     const token = this.token();
     return token !== null && token.expiresAt - now < REFRESH_AHEAD_MS;
@@ -75,7 +76,6 @@ export class AuthService {
       map((response) => {
         this.currentUser.clear();
         this.store(response);
-        this.tellOtherTabs('signed-in');
       }),
     );
   }
@@ -88,29 +88,27 @@ export class AuthService {
     return this.http.post<void>(`${AUTH_PATH}/register`, { name, email, password });
   }
 
-  /**
-   * Changes the password. The API ends every session of the account and returns new tokens for
-   * this one, so this tab stays signed in and the others sign out.
-   */
+  /** Changes the password. The token this tab holds keeps working. */
   changePassword(currentPassword: string, password: string): Observable<void> {
-    return this.http
-      .post<AccessTokenResponse>(`${AUTH_PATH}/change-password`, {
-        current_password: currentPassword,
-        password,
-      })
-      .pipe(map((response) => this.store(response)));
+    return this.http.post<void>(`${AUTH_PATH}/change-password`, {
+      current_password: currentPassword,
+      password,
+    });
   }
 
   /**
-   * Trades the refresh cookie for a new access token: true when the session goes on. One request
-   * at a time, however many callers ask. Never fails: a 401 (no session, or it ended) forgets
-   * the session; any other failure keeps it, and answers false.
+   * Trades the access token for a new one: true when there is one. One request at a time,
+   * however many callers ask. Never fails: a 401 (the token is no longer valid) forgets the
+   * session; any other failure keeps it, and answers false.
    */
   refresh(): Observable<boolean> {
+    if (this.token() === null) {
+      return of(false);
+    }
     if (this.refreshing !== null) {
       return this.refreshing;
     }
-    const request = defer(() => from(this.underLock(() => this.postRefresh()))).pipe(
+    const request = this.http.post<AccessTokenResponse>(`${AUTH_PATH}/refresh`, {}).pipe(
       tap((response) => this.store(response)),
       map(() => true),
       catchError((error: unknown) => {
@@ -133,77 +131,72 @@ export class AuthService {
     return request;
   }
 
-  /** Whether someone is signed in: a token (refreshed if this tab has none) and their profile. */
+  /** Whether someone is signed in: a token and their profile. */
   ensureSession(): Observable<boolean> {
-    const token = this.token() === null ? this.refresh() : of(true);
-    return token.pipe(
-      switchMap((hasToken) => (hasToken ? this.currentUser.load() : of(null))),
-      map((profile) => profile !== null),
-    );
+    return this.token() === null
+      ? of(false)
+      : this.currentUser.load().pipe(map((profile) => profile !== null));
   }
 
-  /**
-   * Signs out: the API revokes the refresh token and clears its cookie. The app forgets the
-   * session whatever the API answers, so it never presents the user as signed in afterwards.
-   */
+  /** Signs out: forgets the token, here and in the other tabs, and goes to sign in. */
   logout(): void {
-    this.http
-      .post<void>(`${AUTH_PATH}/logout`, {})
-      .pipe(
-        catchError(() => of(null)),
-        finalize(() => {
-          this.clearSession();
-          this.tellOtherTabs('signed-out');
-          void this.router.navigate(['/auth/login']);
-        }),
-      )
-      .subscribe();
+    this.clearSession();
+    void this.router.navigate(['/auth/login']);
   }
 
   /** Forgets the token and everything cached about the user, once the session is gone. */
   clearSession(): void {
     this.token.set(null);
+    this.window?.localStorage.removeItem(TOKEN_STORAGE_KEY);
     this.currentUser.clear();
   }
 
   private store(response: AccessTokenResponse): void {
-    this.token.set({
+    const token = {
       value: response.access_token,
       expiresAt: Date.now() + response.expires_in * 1000,
-    });
+    };
+    this.token.set(token);
+    this.window?.localStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify(token));
   }
 
-  /** The body must be JSON: the API refuses anything else on refresh and logout (CSRF). */
-  private postRefresh(): Promise<AccessTokenResponse> {
-    return new Promise((resolve, reject) => {
-      this.http.post<AccessTokenResponse>(`${AUTH_PATH}/refresh`, {}).subscribe({
-        next: resolve,
-        error: reject,
-      });
-    });
-  }
-
-  /** Runs `task` holding the refresh lock, when the browser has Web Locks. */
-  private underLock<T>(task: () => Promise<T>): Promise<T> {
-    // The DOM types say every navigator has locks; jsdom (the specs) and old browsers don't.
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-    const locks = globalThis.navigator?.locks as LockManager | undefined;
-    return locks === undefined ? task() : locks.request(REFRESH_LOCK, task);
-  }
-
-  private tellOtherTabs(message: SessionMessage): void {
-    this.channel?.postMessage(message);
+  /** The stored token, unless it's missing, malformed or expired. */
+  private read(): AccessToken | null {
+    const stored = this.window?.localStorage.getItem(TOKEN_STORAGE_KEY) ?? null;
+    if (stored === null) {
+      return null;
+    }
+    try {
+      const token = JSON.parse(stored) as Partial<AccessToken>;
+      if (
+        typeof token.value === 'string' &&
+        typeof token.expiresAt === 'number' &&
+        token.expiresAt > Date.now()
+      ) {
+        return { value: token.value, expiresAt: token.expiresAt };
+      }
+    } catch {
+      // Not JSON: forget it, below.
+    }
+    this.window?.localStorage.removeItem(TOKEN_STORAGE_KEY);
+    return null;
   }
 
   /**
-   * Another tab signed out: this one's token was revoked with the session, so it signs out too.
-   * Another tab signed in: forget what this tab knows, so its next navigation asks again (and
-   * refreshes, with the cookie the other tab just got).
+   * Another tab signed in, refreshed or signed out: take its token (or its absence), and forget
+   * the profile, so the next navigation asks again. Signed out there means signed out here.
    */
-  private onOtherTab(message: SessionMessage): void {
-    const hadSession = this.token() !== null;
-    this.clearSession();
-    if (message === 'signed-out' && hadSession) {
+  private onOtherTab(): void {
+    const hadToken = this.token() !== null;
+    const next = this.read();
+    if (next?.value === this.token()?.value) {
+      return;
+    }
+    this.token.set(next);
+    if (next === null || !hadToken) {
+      this.currentUser.clear();
+    }
+    if (next === null && hadToken) {
       void this.router.navigate(['/auth/login']);
     }
   }

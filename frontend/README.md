@@ -24,7 +24,7 @@ The API's request and response types are written by hand, in snake_case like the
 | --- | --- |
 | `core/constants` | `API_BASE`, `AUTH_PATH`, `APP_NAME` |
 | `core/enums` | `Permission` (mirrors the backend's), `Theme` |
-| `core/interceptors` | `authInterceptor`: the bearer token, refresh on 401 |
+| `core/interceptors` | `authInterceptor`: the bearer token, refreshed in its last hour; a 401 signs out |
 | `core/router` | `authGuard`, `permissionGuard`, `safeReturnUrl`, `takeFragmentParams` |
 | `core/services` | `AuthService` (the session), `CurrentUserService` (`/api/users/me`), `ThemeService` |
 | `core/types` | `User` and `CurrentUser` (the API's user), `readProblem`/`problemMessage` |
@@ -36,14 +36,12 @@ The API's request and response types are written by hand, in snake_case like the
 
 ## The session
 
-- **Access token in memory.** Signing in returns a JWT valid 15 minutes. `AuthService` keeps it in a signal, never in storage, and `authInterceptor` sends it as `Authorization: Bearer` to every `api/` request except the public auth endpoints.
-- **Refresh token in a cookie.** The API sets it HttpOnly, `SameSite=Strict`, on `/api/auth` only; the app never sees it. `AuthService.refresh()` trades it for a new access token (and a new cookie). Calls made while one is on its way share it.
-- **Reloads.** A new tab or a reload has no token, so `app.config.ts` refreshes once at startup: that restores the session, or finds there is none.
-- **Expiry.** The interceptor refreshes a token in its last minute before sending, and on a 401 refreshes once and retries. When that fails too, the session is over: it forgets the user and sends them to `/auth/login?returnUrl=…`.
-- **Tabs.** Refreshes are serialized across tabs with the Web Locks API, and a `BroadcastChannel` tells the other tabs about signing in and out.
-- **Who is signed in** comes from `GET /api/users/me` (`CurrentUserService`): the user, their role and permissions. `authGuard` and `permissionGuard` use it; the API enforces every permission itself.
+- **One token, in storage.** Signing in returns a JWT valid 24 hours, the only token there is ([ADR 027](../docs/adr/027-one-jwt-in-local-storage.md)). `AuthService` keeps it in a signal and in `localStorage['app.auth.token']`, so a reload or a new tab stays signed in, and `authInterceptor` sends it as `Authorization: Bearer` to every `api/` request except the public auth endpoints.
+- **Expiry.** The interceptor trades the token for a new one (`POST api/auth/refresh`) in its last hour before sending; calls made while one is on its way share it. A 401 means the token is no longer valid: it forgets the user and sends them to `/auth/login?returnUrl=…`.
+- **Signing out** forgets the token; the API keeps nothing to revoke. A `storage` event signs the other tabs in and out with this one.
+- **Who is signed in** comes from `GET /api/users/me` (`CurrentUserService`): the user, their roles and permissions. `authGuard` and `permissionGuard` use it; the API enforces every permission itself.
 
-There's no XSRF token: a cross-site page can't send the bearer token, and the API takes refresh and logout only with a JSON body.
+There's no XSRF token: the API takes no cookies, and a cross-site page can't send the bearer token. Any script on the page can read the token, so keep it free of XSS.
 
 ## Errors
 

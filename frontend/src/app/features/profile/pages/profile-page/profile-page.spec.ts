@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ProfilePage } from './profile-page';
-import type { CurrentUser } from '../../../../core/services/current-user-service';
+import type { CurrentUser } from '../../../../core/types/user';
 import { CurrentUserService } from '../../../../core/services/current-user-service';
 import { AuthService } from '../../../../core/services/auth-service';
 import { ProfileService } from '../../services/profile-service';
@@ -16,7 +16,7 @@ describe('ProfilePage', () => {
     name: 'Ada',
     email: 'ada@example.com',
     version: 2,
-    role: 'user',
+    roles: ['user'],
     permissions: [],
   } as unknown as CurrentUser;
 
@@ -111,7 +111,7 @@ describe('ProfilePage', () => {
     expect(page.errorMessage()).toBe('Someone else changed this record.');
   });
 
-  it('changes the password and says the other devices are signed out', async () => {
+  it('changes the password and says so', async () => {
     const changePassword = vi.fn().mockReturnValue(of(undefined));
     const { fixture, page } = setup(vi.fn(), changePassword);
 
@@ -120,9 +120,7 @@ describe('ProfilePage', () => {
     fixture.detectChanges();
 
     expect(changePassword).toHaveBeenCalledWith('old secret', 'new secret');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Your other devices are signed out.',
-    );
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Password changed.');
   });
 
   it('shows a wrong current password next to its field', async () => {

@@ -43,7 +43,7 @@ describe('ResetPasswordPage', () => {
     await submit('a new passphrase');
 
     expect(resetPassword).toHaveBeenCalledWith('abc', 'a new passphrase');
-    expect(text()).toContain("you're signed out everywhere");
+    expect(text()).toContain('Your password is changed.');
   });
 
   it('offers a new link when the token is wrong, used or expired', async () => {
