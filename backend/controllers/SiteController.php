@@ -6,10 +6,6 @@ namespace app\controllers;
 
 use app\core\rest\Controller;
 use Override;
-use Throwable;
-use yii\db\Connection;
-use yii\di\Instance;
-use yii\web\Response;
 
 /**
  * Endpoints that belong to no resource: the health check that Compose and the deployment probe.
@@ -20,24 +16,12 @@ final class SiteController extends Controller
     public array $noAuthActions = ['health-check'];
 
     /**
-     * 200 when the API and what it depends on work, 503 otherwise. The body names each check
-     * without details, so it is safe to expose: `{"status": "ok", "checks": {"db": "ok"}}`.
-     *
-     * @return array{status: string, checks: array<string, string>}
+     * "OK" while the app answers. It checks nothing else, so a probe never restarts the API
+     * because the database is slow.
      */
-    public function actionHealthCheck(): array
+    public function actionHealthCheck(): string
     {
-        $checks = [
-            'db' => $this->databaseIsReachable(),
-        ];
-        $healthy = !in_array(false, $checks, true);
-
-        Instance::ensure('response', Response::class)->setStatusCode($healthy ? 200 : 503);
-
-        return [
-            'status' => $healthy ? 'ok' : 'unavailable',
-            'checks' => array_map(static fn(bool $ok): string => $ok ? 'ok' : 'failing', $checks),
-        ];
+        return 'OK';
     }
 
     /**
@@ -48,16 +32,5 @@ final class SiteController extends Controller
         return [
             'health-check' => ['GET', 'HEAD'],
         ];
-    }
-
-    private function databaseIsReachable(): bool
-    {
-        try {
-            Instance::ensure('db', Connection::class)->createCommand('SELECT 1')->queryScalar();
-
-            return true;
-        } catch (Throwable) {
-            return false;
-        }
     }
 }

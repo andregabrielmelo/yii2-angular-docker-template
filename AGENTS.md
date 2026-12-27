@@ -58,7 +58,7 @@ When two designs both work, choose the simpler one and say which principle decid
 
 ## 6. Tests
 
-- Backend: Codeception. `Unit` for classes on their own, `Functional` for HTTP through the whole app in-process. Each test runs in a rolled-back transaction on the test database (`config/test.php`, `DB_TEST_DSN`; `tests/bin/yii` migrates it); never the development one. Sign in with `$I->amSignedInAs(Role::Admin)` or `$I->amSignedInWith('x:read')`. Test-only models and endpoints go in `tests/Support/App`, their tables in `tests/Support/Migrations`.
+- Backend: Codeception. `Unit` for classes on their own, `Functional` for HTTP through the whole app in-process. Each test runs in a rolled-back transaction on the test database (`tests/_bootstrap.php` sets `DB_DSN` to `DB_TEST_DSN`; `tests/bin/yii` migrates it); never the development one. Sign in with `$I->amSignedInAs(Role::Admin)` or `$I->amSignedInWith('x:read')`. Test-only models and endpoints go in `tests/Support/App`, their tables in `tests/Support/Migrations`.
 - Frontend: Vitest specs next to what they test; `HttpTestingController` for requests; overlays are found in `document` (`shared/testing`).
 - A bug fix comes with the test that would have caught it.
 

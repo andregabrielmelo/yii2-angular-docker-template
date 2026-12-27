@@ -20,7 +20,7 @@ docker compose exec api ./yii rbac/sync         # write the Role and Permission 
 
 | Folder | What goes there |
 | --- | --- |
-| `config/` | `common.php` (shared by both applications: db, cache, mailer, log, i18n, auth), `web.php` (the API), `console.php` (`./yii`), `test.php` and `test_db.php` (the tests), `routes.php` (every route), `params.php`; Gii's settings are in `common.php`, in development only |
+| `config/` | `common.php` (shared by both applications: db, cache, mailer, log, i18n, auth), `web.php` (the API), `console.php` (`./yii`), `test.php` (the tests), `routes.php` (every route), `params.php`; Gii's settings are in `common.php`, in development only |
 | `controllers/` | The API's own controllers (`site`) |
 | `modules/v1/` | The endpoints: `Module.php` lists the controllers, and each feature has a folder (`auth/`, `users/`) with `controllers/`, `requests/` input models and `searches/` ([ADR 008](../docs/adr/008-unversioned-urls-and-the-v1-module.md)) |
 | `core/` | Everything that isn't web code (below): the framework layer, and the models, enums and services the API and the console share ([ADR 002](../docs/adr/002-one-yii-application.md)) |
@@ -145,7 +145,7 @@ Settings come from environment variables, read with `env('NAME')` from `GlobalFu
 
 ## Tests
 
-`composer test` applies the migrations to the test database (`DB_TEST_DSN`, `<DB_NAME>_test`) with `tests/bin/yii`, which also applies `tests/Support/Migrations`, syncs the RBAC tables, and runs both suites. The suites run `config/test.php`, which puts the API on `config/test_db.php`. Each test runs inside a transaction that is rolled back.
+`composer test` applies the migrations to the test database (`DB_TEST_DSN`, `<DB_NAME>_test`) with `tests/bin/yii`, which also applies `tests/Support/Migrations`, syncs the RBAC tables, and runs both suites. `tests/_bootstrap.php`, which both load, sets `DB_DSN` to `DB_TEST_DSN`, so the app always reads `DB_DSN` and the tests can't reach the development database. The suites run `config/test.php`. Each test runs inside a transaction that is rolled back.
 
 - `Unit`: classes on their own, with the database (`tests/Unit/*Test.php`).
 - `Functional`: HTTP requests through the whole app, in-process (`tests/Functional/*Cest.php`). `$I->amSignedInAs(Role::Admin)` or `$I->amSignedInWith('x:read')` signs in as a new user; `$I->grabJson()` decodes the response.

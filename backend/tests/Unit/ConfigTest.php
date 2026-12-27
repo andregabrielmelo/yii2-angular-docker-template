@@ -18,8 +18,9 @@ final class ConfigTest extends Unit
 {
     public function testTheTestsRunOnTheTestDatabase(): void
     {
-        $this->assertSame(env('DB_TEST_DSN'), Instance::ensure('db', Connection::class)->dsn);
-        $this->assertNotSame(env('DB_DSN'), env('DB_TEST_DSN'));
+        $dsn = Instance::ensure('db', Connection::class)->dsn;
+        $this->assertSame(env('DB_TEST_DSN'), $dsn);
+        $this->assertStringEndsWith('_test', $dsn);
     }
 
     public function testTheLogFilesRecordTheQueryStringAndNoOtherRequestVariable(): void

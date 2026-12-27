@@ -10,7 +10,7 @@ Yii apps usually keep settings in `*-local.php` files, which differ per machine 
 
 - Settings come only from environment variables, read with a global `env(string $name): string` in `backend/GlobalFunctions.php`. It reads `$_ENV`, then `getenv()`, never `$_SERVER` (which also holds request headers), and throws `InvalidConfigException` when the variable isn't set; `""` is a value.
 - The code writes no defaults, only casts: `env('APP_NAME')`, `(int) env('ACCESS_TOKEN_TTL')`, `filter_var(env('X'), FILTER_VALIDATE_BOOL)`.
-- Every variable is set by `compose.yaml` and `deploy/compose.prod.yaml` (the `x-api-environment` block: defaults as `${VAR:-value}`, the ones production must set as `${VAR:?message}`), and listed in `deploy/env.template` and `backend/.env.example`. The database is one `DB_DSN`, and `DB_TEST_DSN` for the tests (`config/test_db.php`).
+- Every variable is set by `compose.yaml` and `deploy/compose.prod.yaml` (the `x-api-environment` block: defaults as `${VAR:-value}`, the ones production must set as `${VAR:?message}`), and listed in `deploy/env.template` and `backend/.env.example`. The database is one `DB_DSN`, and `DB_TEST_DSN` for the tests, which `tests/_bootstrap.php` copies into `DB_DSN` before the config loads.
 - `web/index.php`, `yii` and `tests/_bootstrap.php` load an optional `backend/.env` with `vlucas/phpdotenv` (immutable, read through `getenv()`, written to `$_ENV` only), then define `YII_DEBUG` and `YII_ENV`. A variable already set always wins over the file, and `.dockerignore` keeps the file out of the images.
 - There are no `*-local.php` files. In production the app refuses the development `JWT_SECRET`.
 

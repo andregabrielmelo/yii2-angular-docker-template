@@ -66,4 +66,7 @@ parameters:
         -
             identifier: disallowed.function
             message: '#putenv\(\)#'
-            path: tests/Unit/GlobalFunctionsTest.php
+            paths:
+                - tests/Unit/GlobalFunctionsTest.php
+                # Points DB_DSN at the test database before the config loads.
+                - tests/_bootstrap.php

@@ -62,7 +62,7 @@ for _ in $(seq 1 60); do
 done
 
 body=$(curl -sf "$base/api/health-check") || fail "health check"
-[ "$body" = '{"status":"ok","checks":{"db":"ok"}}' ] || fail "health check said $body"
+[ "$body" = '"OK"' ] || fail "health check said $body"
 pass "GET /api/health-check: $body"
 
 # Nothing creates users on start, so add an active admin straight to the database: the hash

@@ -23,7 +23,7 @@ On the server, with Docker and Compose v2:
    ```bash
    docker compose -f compose.prod.yaml --env-file .env pull
    docker compose -f compose.prod.yaml --env-file .env up -d --wait
-   curl http://127.0.0.1:8080/api/health-check   # {"status":"ok","checks":{"db":"ok"}}
+   curl http://127.0.0.1:8080/api/health-check   # "OK"
    ```
 
 ## TLS

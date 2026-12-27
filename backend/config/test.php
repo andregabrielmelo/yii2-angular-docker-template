@@ -3,8 +3,9 @@
 declare(strict_types=1);
 
 /*
- * The API's configuration for the tests: common.php and web.php on the test database, with a
- * cache and RBAC data that never outlive a test, and emails written to files.
+ * The API's configuration for the tests: common.php and web.php, with a cache and RBAC data
+ * that never outlive a test, and emails written to files. The database is DB_DSN, which
+ * tests/_bootstrap.php points at the test database.
  */
 
 use yii\caching\ArrayCache;
@@ -16,7 +17,6 @@ $web = require __DIR__ . '/web.php';
 $config = ArrayHelper::merge($web, [
     'id' => 'app-tests',
     'components' => [
-        'db' => require __DIR__ . '/test_db.php',
         'request' => [
             'hostInfo' => 'http://localhost',
         ],
