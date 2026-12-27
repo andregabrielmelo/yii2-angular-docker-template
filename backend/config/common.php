@@ -160,6 +160,9 @@ if (YII_ENV_DEV) {
                 'queryBaseClass' => ActiveQuery::class,
                 'singularize' => true,
                 'useClassConstant' => true,
+                // tools/gii/model: final, typed, optimisticLock() and fields() with DateHelper.
+                'templates' => ['app' => '@app/tools/gii/model'],
+                'template' => 'app',
             ],
         ],
     ];
