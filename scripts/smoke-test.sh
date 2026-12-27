@@ -115,7 +115,7 @@ pass "POST /api/auth/refresh trades the token for a new one"
 
 me=$(curl -sf -H "Authorization: Bearer $token" "$base/api/users/me") || fail "GET /api/users/me"
 echo "$me" | grep -q "\"email\":\"$admin_email\"" || fail "users/me: $me"
-echo "$me" | grep -q '"role":"admin"' || fail "the admin isn't an admin: $me"
+echo "$me" | grep -q '"roles":\[[^]]*"admin"' || fail "the admin isn't an admin: $me"
 pass "GET /api/users/me as the admin"
 
 echo "Smoke test passed."
