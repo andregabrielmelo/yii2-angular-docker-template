@@ -52,7 +52,7 @@ return submit(this.form, async () => {
 ```
 
 - Signal Forms only; `<app-field-errors [field]="form.x" for="x-id" />` under each control.
-- 409 (someone else changed it): say so and reload. Decide on the status and `code`, show the API's `detail`.
+- 409 (someone else changed it): say so and reload. Decide on the status and `code` (`ErrorCode`), show the API's `message` (`problemMessage()`).
 
 ## UI
 

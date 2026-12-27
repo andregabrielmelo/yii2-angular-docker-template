@@ -75,7 +75,7 @@ Generate it with Gii:
 docker compose exec api ./yii gii/model --tableName=project --modelClass=Project --ns='app\core\models'
 ```
 
-(or the Model Generator at <http://localhost:8080/gii>). The template in `tools/gii/model/` writes a final, typed class on `app\core\db\ActiveRecord` with the columns as `@property` tags, `optimisticLock()` (the table has a `version` column), and `fields()` listing the columns, the timestamps through `DateHelper::datetimeToIso8601()` and without `deleted_at` (a client only ever sees rows that aren't deleted) or anything that looks secret. Then tidy it:
+(or the Model Generator at <http://localhost:8080/gii>). The template in `tools/gii/model/` writes a final, typed class on `app\core\db\ActiveRecord` with the columns as `@property` tags, `optimisticLock()` and a default-0 `version` rule (the table has a `version` column), and `fields()` listing the columns, the timestamps through `DateHelper::datetimeToIso8601()` and without `deleted_at` (a client only ever sees rows that aren't deleted) or anything that looks secret. Then tidy it:
 - **keep only the rules for what a client may set.** Gii adds `safe` and `integer` rules for `created_at`, `created_by`, `deleted_at` and the like, which would let a request set them. The base class fills them;
 - **keep only the fields clients need** in `fields()`;
 - labels go through `Yii::t('app', ...)`, with their pt-BR translation in `core/messages/pt-BR/app.php` (`MessagesTest` fails on a missing one).
@@ -137,6 +137,7 @@ final class Project extends ActiveRecord
             [['description'], 'string', 'max' => 2000],
             [['archived'], 'boolean'],
             [['version'], 'integer'],
+            [['version'], 'default', 'value' => 0],
         ];
     }
 
@@ -204,7 +205,7 @@ docker compose exec api ./yii rbac/sync
 
 The feature's web code lives in a folder of the `v1` module, `modules/v1/projects/`, with `controllers/`, `searches/` and, for actions that aren't CRUD, `requests/` ([ADR 008](adr/008-unversioned-urls-and-the-v1-module.md): the URLs have no version, the module is where the code sits).
 
-**The search model** turns the list's query string into a query: `q` (text search), `page`, `limit`, `sort`, `fields` come from `SearchModel`; add the feature's own filters. `unaccentLike()` ignores case and accents. A boolean in a query string arrives as `true`/`false` (what the browser sends) or `1`/`0`:
+**The search model** turns the list's query string into a query. `SearchModel` handles `q` (a text search, ignoring case, over the columns `searchColumns()` names) and the comma lists `fields` and `expand` (checked against the model's `fields()` and `extraFields()`); the controller handles `page`, `limit` and `sort`. Add the feature's own filters: their attributes and rules, and a `search()` that adds their conditions to `parent::search()`'s query, with the columns qualified by the table name. A boolean in a query string arrives as `true`/`false` (what the browser sends) or `1`/`0`:
 
 `modules/v1/projects/searches/ProjectSearch.php`:
 
@@ -218,6 +219,8 @@ namespace app\modules\v1\projects\searches;
 use app\core\base\SearchModel;
 use app\core\db\ActiveQuery;
 use app\core\models\Project;
+use Override;
+use yii\data\ActiveDataProvider;
 
 /**
  * The projects list: `q` searches the name and description; `archived` filters.
@@ -239,21 +242,29 @@ final class ProjectSearch extends SearchModel
         return [...parent::rules(), [['archived'], 'in', 'range' => ['true', 'false', '1', '0']]];
     }
 
-    protected function applySearch(ActiveQuery $query, string $term): void
+    #[Override]
+    public function search(array $params): ActiveDataProvider
     {
-        $query->andWhere($this->unaccentLike(['name', 'description'], $term));
+        $dataProvider = parent::search($params);
+        /** @var ActiveQuery<Project> $query parent::search() built it from Project::find()->notDeleted() */
+        $query = $dataProvider->query;
+        $tableName = Project::tableName();
+
+        if (is_string($this->archived) && $this->archived !== '') {
+            $query->andWhere(["$tableName.archived" => filter_var($this->archived, FILTER_VALIDATE_BOOL)]);
+        }
+
+        return $dataProvider;
     }
 
-    protected function applyFilters(ActiveQuery $query): void
+    protected function searchColumns(): array
     {
-        if (is_string($this->archived) && $this->archived !== '') {
-            $query->andWhere(['archived' => filter_var($this->archived, FILTER_VALIDATE_BOOL)]);
-        }
+        return ['name', 'description'];
     }
 }
 ```
 
-**The controller.** `ActiveController` gives Yii's `index`, `view`, `create`, `update` and `delete` actions, with the permission checks, pagination, sorting, optimistic locking (`version`, a 409 when stale), soft delete (`find()` leaves deleted rows out, `delete()` soft-deletes), and problem-details errors. It only needs the model, the search model and the resource name. Override `checkAccess()` for a rule about one record, as `UsersController` does to stop admins deleting themselves.
+**The controller.** `ActiveController` gives Yii's `index`, `view`, `create`, `update` and `delete` actions, with the permission checks, pagination, sorting, optimistic locking (`version`, a 409 when stale), soft delete (its actions leave deleted records out, a 404, and `delete()` soft-deletes), and Yii-shaped errors ([ADR 017](adr/017-yii-error-format.md)). It only needs the model, the search model and the resource name. Override `checkAccess()` for a rule about one record, as `UsersController` does to stop admins deleting themselves. A query you write yourself (in a service or another action) returns soft-deleted rows too: add `->notDeleted()` ([ADR 020](adr/020-opt-in-soft-delete-scopes.md)).
 
 `modules/v1/projects/controllers/ProjectsController.php`:
 
@@ -308,9 +319,9 @@ An action that isn't CRUD (`POST /api/projects/{id}/archive`, say) is a method o
 
 ## 5. The API's tests
 
-Functional tests send requests through the whole app, in-process, each inside a transaction that's rolled back. `$I->amSignedInWith('projects:read')` signs in as a new user holding exactly those permissions; `$I->amSignedInAs(Role::Admin)` as an admin.
+Functional tests send requests through the whole app, in-process, each inside a transaction that's rolled back ([ADR 018](adr/018-phpunit.md)). They extend `ApiTestCase`: `$this->signInWith('projects:read')` signs in as a new user holding exactly those permissions, `$this->signInAs(Role::Admin)` as an admin, and `get()`, `post()`, `patch()` and `delete()` return a `TestResponse`.
 
-`tests/Functional/ProjectsCest.php`:
+`tests/Functional/ProjectsTest.php`:
 
 ```php
 <?php
@@ -319,88 +330,84 @@ declare(strict_types=1);
 
 namespace tests\Functional;
 
+use app\core\exceptions\ErrorCode;
 use app\core\models\Project;
-use tests\Support\FunctionalTester;
+use tests\Support\ApiTestCase;
 use yii\db\StaleObjectException;
 
 /**
  * /api/projects: projects:read and projects:write.
  */
-final class ProjectsCest
+final class ProjectsTest extends ApiTestCase
 {
-    public function projectsNeedThePermission(FunctionalTester $I): void
+    public function testProjectsNeedThePermission(): void
     {
-        $I->amSignedInWith();
-        $I->sendGet('/api/projects');
+        $this->signInWith();
 
-        $I->seeResponseCodeIs(403);
+        $this->get('/api/projects')->assertStatus(403);
     }
 
-    public function createListAndSearch(FunctionalTester $I): void
+    public function testCreateListAndSearch(): void
     {
-        $I->amSignedInWith('projects:read', 'projects:write');
-        $I->sendPost('/api/projects', ['name' => 'Ação social', 'description' => 'Food bank']);
-        $I->seeResponseCodeIs(201);
-        $I->seeResponseContainsJson(['name' => 'Ação social', 'archived' => false, 'version' => 0]);
-        $I->sendPost('/api/projects', ['name' => 'Garden', 'archived' => true]);
+        $this->signInWith('projects:read', 'projects:write');
+        $this->post('/api/projects', ['name' => 'Ação social', 'description' => 'Food bank'])
+            ->assertStatus(201)
+            ->assertJsonContains(['name' => 'Ação social', 'archived' => false, 'version' => 0]);
+        $this->post('/api/projects', ['name' => 'Garden', 'archived' => true]);
 
-        $I->sendGet('/api/projects', ['q' => 'acao']);
-        $I->seeResponseCodeIs(200);
-        $I->assertSame(['Ação social'], array_column($I->grabJson()['items'], 'name'));
+        $response = $this->get('/api/projects', ['q' => 'acao'])->assertStatus(200);
+        $this->assertSame(['Ação social'], array_column($response->json()['items'], 'name'));
 
-        $I->sendGet('/api/projects', ['archived' => 'true']);
-        $I->assertSame(['Garden'], array_column($I->grabJson()['items'], 'name'));
+        $response = $this->get('/api/projects', ['archived' => 'true']);
+        $this->assertSame(['Garden'], array_column($response->json()['items'], 'name'));
     }
 
-    public function invalidInputIsA422ByField(FunctionalTester $I): void
+    public function testInvalidInputIsA422ByField(): void
     {
-        $I->amSignedInWith('projects:write');
-        $I->sendPost('/api/projects', ['name' => '', 'description' => str_repeat('x', 2001)]);
+        $this->signInWith('projects:write');
+        $response = $this->post('/api/projects', ['name' => '', 'description' => str_repeat('x', 2001)]);
 
-        $I->seeResponseCodeIs(422);
-        $I->seeResponseContainsJson(['code' => 'validation_failed']);
-        $I->assertSame(['name', 'description'], array_keys($I->grabJson()['errors']));
+        $response->assertStatus(422)->assertJsonContains(['code' => ErrorCode::ValidationFailed->value]);
+        $this->assertSame(['name', 'description'], array_keys($response->json()['errors']));
     }
 
-    public function readingOnlyCantChange(FunctionalTester $I): void
+    public function testReadingOnlyCantChange(): void
     {
-        $I->amSignedInWith('projects:read');
-        $I->sendPost('/api/projects', ['name' => 'Garden']);
+        $this->signInWith('projects:read');
 
-        $I->seeResponseCodeIs(403);
+        $this->post('/api/projects', ['name' => 'Garden'])->assertStatus(403);
     }
 
-    public function aStaleUpdateIsAConflict(FunctionalTester $I): void
+    public function testAStaleUpdateIsAConflict(): void
     {
-        $I->amSignedInWith('projects:read', 'projects:write');
+        $this->signInWith('projects:read', 'projects:write');
         $project = new Project(['name' => 'Garden']);
-        $I->assertTrue($project->save());
+        $this->assertTrue($project->save());
 
-        $I->sendPatch("/api/projects/{$project->id}", ['name' => 'Kitchen garden', 'version' => 0]);
-        $I->seeResponseCodeIs(200);
-        $I->seeResponseContainsJson(['name' => 'Kitchen garden', 'version' => 1]);
+        $this->patch("/api/projects/$project->id", ['name' => 'Kitchen garden', 'version' => 0])
+            ->assertStatus(200)
+            ->assertJsonContains(['name' => 'Kitchen garden', 'version' => 1]);
 
-        // The test connector rethrows the StaleObjectException the ErrorHandler answers as a 409.
-        $I->expectThrowable(StaleObjectException::class, static fn() => $I->sendPatch("/api/projects/{$project->id}", ['name' => 'Orchard', 'version' => 0]));
+        // The test client rethrows the StaleObjectException the ErrorHandler answers as a 409.
+        $this->expectException(StaleObjectException::class);
+        $this->patch("/api/projects/$project->id", ['name' => 'Orchard', 'version' => 0]);
     }
 
-    public function deletedProjectsAreGone(FunctionalTester $I): void
+    public function testDeletedProjectsAreGone(): void
     {
-        $I->amSignedInWith('projects:read', 'projects:write');
+        $this->signInWith('projects:read', 'projects:write');
         $project = new Project(['name' => 'Garden']);
-        $I->assertTrue($project->save());
+        $this->assertTrue($project->save());
 
-        $I->sendDelete("/api/projects/{$project->id}");
-        $I->seeResponseCodeIs(204);
-        $I->sendGet("/api/projects/{$project->id}");
-        $I->seeResponseCodeIs(404);
+        $this->delete("/api/projects/$project->id")->assertStatus(204);
+        $this->get("/api/projects/$project->id")->assertStatus(404);
     }
 }
 ```
 
 ```bash
 docker compose exec api composer test
-docker compose exec api vendor/bin/codecept run Functional ProjectsCest    # just these
+docker compose exec api vendor/bin/phpunit --filter ProjectsTest    # just these
 ```
 
 Rules a model or service holds on its own get unit tests in `tests/Unit/`.

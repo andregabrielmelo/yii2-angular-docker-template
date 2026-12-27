@@ -13,8 +13,7 @@ What the template is built on, the version it pins, and where the official docum
 | lcobucci/jwt | 5 | [Documentation](https://lcobucci-jwt.readthedocs.io/en/stable/) |
 | vlucas/phpdotenv | 5 | [README](https://github.com/vlucas/phpdotenv) |
 | Composer | 2 | [Documentation](https://getcomposer.org/doc/) |
-| Codeception | 5 (Yii2 module 2) | [Documentation](https://codeception.com/docs/Introduction), [Yii2 module](https://codeception.com/docs/modules/Yii2) |
-| PHPUnit | (what Codeception runs on) | [Documentation](https://docs.phpunit.de/) |
+| PHPUnit | 13 | [Documentation](https://docs.phpunit.de/en/13.5/) ([ADR 018](adr/018-phpunit.md)) |
 | PHPStan | 2 (level 8, strict rules) | [Documentation](https://phpstan.org/user-guide/getting-started), [PHPDoc types](https://phpstan.org/writing-php-code/phpdoc-types), [error identifiers](https://phpstan.org/error-identifiers) |
 | PHP-CS-Fixer | 3 | [Documentation](https://cs.symfony.com/), [rules](https://cs.symfony.com/doc/rules/index.html) |
 | Rector | 2 | [Documentation](https://getrector.com/documentation) |
@@ -26,7 +25,7 @@ What the template is built on, the version it pins, and where the official docum
 | [PER Coding Style](https://www.php-fig.org/per/coding-style/) | The code style PHP-CS-Fixer applies |
 | [PHP-FIG PSRs](https://www.php-fig.org/psr/) | Autoloading (PSR-4), logging and container interfaces |
 | [PHP The Right Way](https://phptherightway.com/) | General good practice |
-| [RFC 9457: Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457) | The API's error format ([ADR 010](adr/010-problem-details-errors.md)) |
+| [Yii 2.0 Cookbook](https://github.com/samdark/yii2-cookbook/tree/master/book) | Practices from Yii's maintainers; the ones that fit a REST API are C15 to C23 in the conventions. It predates PHP 8 and Yii 2.0.5x: check its samples against the guide |
 | [PHP and Yii 2 conventions](php-conventions.md) | This repository's own rules, built on the above |
 
 ## Database

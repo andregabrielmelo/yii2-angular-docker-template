@@ -19,6 +19,8 @@ if (is_string($value)) {                           // not \is_string($value), no
 
 When a short name clashes, import it with an alias instead of qualifying it. A base class you extend is `Yii<Name>` (`use yii\rest\Controller as YiiController;`), and other clashes get a name that says what they are (`use yii\web\User as WebUser;`).
 
+PHP-CS-Fixer's own rules do this together: `global_namespace_import` (classes imported, functions and constants not), `native_function_invocation` and `native_constant_invocation` (`strict`, so no `\`), and `no_unused_imports`. They settle over two runs (the first turns an imported `strlen()` into `\strlen()`, the second drops the `\`), so `composer cs:fix` and the editing hook run the fixer twice.
+
 ### A2. No unneeded braces in interpolated strings (tool)
 
 Write `"$name"` and `"$user->email"`, not `"{$name}"`. Use braces only when the plain form would read something else:
@@ -32,7 +34,7 @@ Write `"$name"` and `"$user->email"`, not `"{$name}"`. Use braces only when the 
 "PT{$seconds}S", "{$count}th"   // a name character right after
 ```
 
-Never write `"${name}"` (deprecated since PHP 8.2). `App/no_unneeded_string_braces` ([`backend/tools/CodeStyle/`](../backend/tools/CodeStyle/NoUnneededStringBracesFixer.php)) removes the braces that change nothing.
+Never write `"${name}"` (deprecated since PHP 8.2). `App/no_unneeded_string_braces` ([`backend/tools/CodeStyle/`](../backend/tools/CodeStyle/NoUnneededStringBracesFixer.php)) removes the braces that change nothing. It is the template's one custom fixer, because no built-in rule does this: `explicit_string_variable` adds braces, and `simple_to_complex_string_variable` only rewrites `"${name}"`.
 
 ## B. PHP
 
@@ -112,8 +114,22 @@ Never write `"${name}"` (deprecated since PHP 8.2). `App/no_unneeded_string_brac
 - **C13.** Bind each service's interface once, in `container.singletons` in `config/common.php`, with a factory closure that passes the constructor its components (`Yii::$app->jwt`) and its `env()` settings (read when the file loads, outside the closure). `UserServiceInterface` is the example. Inject the interface; don't `new` a service inside an action ([ADR 003](adr/003-services-behind-interfaces.md)).
 - **C14.** Use Yii's helpers instead of writing your own: `ArrayHelper`, `Json` and `Html::encode`. `Json::encode()` and `Json::decode()` throw on bad input, where `json_encode()` and `json_decode()` without flags fail silently.
 
+### From the Yii 2.0 Cookbook
+
+The [cookbook](https://github.com/samdark/yii2-cookbook/tree/master/book)'s practices that fit a REST API and aren't above; the chapter is in brackets.
+
+- **C15.** Validate a parent and its children together, `$model->validate()` and `Model::validateMultiple($children)`, so every error comes in one 422, and save them all in one transaction (C7) [working-with-multiple-records].
+- **C16.** A model that writes other rows from `afterSave()` or `afterDelete()` does it inside a transaction: the model's `transactions()` (`[self::SCENARIO_DEFAULT => self::OP_ALL]`) or the caller's. Otherwise a failure leaves the first row saved and the others not [working-with-multiple-records].
+- **C17.** GET and HEAD never change anything: a link, a prefetch or a crawler can call them. CSRF validation is off only because the API reads no cookie and every write carries a bearer token [csrf].
+- **C18.** Actions return a model, a data provider or an array, and the response formatter writes the JSON. Never `echo` or `json_encode()` a body yourself, nor change `Yii::$app->response->format` [response-formats].
+- **C19.** When an internal failure must reach the client, log its detail with `Yii::error($detail, __METHOD__)` and throw an HTTP exception with a message that's safe to show; never put the internal message (SQL, a path, a library's text) in it [logging-problems-and-solutions].
+- **C20.** Scheduled and long work is a console command (`commands/`) run by a scheduler or a worker, never a URL called by cron [performance-cron].
+- **C21.** The language comes from `Accept-Language`, matched against `params['languages']` by `ContentNegotiator` (which calls `Request::getPreferredLanguage()`) in `app\core\rest\Controller`. Don't set `Yii::$app->language` anywhere else ([ADR 014](adr/014-english-and-pt-br.md)) [i18n-selecting-application-language].
+- **C22.** Keep the app stateless: no session (`enableSession` is off), and no files of its own beyond the logs. Anything several containers must share goes to a shared service (the database, or Redis for the cache: [ADR 019](adr/019-apcu-cache.md)) [scaling].
+- **C23.** Cache with an array key (`[__METHOD__, $id]`) and a duration or a dependency (`TagDependency`, invalidated where the data changes); never assume a hit (`getOrSet()`). The cache is trusted storage: never put request data in it unvalidated [caching].
+
 ## The tools
 
-- `backend/.php-cs-fixer.dist.php`: PER-CS plus the rules marked (tool) above, and the template's own `App/no_global_function_imports` (deletes `use function`/`use const` for global names) and `App/no_unneeded_string_braces`.
+- `backend/.php-cs-fixer.dist.php`: PER-CS plus the rules marked (tool) above, and the template's own `App/no_unneeded_string_braces` (A2). `composer cs:fix` runs it twice (A1).
 - `backend/phpstan.neon`: level 8, phpstan-strict-rules (minus dynamic static calls, short ternaries and Yii's loose signatures), and phpstan-disallowed-calls (its dangerous, execution, insecure and loose lists, and `unserialize()`). A call that's genuinely needed gets `// @phpstan-ignore <identifier> (why)` on its line, or an `ignoreErrors` entry with a path.
 - `backend/rector.php`: the PHP version's sets, dead code, code quality, type declarations.

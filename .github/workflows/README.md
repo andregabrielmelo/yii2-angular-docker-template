@@ -79,7 +79,7 @@ Renaming a required job means updating the ruleset too.
 
 ## Dependency updates
 
-Dependabot (`.github/dependabot.yml`) opens weekly PRs into `develop` for Composer (`backend/`), npm (`frontend/`), the GitHub Actions, the Dockerfiles' base images and the images in both Compose files. Packages released together are grouped into one PR (Yii, Codeception, the static analysis tools; Angular, Spartan, lint, Tailwind, tests). It never proposes a new major base image or PostgreSQL, nor PHP 8.6 before Yii supports it: move those by hand. Its commits are `build(deps): ...`, so they pass the Conventional Commits check, and `dependabot/*` branches pass the Gitflow check into `develop`.
+Dependabot (`.github/dependabot.yml`) opens weekly PRs into `develop` for Composer (`backend/`), npm (`frontend/`), the GitHub Actions, the Dockerfiles' base images and the images in both Compose files. Packages released together are grouped into one PR (Yii, PHPUnit, the static analysis tools; Angular, Spartan, lint, Tailwind, tests). It never proposes a new major base image or PostgreSQL, nor PHP 8.6 before Yii supports it: move those by hand. Its commits are `build(deps): ...`, so they pass the Conventional Commits check, and `dependabot/*` branches pass the Gitflow check into `develop`.
 
 ## Status badges
 
