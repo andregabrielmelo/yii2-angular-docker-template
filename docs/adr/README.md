@@ -27,6 +27,7 @@ Each record is one decision: the situation, what was decided, and what follows f
 | [020](020-required-environment-variables.md) | Every environment variable is required, and the entry points load `backend/.env` | Accepted |
 | [021](021-log-files-on-a-volume.md) | Log files only, on a volume in production | Accepted |
 | [022](022-api-reference-in-production.md) | The API reference in production too | Superseded by 025 |
+| [023](023-lcobucci-jwt-component-and-auth-method.md) | A `Jwt` component and `JwtHttpBearerAuth` over lcobucci/jwt | Accepted |
 | [025](025-no-openapi-description-for-now.md) | No OpenAPI description for now; hand-written frontend types | Accepted |
 
 A new record copies the shape of these (Status, Context, Decision, Consequences), takes the next number, and is added to this table.

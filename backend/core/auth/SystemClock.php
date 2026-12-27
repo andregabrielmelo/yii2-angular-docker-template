@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\core\auth;
 
+use DateMalformedStringException;
 use DateTimeImmutable;
 use DateTimeZone;
 use Psr\Clock\ClockInterface;
@@ -13,6 +14,9 @@ use Psr\Clock\ClockInterface;
  */
 final class SystemClock implements ClockInterface
 {
+    /**
+     * @throws DateMalformedStringException
+     */
     public function now(): DateTimeImmutable
     {
         return new DateTimeImmutable('now', new DateTimeZone('UTC'));
