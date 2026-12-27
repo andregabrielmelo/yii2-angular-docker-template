@@ -2,22 +2,32 @@
 
 declare(strict_types=1);
 
+use yii\caching\ArrayCache;
 use yii\console\controllers\MigrateController;
+use yii\helpers\ReplaceArrayValue;
 
-$config = [
+return [
     'id' => 'app-console',
     'basePath' => dirname(__DIR__),
     'controllerNamespace' => 'app\commands',
-    'bootstrap' => ['log'],
+    'components' => [
+        // APCu is off in the CLI, and a command's memory isn't the FPM pool's anyway: the console
+        // caches only for the command's run. After rbac/sync outside a deploy, restart api so its
+        // APCu cache drops the old RBAC data (ADR 019).
+        // Replaced, not merged: ApcCache's options don't apply to ArrayCache.
+        'cache' => new ReplaceArrayValue([
+            'class' => ArrayCache::class,
+        ]),
+    ],
     'controllerMap' => [
         'migrate' => [
             'class' => MigrateController::class,
-            // Namespaced migrations (M<yymmddhhmmss><Name>), autoloaded like any class:
-            // ./yii migrate/create 'app\migrations\CreatePostTable'
+            // migrationPath must be null, or the files in @app/migrations are found a second
+            // time as migrations without a namespace (Yii matches their names case-insensitively).
             'migrationPath' => null,
             'migrationNamespaces' => ['app\migrations'],
-            'migrationTable' => '{{%migration}}',
-            // Strict types, final classes on app\core\db\Migration (migrations/templates).
+            // Strict types, final classes on app\core\db\Migration (migrations/templates). Every
+            // generator is listed: the config replaces Yii's list, it doesn't merge into it.
             'templateFile' => '@app/migrations/templates/migration.php',
             'generatorTemplateFiles' => [
                 'create_table' => '@app/migrations/templates/createTable.php',
@@ -29,17 +39,3 @@ $config = [
         ],
     ],
 ];
-
-if (YII_ENV_DEV) {
-    // ./yii gii/model --tableName=project --modelClass=Project --ns='app\domain\projects'
-    $config['bootstrap'][] = 'gii';
-    $config['modules']['gii'] = (require __DIR__ . '/gii.php')();
-}
-
-if (YII_ENV_TEST) {
-    // The tables the tests' own models use (tests/Support/Migrations).
-    $config['aliases']['@tests'] = __DIR__ . '/../tests';
-    $config['controllerMap']['migrate']['migrationNamespaces'][] = 'tests\\Support\\Migrations';
-}
-
-return $config;

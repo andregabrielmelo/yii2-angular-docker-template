@@ -6,6 +6,8 @@ namespace tests\Support\App;
 
 use app\core\base\SearchModel;
 use app\core\db\ActiveQuery;
+use Override;
+use yii\data\ActiveDataProvider;
 
 /**
  * @extends SearchModel<TestItem>
@@ -24,13 +26,21 @@ final class TestItemSearch extends SearchModel
         return [...parent::rules(), [['active'], 'boolean']];
     }
 
-    protected function applySearch(ActiveQuery $query, string $term): void
+    #[Override]
+    public function search(array $params): ActiveDataProvider
     {
-        $query->andWhere($this->unaccentLike(['name'], $term));
+        $dataProvider = parent::search($params);
+        /** @var ActiveQuery<TestItem> $query parent::search() built it from TestItem::find() */
+        $query = $dataProvider->query;
+        $tableName = TestItem::tableName();
+
+        $query->andFilterWhere(["$tableName.active" => $this->active === null || $this->active === '' ? null : (bool) $this->active]);
+
+        return $dataProvider;
     }
 
-    protected function applyFilters(ActiveQuery $query): void
+    protected function searchColumns(): array
     {
-        $query->andFilterWhere(['active' => $this->active === null || $this->active === '' ? null : (bool) $this->active]);
+        return ['name'];
     }
 }

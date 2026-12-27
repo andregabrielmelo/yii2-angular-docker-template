@@ -24,7 +24,6 @@ function aUser(id: number, name: string): UserRow {
     email: `user${id}@example.com`,
     status: 'active',
     last_login_at: null,
-    version: 1,
     created_at: '2026-12-14T10:00:00+00:00',
     updated_at: '2026-12-14T10:00:00+00:00',
     created_by: null,
@@ -39,7 +38,6 @@ function aPage(
 ): UserPage {
   return {
     items,
-    total: totalPages * PAGE_SIZE,
     _meta: {
       totalCount: totalPages * PAGE_SIZE,
       pageCount: totalPages,
@@ -206,7 +204,7 @@ describe('UserListPage', () => {
     httpMock
       .expectOne('api/users/17')
       .flush(
-        { detail: "You don't have permission to delete users." },
+        { message: "You don't have permission to delete users." },
         { status: 403, statusText: 'Forbidden' },
       );
     await fixture.whenStable();

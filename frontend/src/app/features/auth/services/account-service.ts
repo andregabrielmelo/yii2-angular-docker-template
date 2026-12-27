@@ -1,12 +1,23 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import type { Observable } from 'rxjs';
-import type { ApiSchema } from '../../../core/types/api-schema';
 import { AUTH_PATH } from '../../../core/constants/api-paths';
 
-type TokenRequest = ApiSchema<'TokenRequest'>;
-type EmailRequest = ApiSchema<'EmailRequest'>;
-type ResetPasswordRequest = ApiSchema<'ResetPasswordRequest'>;
+/** A token from an email link (confirm-email). */
+interface TokenRequest {
+  token: string;
+}
+
+/** An email address (resend-confirmation, forgot-password). */
+interface EmailRequest {
+  email: string;
+}
+
+interface ResetPasswordRequest {
+  /** The token from the email link. */
+  token: string;
+  password: string;
+}
 
 /**
  * The account flows that don't sign anyone in: confirming an email and resetting a password,

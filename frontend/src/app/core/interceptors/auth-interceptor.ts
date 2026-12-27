@@ -1,8 +1,7 @@
 import { inject } from '@angular/core';
-import type { HttpEvent, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
+import type { HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { Router } from '@angular/router';
-import type { Observable } from 'rxjs';
 import { catchError, of, switchMap, throwError } from 'rxjs';
 import { API_BASE, AUTH_PATH } from '../constants/api-paths';
 import { AuthService } from '../services/auth-service';
@@ -13,8 +12,6 @@ const PUBLIC_AUTH_ACTIONS = [
   'confirm-email',
   'resend-confirmation',
   'login',
-  'refresh',
-  'logout',
   'forgot-password',
   'reset-password',
 ];
@@ -31,43 +28,36 @@ function needsToken(path: string): boolean {
 }
 
 /**
- * Sends the access token with every API request that needs one, refreshing it first when it's in
- * its last minute. A 401 means the token expired or the session ended: it refreshes once and
- * retries; if that fails too, the session is over, so it forgets the user and sends them to sign
- * in, back to where they were afterwards.
+ * Sends the access token with every API request that needs one, trading it for a new one first
+ * when it's in its last hour. A 401 means the token is no longer valid (expired, or the user
+ * was disabled): the session is over, so it forgets the user and sends them to sign in, back to
+ * where they were afterwards.
  */
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
-  if (!needsToken(relativePath(request.url))) {
+  const path = relativePath(request.url);
+  if (!needsToken(path)) {
     return next(request);
   }
 
   const authService = inject(AuthService);
   const router = inject(Router);
   const hadToken = authService.hasToken();
-
-  const send = (): Observable<HttpEvent<unknown>> => next(withToken(request, authService));
-  const ready = authService.isExpiringSoon() ? authService.refresh() : of(true);
+  // The refresh request itself goes straight out: it is what the others wait for.
+  const isRefresh = path.startsWith(`${AUTH_PATH}/refresh`);
+  const ready = !isRefresh && authService.isExpiringSoon() ? authService.refresh() : of(true);
 
   return ready.pipe(
-    switchMap(() => send()),
+    switchMap(() => next(withToken(request, authService))),
     catchError((error: unknown) => {
       if (
-        !(error instanceof HttpErrorResponse) ||
-        error.status !== HttpStatusCode.Unauthorized.valueOf() ||
-        !hadToken
+        error instanceof HttpErrorResponse &&
+        error.status === HttpStatusCode.Unauthorized.valueOf() &&
+        hadToken
       ) {
-        return throwError(() => error);
+        authService.clearSession();
+        void router.navigate(['/auth/login'], { queryParams: { returnUrl: router.url } });
       }
-      return authService.refresh().pipe(
-        switchMap((refreshed) => {
-          if (refreshed) {
-            return send();
-          }
-          authService.clearSession();
-          void router.navigate(['/auth/login'], { queryParams: { returnUrl: router.url } });
-          return throwError(() => error);
-        }),
-      );
+      return throwError(() => error);
     }),
   );
 };

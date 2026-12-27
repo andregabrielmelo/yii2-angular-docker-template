@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ProfilePage } from './profile-page';
-import type { CurrentUser } from '../../../../core/services/current-user-service';
+import type { CurrentUser } from '../../../../core/types/user';
 import { CurrentUserService } from '../../../../core/services/current-user-service';
 import { AuthService } from '../../../../core/services/auth-service';
 import { ProfileService } from '../../services/profile-service';
@@ -15,8 +15,7 @@ describe('ProfilePage', () => {
     id: 7,
     name: 'Ada',
     email: 'ada@example.com',
-    version: 2,
-    role: 'user',
+    roles: ['user'],
     permissions: [],
   } as unknown as CurrentUser;
 
@@ -46,8 +45,8 @@ describe('ProfilePage', () => {
     expect(page.model().name).toBe('Ada');
   });
 
-  it('saves the trimmed name with the version it was loaded at', async () => {
-    const saved = { ...profile, name: 'Ada Lovelace', version: 3 };
+  it('saves the trimmed name', async () => {
+    const saved = { ...profile, name: 'Ada Lovelace' };
     const update = vi.fn().mockReturnValue(of(saved));
     const { fixture, page, set } = setup(update);
 
@@ -55,7 +54,7 @@ describe('ProfilePage', () => {
     await page.save();
     fixture.detectChanges();
 
-    expect(update).toHaveBeenCalledWith({ name: 'Ada Lovelace', version: 2 });
+    expect(update).toHaveBeenCalledWith({ name: 'Ada Lovelace' });
     expect(set).toHaveBeenCalledWith(saved);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Profile saved.');
   });
@@ -93,25 +92,7 @@ describe('ProfilePage', () => {
     expect(page.errorMessage()).toBeNull();
   });
 
-  it('reloads the profile when it was saved elsewhere first (409)', async () => {
-    const update = vi.fn().mockReturnValue(
-      throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 409,
-            error: { code: 'conflict', detail: 'Someone else changed this record.' },
-          }),
-      ),
-    );
-    const { page, clear } = setup(update);
-
-    await page.save();
-
-    expect(clear).toHaveBeenCalled();
-    expect(page.errorMessage()).toBe('Someone else changed this record.');
-  });
-
-  it('changes the password and says the other devices are signed out', async () => {
+  it('changes the password and says so', async () => {
     const changePassword = vi.fn().mockReturnValue(of(undefined));
     const { fixture, page } = setup(vi.fn(), changePassword);
 
@@ -120,9 +101,7 @@ describe('ProfilePage', () => {
     fixture.detectChanges();
 
     expect(changePassword).toHaveBeenCalledWith('old secret', 'new secret');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Your other devices are signed out.',
-    );
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Password changed.');
   });
 
   it('shows a wrong current password next to its field', async () => {

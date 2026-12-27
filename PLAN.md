@@ -33,7 +33,7 @@ Left out of the template (Seons-specific or heavy): the company/membership tenan
 
 ## 2. Repository layout
 
-> Since 0.2.0 the backend is one application (`config/`, `controllers/`, `modules/`, `domain/`, `core/`, `commands/`, `migrations/`, `web/`), not the `api/`, `common/` and `console/` split below: see [ADR 013](docs/adr/013-one-yii-application.md). The paths in this plan are as it was built.
+> Since 0.2.0 the backend is one application (`config/`, `controllers/`, `modules/`, `domain/`, `core/`, `commands/`, `migrations/`, `web/`), not the `api/`, `common/` and `console/` split below: see [ADR 002](docs/adr/002-one-yii-application.md). The paths in this plan are as it was built. Since then, models, enums and services live in `core/` ([ADR 002](docs/adr/002-one-yii-application.md)), and errors throw Yii's HTTP exceptions, with codes from the status ([ADR 010](docs/adr/010-problem-details-errors.md)).
 
 ```
 yii2-angular-docker-template/
@@ -60,7 +60,7 @@ yii2-angular-docker-template/
 │   │   │   ├── exceptions/       # ErrorCode, HasErrorCode, ValidationException, StaleRecordException
 │   │   │   ├── auth/             # JwtIssuer, RefreshTokenService (rotation, families, grace window)
 │   │   │   ├── filters/          # PermissionFilter, (RateLimitFilter in phase 4)
-│   │   │   ├── helpers/          # Env, ModelLoader, CorsHelper
+│   │   │   ├── helpers/          # ModelLoader, CorsHelper
 │   │   │   ├── log/              # JsonStreamTarget (JSON lines on stderr)
 │   │   │   ├── messages/         # pt-BR (app.php, error.php); English is the source language
 │   │   │   ├── rest/             # Controller, ActiveController, Serializer

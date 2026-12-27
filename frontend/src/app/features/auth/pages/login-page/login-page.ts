@@ -9,7 +9,7 @@ import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmInputGroupImports } from '@spartan-ng/helm/input-group';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { firstValueFrom } from 'rxjs';
-import { problemMessage, readProblem } from '../../../../core/types/problem';
+import { ErrorCode, problemMessage, readProblem } from '../../../../core/types/problem';
 import { AuthService } from '../../../../core/services/auth-service';
 import { FieldErrors } from '../../../../shared/components/field-errors/field-errors';
 import { fieldErrorsFrom } from '../../../../shared/validators/server-errors';
@@ -90,7 +90,7 @@ export class LoginPage implements OnInit {
           password: this.form.password,
         });
         if (fieldErrors.length === 0) {
-          this.needsConfirmation.set(readProblem(error).code === 'email_not_confirmed');
+          this.needsConfirmation.set(readProblem(error).code === ErrorCode.EmailNotConfirmed);
           this.errorMessage.set(problemMessage(error, 'Could not sign in. Try again.'));
         }
         return fieldErrors;

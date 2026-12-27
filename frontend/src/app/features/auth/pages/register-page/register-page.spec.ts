@@ -110,7 +110,7 @@ describe('RegisterPage', () => {
         () =>
           new HttpErrorResponse({
             status: 409,
-            error: { detail: 'An account with this email already exists. Sign in instead.' },
+            error: { message: 'An account with this email already exists. Sign in instead.' },
           }),
       ),
     );

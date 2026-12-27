@@ -2,6 +2,7 @@
 # The API's PHP-FPM image. Build context: backend/.
 #   base: PHP with the extensions the app needs
 #   dev:  adds Composer and Xdebug, runs as the host user so files in the bind mount stay yours
+#   vendor:  the code and its production dependencies
 #   prod: the code and its production dependencies baked in, opcache without timestamp checks,
 #         run as www-data; also runs the migrations (app-migrate, deploy/compose.prod.yaml)
 
@@ -10,7 +11,8 @@
 FROM php:8.5-fpm-alpine AS base
 
 COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
-RUN install-php-extensions intl opcache pdo_pgsql
+# apcu: the cache component (ApcCache, ADR 019), in the FPM pool's shared memory.
+RUN install-php-extensions apcu intl opcache pdo_pgsql
 
 # Workers see the container's environment (DB_*, MAILER_DSN, ...): FPM clears it by default.
 COPY docker/php/fpm-pool.conf /usr/local/etc/php-fpm.d/zz-app.conf
@@ -56,13 +58,12 @@ COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-interaction --no-progress --no-scripts --no-autoloader --prefer-dist
 
-COPY yii ./
+COPY yii GlobalFunctions.php ./
 # One line per folder: COPY with several sources copies their contents, not the folders.
 COPY commands commands
 COPY config config
 COPY controllers controllers
 COPY core core
-COPY domain domain
 COPY mail mail
 COPY migrations migrations
 COPY modules modules
@@ -82,9 +83,10 @@ RUN sed -i -e '/^user = /d' -e '/^group = /d' /usr/local/etc/php-fpm.d/www.conf 
 COPY docker/php/prod.ini "${PHP_INI_DIR}/conf.d/zz-app.ini"
 COPY docker/migrate.sh /usr/local/bin/app-migrate
 
-# Root owns the code, so the app can't change it; it writes only its runtime folders (the cache).
+# Root owns the code, so the app can't change it; it writes only its runtime folders (the cache,
+# the logs: compose.prod.yaml mounts a volume there, which starts with this folder's owner).
 COPY --from=vendor /app /app
-RUN mkdir -p runtime web/assets \
+RUN mkdir -p runtime/logs web/assets \
     && chown -R www-data:www-data runtime web/assets
 
 USER www-data

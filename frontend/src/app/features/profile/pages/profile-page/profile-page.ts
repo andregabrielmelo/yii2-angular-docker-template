@@ -4,7 +4,7 @@ import { FormField, form, maxLength, minLength, required, submit } from '@angula
 import { firstValueFrom } from 'rxjs';
 import { FieldErrors } from '../../../../shared/components/field-errors/field-errors';
 import { fieldErrorsFrom } from '../../../../shared/validators/server-errors';
-import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { CurrentUserService } from '../../../../core/services/current-user-service';
 import { AuthService } from '../../../../core/services/auth-service';
 import { ProfileService } from '../../services/profile-service';
@@ -57,11 +57,6 @@ export class ProfilePage implements OnInit {
     this.fillForm();
   }
 
-  private reload(): void {
-    this.currentUser.clear();
-    this.fillForm();
-  }
-
   private fillForm(): void {
     this.currentUser.load().subscribe((profile) => {
       if (profile) {
@@ -81,24 +76,13 @@ export class ProfilePage implements OnInit {
       this.status.set('idle');
       this.errorMessage.set(null);
       try {
-        // The version makes a save over someone else's (another tab, an admin) a 409.
-        const saved = await firstValueFrom(
-          this.profileService.update({ name, version: profile.version }),
-        );
+        const saved = await firstValueFrom(this.profileService.update({ name }));
         this.currentUser.set(saved);
         this.status.set('saved');
         return undefined;
       } catch (error) {
         if (!(error instanceof HttpErrorResponse)) {
           throw error;
-        }
-        if (error.status === HttpStatusCode.Conflict.valueOf()) {
-          // Saved elsewhere since this page loaded: show what's saved now, and say so.
-          this.reload();
-          this.errorMessage.set(
-            problemMessage(error, 'Your profile changed elsewhere. Check it and save again.'),
-          );
-          return undefined;
         }
         const fieldErrors = fieldErrorsFrom(error, { name: this.form.name });
         if (fieldErrors.length === 0) {

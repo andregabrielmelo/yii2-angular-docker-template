@@ -1,5 +1,8 @@
-import type { ApiSchema } from '../../../core/types/api-schema';
+import type { CurrentUser } from '../../../core/types/user';
 
-// Shapes of the API's PATCH /api/users/me, generated from its OpenAPI description.
-export type UpdateProfileRequest = ApiSchema<'UpdateProfileRequest'>;
-export type UpdateProfileResponse = ApiSchema<'CurrentUser'>;
+/** PATCH /api/users/me. */
+export interface UpdateProfileRequest {
+  name?: string;
+}
+
+export type UpdateProfileResponse = CurrentUser;

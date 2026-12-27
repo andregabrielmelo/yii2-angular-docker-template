@@ -13,11 +13,9 @@ use Override;
 final class TestItemsController extends ActiveController
 {
     #[Override]
-    public $modelClass = TestItem::class;
+    public string $modelClass = TestItem::class;
     #[Override]
     public ?string $searchModelClass = TestItemSearch::class;
     #[Override]
     public ?string $resource = 'test-items';
-    #[Override]
-    public bool $cloneable = true;
 }

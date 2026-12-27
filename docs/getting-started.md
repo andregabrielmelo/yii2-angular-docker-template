@@ -4,7 +4,7 @@ From an empty folder to your own project running locally, under its own name, wi
 
 ## 1. Make the repository yours
 
-On GitHub, **Use this template** (if the template is published as a template repository), or copy it:
+On GitHub, **Use this template**, or copy it:
 
 ```bash
 git clone --depth 1 <template-url> acme-tasks
@@ -34,11 +34,10 @@ docker compose up -d
 
 The first start installs the Composer and npm packages and creates the database, so it takes a few minutes. Then:
 
-- <http://localhost:4200>: the app. Sign in as `admin@example.com` / `admin12345` (`ADMIN_EMAIL`, `ADMIN_PASSWORD`).
-- <http://localhost:8080/api/docs>: the API reference.
+- <http://localhost:4200>: the app. The database starts with no users: register an account from the sign-in page and confirm it from Mailpit. Nothing creates an admin for now.
 - <http://localhost:8025>: Mailpit, where the emails the API sends (confirm your address, reset your password) arrive.
 
-Register a second account from the sign-in page to see the email flow. [USAGE.md](../USAGE.md) lists every command.
+[USAGE.md](../USAGE.md) lists every command.
 
 ## 4. First commit, Gitflow
 

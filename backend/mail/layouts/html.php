@@ -15,7 +15,7 @@ use yii\web\View;
 ?>
 <?php $this->beginPage() ?>
 <!DOCTYPE html>
-<html lang="<?= Html::encode(Yii::$app->language ?? 'en') ?>">
+<html lang="<?= Html::encode(Yii::$app->language) ?>">
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -27,7 +27,7 @@ use yii\web\View;
 <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:8px;padding:32px;line-height:1.5;">
     <?= $content ?>
 </div>
-<p style="max-width:560px;margin:16px auto 0;color:#71717a;font-size:12px;text-align:center;"><?= Html::encode(Yii::$app->name ?? '') ?></p>
+<p style="max-width:560px;margin:16px auto 0;color:#71717a;font-size:12px;text-align:center;"><?= Html::encode(Yii::$app->name) ?></p>
 <?php $this->endBody() ?>
 </body>
 </html>

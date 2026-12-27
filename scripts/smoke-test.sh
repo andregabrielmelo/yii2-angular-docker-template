@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the production images, starts deploy/compose.prod.yaml under a project of its own with
 # throwaway secrets, and checks what a user would hit: the app, a deep link, the API's health,
-# the security headers, signing in (with the refresh cookie's attributes) and an authenticated
+# the security headers, signing in, refreshing the token and an authenticated
 # request. Then removes the stack and its volume. CI runs it; so can you:
 #   scripts/smoke-test.sh            # SMOKE_PORT=18090 by default
 #   scripts/smoke-test.sh --keep     # leave the stack running to look around
@@ -26,8 +26,6 @@ DB_PASSWORD=$(openssl rand -hex 16)
 JWT_SECRET=$(openssl rand -base64 48)
 MAILER_DSN=null://null
 MAILER_FROM=no-reply@example.com
-ADMIN_EMAIL=$admin_email
-ADMIN_PASSWORD=$admin_password
 ENV
 
 compose() {
@@ -64,8 +62,23 @@ for _ in $(seq 1 60); do
 done
 
 body=$(curl -sf "$base/api/health-check") || fail "health check"
-[ "$body" = '{"status":"ok","checks":{"db":"ok"}}' ] || fail "health check said $body"
+[ "$body" = '"OK"' ] || fail "health check said $body"
 pass "GET /api/health-check: $body"
+
+# Nothing creates users on start, so add an active admin straight to the database: the hash
+# comes from the api image's PHP, in the format Yii's validatePassword() accepts.
+hash=$(compose exec -T api php -r 'echo password_hash($argv[1], PASSWORD_BCRYPT, ["cost" => 13]);' "$admin_password")
+compose exec -T db psql -q -U app -d app -v ON_ERROR_STOP=1 \
+    -v email="$admin_email" -v hash="$hash" >/dev/null <<'SQL' || fail "creating the admin"
+WITH admin AS (
+    INSERT INTO "user" (email, name, password_hash, status)
+    VALUES (:'email', 'Admin', :'hash', 'active')
+    RETURNING id
+)
+INSERT INTO auth_assignment (item_name, user_id, created_at)
+SELECT 'admin', id::text, extract(epoch FROM now())::int FROM admin;
+SQL
+pass "admin $admin_email added"
 
 curl -sf "$base/" | grep -q '<app-root>' || fail "the app's index.html"
 pass "GET / serves the app"
@@ -88,23 +101,21 @@ curl -sfI "$base/$asset" | grep -qi '^cache-control: public, max-age=31536000, i
     || fail "$asset is not cached as immutable"
 pass "hashed assets are cached for a year"
 
-status=$(curl -s -o /dev/null -w '%{http_code}' "$base/api/docs")
-[ "$status" = 404 ] || fail "the API reference answered $status in production"
-pass "no API reference in production"
-
 login=$(curl -s -D - -H 'Content-Type: application/json' \
     -d "{\"email\":\"$admin_email\",\"password\":\"$admin_password\"}" "$base/api/auth/login")
 echo "$login" | grep -q '^HTTP/[0-9.]* 200' || fail "login: $(echo "$login" | head -1)"
-cookie=$(echo "$login" | grep -i '^set-cookie: refresh_token=' || true)
-for attribute in 'HttpOnly' 'Secure' 'SameSite=Strict' 'path=/api/auth'; do
-    echo "$cookie" | grep -qi "$attribute" || fail "the refresh cookie has no $attribute: $cookie"
-done
+if echo "$login" | grep -qi '^set-cookie:'; then fail "login set a cookie: the API takes none"; fi
 token=$(echo "$login" | tail -1 | sed -E 's/.*"access_token":"([^"]+)".*/\1/')
-pass "POST /api/auth/login, refresh cookie HttpOnly, Secure, SameSite=Strict, path /api/auth"
+pass "POST /api/auth/login returns an access token and sets no cookie"
+
+refreshed=$(curl -sf -X POST -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d '{}' \
+    "$base/api/auth/refresh") || fail "POST /api/auth/refresh"
+echo "$refreshed" | grep -q '"access_token":"' || fail "refresh: $refreshed"
+pass "POST /api/auth/refresh trades the token for a new one"
 
 me=$(curl -sf -H "Authorization: Bearer $token" "$base/api/users/me") || fail "GET /api/users/me"
 echo "$me" | grep -q "\"email\":\"$admin_email\"" || fail "users/me: $me"
-echo "$me" | grep -q '"role":"admin"' || fail "the first admin isn't an admin: $me"
-pass "GET /api/users/me as the first admin"
+echo "$me" | grep -q '"roles":\[[^]]*"admin"' || fail "the admin isn't an admin: $me"
+pass "GET /api/users/me as the admin"
 
 echo "Smoke test passed."

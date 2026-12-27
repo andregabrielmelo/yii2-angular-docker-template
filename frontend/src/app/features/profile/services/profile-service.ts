@@ -9,7 +9,7 @@ import type { UpdateProfileRequest, UpdateProfileResponse } from '../types/profi
 export class ProfileService {
   private readonly http = inject(HttpClient);
 
-  /** Saves the changes; with `version`, a 409 says someone saved first. */
+  /** Saves the changes. */
   update(request: UpdateProfileRequest): Observable<UpdateProfileResponse> {
     return this.http.patch<UpdateProfileResponse>(`${API_BASE}/users/me`, request);
   }

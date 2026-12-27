@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace tests\Support\App;
 
+use app\core\behaviors\AuditLogBehavior;
 use app\core\behaviors\CloneableBehavior;
 use app\core\behaviors\PositionBehavior;
 use app\core\behaviors\SoftDeleteBehavior;
 use app\core\db\ActiveQuery;
 use app\core\db\ActiveRecord;
-use Override;
 
 /**
  * An ordered, soft-deletable step of a test_item, with notes.
@@ -28,9 +28,6 @@ use Override;
  */
 final class TestStep extends ActiveRecord
 {
-    #[Override]
-    protected static bool $audited = false;
-
     public static function tableName(): string
     {
         return '{{%test_step}}';
@@ -45,13 +42,30 @@ final class TestStep extends ActiveRecord
         ];
     }
 
+    /**
+     * PositionBehavior locks the group until the transaction ends: every save and delete runs in one.
+     *
+     * @return array<string, int>
+     */
+    public function transactions(): array
+    {
+        return [self::SCENARIO_DEFAULT => self::OP_ALL];
+    }
+
     public function behaviors(): array
     {
-        return [
+        $behaviors = [
             ...parent::behaviors(),
-            'position' => ['class' => PositionBehavior::class, 'groupAttributes' => ['item_id']],
-            'cloneable' => ['class' => CloneableBehavior::class, 'relations' => ['notes']],
+            PositionBehavior::NAME => ['class' => PositionBehavior::class, 'groupAttributes' => ['item_id']],
+            CloneableBehavior::NAME => ['class' => CloneableBehavior::class, 'relations' => ['notes']],
         ];
+        // Only `deleted_at`: no timestamps or blame to set, and not audited.
+        unset($behaviors['timestamp'], $behaviors['blameable'], $behaviors[AuditLogBehavior::NAME]);
+        /** @var array<string, mixed> $softDelete */
+        $softDelete = $behaviors[SoftDeleteBehavior::NAME];
+        $behaviors[SoftDeleteBehavior::NAME] = ['touchAttributes' => []] + $softDelete;
+
+        return $behaviors;
     }
 
     /**

@@ -5,16 +5,15 @@ declare(strict_types=1);
 namespace tests\Unit;
 
 use app\core\behaviors\AuditLogBehavior;
-use Codeception\Test\Unit;
+use app\core\behaviors\SoftDeleteBehavior;
+use app\core\models\AuditLog;
 use tests\Support\App\TestItem;
 use tests\Support\App\TestTag;
-use tests\Support\UnitTester;
+use tests\Support\TestCase;
 use yii\db\Query;
 
-final class AuditLogBehaviorTest extends Unit
+final class AuditLogBehaviorTest extends TestCase
 {
-    protected UnitTester $tester;
-
     public function testEveryChangeIsRecordedWithOnlyWhatChanged(): void
     {
         $item = new TestItem(['name' => 'Caju', 'secret_token' => 'abc']);
@@ -22,10 +21,15 @@ final class AuditLogBehaviorTest extends Unit
         $item->name = 'Caju doce';
         $item->save();
         $item->delete();
-        $item->forceDelete();
+        $deletedAt = $item->deleted_at;
+        $softDelete = $item->getBehavior(SoftDeleteBehavior::NAME);
+        $this->assertInstanceOf(SoftDeleteBehavior::class, $softDelete);
+        $softDelete->restore();
+        $item->hardDelete();
 
+        // One row per change: the update a soft delete or restore saves with isn't recorded too.
         $rows = $this->rowsFor((string) $item->id);
-        $this->assertSame(['created', 'updated', 'deleted', 'removed'], array_column($rows, 'action'));
+        $this->assertSame(['created', 'updated', 'soft_deleted', 'restored', 'removed'], array_column($rows, 'action'));
 
         $created = $this->decode($rows[0]['new_values']);
         $this->assertSame('Caju', $created['name']);
@@ -37,7 +41,10 @@ final class AuditLogBehaviorTest extends Unit
         $this->assertSame(['name' => 'Caju doce'], $this->decode($rows[1]['new_values']));
 
         $this->assertSame(['deleted_at' => null], $this->decode($rows[2]['old_values']));
-        $this->assertNull($rows[3]['new_values']);
+        $this->assertSame(['deleted_at' => $deletedAt], $this->decode($rows[2]['new_values']));
+        $this->assertSame(['deleted_at' => $deletedAt], $this->decode($rows[3]['old_values']));
+        $this->assertSame(['deleted_at' => null], $this->decode($rows[3]['new_values']));
+        $this->assertNull($rows[4]['new_values']);
         $this->assertSame('test_item', $rows[0]['table_name']);
     }
 
@@ -55,8 +62,8 @@ final class AuditLogBehaviorTest extends Unit
         $tag = new TestTag(['label' => 'x']);
         $tag->save();
 
-        $this->assertFalse(TestTag::isAudited());
-        $this->assertSame(0, (int) new Query()->from(AuditLogBehavior::TABLE)->where(['table_name' => 'test_tag'])->count());
+        $this->assertNull($tag->getBehavior(AuditLogBehavior::NAME));
+        $this->assertSame(0, (int) new Query()->from(AuditLog::tableName())->where(['table_name' => 'test_tag'])->count());
     }
 
     /**
@@ -65,7 +72,7 @@ final class AuditLogBehaviorTest extends Unit
     private function rowsFor(string $id): array
     {
         /** @var list<array<string, mixed>> */
-        return new Query()->from(AuditLogBehavior::TABLE)
+        return new Query()->from(AuditLog::tableName())
             ->where(['table_name' => 'test_item', 'record_id' => $id])
             ->orderBy(['id' => SORT_ASC])
             ->all();
@@ -76,7 +83,7 @@ final class AuditLogBehaviorTest extends Unit
      */
     private function decode(mixed $json): array
     {
-        $value = \is_string($json) ? json_decode($json, true, flags: JSON_THROW_ON_ERROR) : $json;
+        $value = is_string($json) ? json_decode($json, true, flags: JSON_THROW_ON_ERROR) : $json;
         $this->assertIsArray($value);
 
         return $value;

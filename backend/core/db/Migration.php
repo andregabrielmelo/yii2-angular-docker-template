@@ -4,33 +4,37 @@ declare(strict_types=1);
 
 namespace app\core\db;
 
+use yii\base\NotSupportedException;
 use yii\db\ColumnSchemaBuilder;
+use yii\db\Migration as YiiMigration;
 
 /**
  * Base class of the app's migrations, with the column types and sets the core ActiveRecord's
  * conventions expect (see its column table).
  */
-abstract class Migration extends \yii\db\Migration
+abstract class Migration extends YiiMigration
 {
-    /**
-     * A PostgreSQL `timestamptz`: a moment in time, stored as UTC and read in the session's zone.
-     */
-    protected function timestamptz(): ColumnSchemaBuilder
-    {
-        return $this->getDb()->getSchema()->createColumnSchemaBuilder('timestamptz');
-    }
-
     /**
      * created_at and updated_at, filled by the base ActiveRecord.
      *
      * @return array<string, ColumnSchemaBuilder>
+     * @throws NotSupportedException
      */
     protected function timestampColumns(): array
     {
         return [
-            ActiveRecord::CREATED_AT => $this->timestamptz()->notNull()->defaultExpression('now()'),
-            ActiveRecord::UPDATED_AT => $this->timestamptz()->notNull()->defaultExpression('now()'),
+            'created_at' => $this->timestamptz()->notNull()->defaultExpression('now()'),
+            'updated_at' => $this->timestamptz()->notNull()->defaultExpression('now()'),
         ];
+    }
+
+    /**
+     * A PostgreSQL `timestamptz`: a moment in time, stored as UTC and read in the session's zone.
+     * @throws NotSupportedException
+     */
+    protected function timestamptz(): ColumnSchemaBuilder
+    {
+        return $this->getDb()->getSchema()->createColumnSchemaBuilder('timestamptz');
     }
 
     /**
@@ -41,8 +45,8 @@ abstract class Migration extends \yii\db\Migration
     protected function blameColumns(): array
     {
         return [
-            ActiveRecord::CREATED_BY => $this->bigInteger()->null(),
-            ActiveRecord::UPDATED_BY => $this->bigInteger()->null(),
+            'created_by' => $this->bigInteger()->null(),
+            'updated_by' => $this->bigInteger()->null(),
         ];
     }
 
@@ -50,10 +54,11 @@ abstract class Migration extends \yii\db\Migration
      * deleted_at: soft delete.
      *
      * @return array<string, ColumnSchemaBuilder>
+     * @throws NotSupportedException
      */
     protected function softDeleteColumns(): array
     {
-        return [ActiveRecord::DELETED_AT => $this->timestamptz()->null()];
+        return ['deleted_at' => $this->timestamptz()->null()];
     }
 
     /**
@@ -70,13 +75,14 @@ abstract class Migration extends \yii\db\Migration
      * Group columns should be NOT NULL (two NULLs are never equal to a unique constraint).
      *
      * @param list<string> $groupColumns
+     * @throws NotSupportedException
      */
     protected function addPositionConstraint(string $table, array $groupColumns, string $column = 'position'): void
     {
         $db = $this->getDb();
         $columns = array_map($db->quoteColumnName(...), [...$groupColumns, $column]);
         $name = $db->getSchema()->getRawTableName($table) . '_' . $column . '_key';
-        $this->execute(\sprintf(
+        $this->execute(sprintf(
             'ALTER TABLE %s ADD CONSTRAINT %s UNIQUE (%s) DEFERRABLE INITIALLY DEFERRED',
             $db->quoteTableName($table),
             $db->quoteColumnName($name),
@@ -91,6 +97,6 @@ abstract class Migration extends \yii\db\Migration
      */
     protected function versionColumns(): array
     {
-        return [ActiveRecord::VERSION => $this->integer()->notNull()->defaultValue(0)];
+        return ['version' => $this->integer()->notNull()->defaultValue(0)];
     }
 }

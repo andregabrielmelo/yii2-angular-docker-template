@@ -23,7 +23,6 @@ describe('UsersService', () => {
     const request = httpMock.expectOne('api/users?page=2&limit=20');
     request.flush({
       items: [],
-      total: 0,
       _meta: { totalCount: 0, pageCount: 0, currentPage: 2, perPage: 20 },
     });
 
@@ -39,7 +38,6 @@ describe('UsersService', () => {
 
     httpMock.expectOne('api/users?page=1&limit=10&sort=-name&q=ada').flush({
       items: [],
-      total: 0,
       _meta: { totalCount: 0, pageCount: 0, currentPage: 1, perPage: 10 },
     });
     httpMock.verify();

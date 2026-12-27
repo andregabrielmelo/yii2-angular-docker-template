@@ -43,7 +43,7 @@ describe('ResetPasswordPage', () => {
     await submit('a new passphrase');
 
     expect(resetPassword).toHaveBeenCalledWith('abc', 'a new passphrase');
-    expect(text()).toContain("you're signed out everywhere");
+    expect(text()).toContain('Your password is changed.');
   });
 
   it('offers a new link when the token is wrong, used or expired', async () => {
@@ -54,8 +54,8 @@ describe('ResetPasswordPage', () => {
             new HttpErrorResponse({
               status: 400,
               error: {
-                code: 'invalid_link',
-                detail: 'The link is invalid or has expired. Ask for a new one.',
+                code: 0,
+                message: 'The link is invalid or has expired. Ask for a new one.',
               },
             }),
         ),
@@ -73,7 +73,7 @@ describe('ResetPasswordPage', () => {
         .fn()
         .mockReturnValue(
           throwError(
-            () => new HttpErrorResponse({ status: 500, error: { detail: 'Something broke.' } }),
+            () => new HttpErrorResponse({ status: 500, error: { message: 'Something broke.' } }),
           ),
         ),
     );

@@ -14,12 +14,11 @@ use yii\validators\BooleanValidator;
  */
 final class BooleanTypecastBehavior extends AttributeTypecastBehavior
 {
+    /** The name ActiveRecord attaches the behavior with. */
+    public const string NAME = 'booleanTypecast';
+
     #[Override]
     public $typecastAfterFind = true;
-    #[Override]
-    public $typecastAfterValidate = true;
-    #[Override]
-    public $typecastBeforeSave = false;
 
     /**
      * @return array<string, string>

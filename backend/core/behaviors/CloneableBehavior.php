@@ -7,39 +7,45 @@ namespace app\core\behaviors;
 use app\core\db\ActiveQuery;
 use app\core\db\ActiveRecord;
 use app\core\exceptions\ValidationException;
+use Throwable;
 use yii\base\Behavior;
+use yii\base\Event;
 use yii\base\InvalidCallException;
 use yii\base\InvalidConfigException;
 use yii\base\Model;
+use yii\base\ModelEvent;
+use yii\behaviors\AttributeBehavior;
+use yii\db\Exception;
 
 /**
  * Copies a record, and the records it owns, in one transaction:
- * `$copy = $project->cloneRecord(['name' => 'Project (copy)'])`.
+ * `$copy = $project->cloneActiveRecord(['name' => 'Project (copy)'])`.
  *
- * - Copied: every column except the primary key, the columns the base ActiveRecord fills
- *   (timestamps, blame, `deleted_at`, `version`), a PositionBehavior's attribute (so the copy goes
- *   last in its group) and $except.
+ * - Copied: $fields (every column when empty), except the primary key, the optimistic lock and
+ *   the attributes the record's other behaviors set (timestamps, blame, soft delete), which start
+ *   afresh, and a PositionBehavior's column, so the copy goes last in its group. Soft-deleted
+ *   related records aren't copied.
  * - $relations: hasOne or hasMany relations whose records belong to this one: their foreign key
  *   points at this record's primary key, with no via(). Each related record is copied and
- *   pointed at the copy. One with its own CloneableBehavior is copied with its own $except and
- *   $relations, so nested records follow. Soft-deleted related records stay behind. Records with
- *   a PositionBehavior are copied in position order, so the copies keep their order.
- * - Validation: the copy and every related copy are validated. The first one that fails rolls
- *   everything back and throws ValidationException (a 422). A related record's errors are under
- *   `<relation>.<index>.<attribute>` (`<relation>.<attribute>` for a hasOne).
- * - Events: EVENT_BEFORE_CLONE before the copy is saved (setting CloneEvent::$isValid to false
- *   cancels the clone: cloneRecord() returns null), EVENT_AFTER_CLONE once the copy and its
- *   related copies are saved. Both run inside the transaction and are raised on the source.
+ *   pointed at the copy. One with its own CloneableBehavior is copied with its own $fields and
+ *   $relations, so nested records follow; one without gets every column.
+ * - Events: EVENT_BEFORE_CLONE (a ModelEvent) before the copy is saved (setting $isValid to false
+ *   cancels the clone: cloneActiveRecord() returns null), EVENT_AFTER_CLONE once the copy and its
+ *   related copies are saved. Both run inside the transaction and are raised on the source (the
+ *   event's sender).
  *
  * @extends Behavior<ActiveRecord>
  */
 final class CloneableBehavior extends Behavior
 {
+    /** The name models attach the behavior with. */
+    public const string NAME = 'cloneable';
+
     public const string EVENT_BEFORE_CLONE = 'beforeClone';
     public const string EVENT_AFTER_CLONE = 'afterClone';
 
-    /** @var list<string> Columns not to copy, besides the ones above (a unique code, a counter...). */
-    public array $except = [];
+    /** @var list<string> Columns to copy; empty copies every column but the ones above. */
+    public array $fields = [];
 
     /** @var list<string> Relations whose records are copied with this one. */
     public array $relations = [];
@@ -50,157 +56,115 @@ final class CloneableBehavior extends Behavior
      * @return ActiveRecord|null the saved copy, or null when an EVENT_BEFORE_CLONE handler cancelled it
      *
      * @throws ValidationException when the copy or a related copy is invalid; nothing is saved
+     * @throws InvalidConfigException when $relations names a relation this record doesn't own
+     * @throws Throwable
      */
-    public function cloneRecord(array $attributes = [], string $scenario = Model::SCENARIO_DEFAULT): ?ActiveRecord
+    public function cloneActiveRecord(array $attributes = [], string $scenario = Model::SCENARIO_DEFAULT): ?ActiveRecord
     {
-        $source = $this->record();
-        $this->checkRelations($source);
+        $source = $this->owner ?? throw new InvalidCallException(self::class . ' is not attached to a record.');
 
         /** @var ActiveRecord|null */
         return $source::getDb()->transaction(function () use ($source, $attributes, $scenario): ?ActiveRecord {
-            $copy = self::copyOf($source, $this->except, $scenario);
+            $copy = $this->clone($source);
+            $copy->setScenario($scenario);
             $copy->setAttributes($attributes);
 
-            $event = new CloneEvent(['source' => $source, 'copy' => $copy]);
+            $event = new ModelEvent();
             $source->trigger(self::EVENT_BEFORE_CLONE, $event);
             if (!$event->isValid) {
                 return null;
             }
+
             if (!$copy->save()) {
-                throw ValidationException::fromModel($copy);
+                throw new ValidationException($copy->errors);
             }
-            $this->copyRelated($source, $copy, '');
-            $source->trigger(self::EVENT_AFTER_CLONE, new CloneEvent(['source' => $source, 'copy' => $copy]));
+
+            $this->cloneRelations($source, $copy, '');
+            $source->trigger(self::EVENT_AFTER_CLONE, new Event());
 
             return $copy;
         });
     }
 
     /**
-     * Copies $source's related records (and theirs, through their own behavior) onto $copy.
-     *
-     * @throws ValidationException
+     * A new record of $record's class with the columns this behavior copies.
      */
-    private function copyRelated(ActiveRecord $source, ActiveRecord $copy, string $prefix): void
-    {
-        foreach ($this->relations as $name) {
-            $query = $this->ownedRelation($source, $name);
-            $childClass = $query->modelClass;
-            if (is_a($childClass, ActiveRecord::class, true) && $query instanceof ActiveQuery) {
-                $query->notDeleted();
-                $position = self::positionAttribute(new $childClass());
-                if ($position !== null) {
-                    $query->orderBy([$position => SORT_ASC]);
-                }
-            }
-            $children = $query->multiple ? $query->all() : array_filter([$query->one()]);
-
-            foreach (array_values($children) as $index => $child) {
-                $path = $prefix . $name . ($query->multiple ? '.' . $index : '') . '.';
-                $behavior = self::behaviorOf($child);
-                $childCopy = self::copyOf($child, $behavior instanceof self ? $behavior->except : [], Model::SCENARIO_DEFAULT);
-                foreach ($query->link as $foreignKey => $primaryKey) {
-                    $childCopy->setAttribute($foreignKey, $copy->getAttribute($primaryKey));
-                }
-                if (!$childCopy->save()) {
-                    $errors = [];
-                    foreach (ValidationException::errorsOf($childCopy) as $attribute => $messages) {
-                        $errors[$path . $attribute] = $messages;
-                    }
-                    throw new ValidationException($errors);
-                }
-                if ($behavior instanceof self) {
-                    $behavior->checkRelations($child);
-                    $behavior->copyRelated($child, $childCopy, $path);
-                }
-            }
-        }
-    }
-
-    /**
-     * Fails early, before anything is written, on a relation that isn't one this record owns.
-     */
-    private function checkRelations(ActiveRecord $source): void
-    {
-        foreach ($this->relations as $name) {
-            $this->ownedRelation($source, $name);
-        }
-    }
-
-    /**
-     * @return \yii\db\ActiveQuery<ActiveRecord>
-     */
-    private function ownedRelation(ActiveRecord $source, string $name): \yii\db\ActiveQuery
-    {
-        $query = $source->getRelation($name, false);
-        if (!$query instanceof \yii\db\ActiveQuery) {
-            throw new InvalidConfigException($source::class . " has no relation {$name} to clone.");
-        }
-        $primaryKey = $source::primaryKey();
-        $pointsHere = $query->link !== [] && array_diff(array_values($query->link), $primaryKey) === [];
-        if ($query->via !== null || !$pointsHere) {
-            throw new InvalidConfigException(
-                $source::class . "::{$name} can't be cloned: its records must point at this record's primary key, without via().",
-            );
-        }
-
-        return $query;
-    }
-
-    /**
-     * A new record of $record's class with its copyable attributes.
-     *
-     * @param list<string> $except
-     */
-    private static function copyOf(ActiveRecord $record, array $except, string $scenario): ActiveRecord
+    private function clone(ActiveRecord $record): ActiveRecord
     {
         $class = $record::class;
         $copy = new $class();
-        $copy->setScenario($scenario);
-
-        $skip = [
-            ...$record::primaryKey(),
-            ActiveRecord::CREATED_AT,
-            ActiveRecord::UPDATED_AT,
-            ActiveRecord::CREATED_BY,
-            ActiveRecord::UPDATED_BY,
-            ActiveRecord::DELETED_AT,
-            ActiveRecord::VERSION,
-            ...$except,
-        ];
-        $position = self::positionAttribute($record);
-        if ($position !== null) {
-            $skip[] = $position;
+        // Not what the database or the record's other behaviors set: the key, timestamps, blame,
+        // soft delete, the lock, and the position (a copy goes last, like a new record).
+        $skipped = $record::primaryKey();
+        foreach ($record->getBehaviors() as $behavior) {
+            if ($behavior instanceof AttributeBehavior) {
+                foreach ($behavior->attributes as $attributes) {
+                    array_push($skipped, ...array_filter((array) $attributes, is_string(...)));
+                }
+            } elseif ($behavior instanceof SoftDeleteBehavior) {
+                array_push($skipped, ...array_keys($behavior->softDeleteAttributeValues));
+            } elseif ($behavior instanceof PositionBehavior) {
+                $skipped[] = $behavior->positionAttribute;
+            }
         }
-        $copy->setAttributes(array_diff_key($record->getAttributes(), array_flip($skip)), false);
+        $lock = $record->optimisticLock();
+        if ($lock !== null) {
+            $skipped[] = $lock;
+        }
+        $copy->setAttributes($record->getAttributes($this->fields === [] ? null : $this->fields, $skipped), false);
 
         return $copy;
     }
 
-    private static function positionAttribute(ActiveRecord $record): ?string
+    /**
+     * Copies $source's related records onto $copy, and theirs through their own behavior.
+     * $prefix is where $source's errors go (`steps.1.`), so a nested error says which record failed.
+     *
+     * @throws ValidationException
+     * @throws InvalidConfigException
+     * @throws Exception
+     */
+    private function cloneRelations(ActiveRecord $source, ActiveRecord $copy, string $prefix): void
     {
-        foreach ($record->getBehaviors() as $behavior) {
-            if ($behavior instanceof PositionBehavior) {
-                return $behavior->attribute;
+        foreach ($this->relations as $name) {
+            $query = $source->getRelation($name);
+            if (!$query instanceof ActiveQuery || $query->via !== null || array_values($query->link) !== $source::primaryKey()) {
+                throw new InvalidConfigException(
+                    $source::class . "::$name can't be cloned: its records must point at this record's primary key, without via().",
+                );
+            }
+            // Soft-deleted records stay behind: the copy starts with what is visible.
+            $query->notDeleted();
+            $records = $query->multiple ? $query->all() : [$query->one()];
+
+            foreach (array_values($records) as $index => $record) {
+                if (!$record instanceof ActiveRecord) { // a hasOne with no record
+                    continue;
+                }
+                $path = $prefix . $name . ($query->multiple ? ".$index" : '') . '.';
+
+                // A record without a CloneableBehavior of its own gets every column and no relations.
+                $behavior = new self();
+                foreach ($record->behaviors as $attached) {
+                    if ($attached instanceof self) {
+                        $behavior = $attached;
+                        break;
+                    }
+                }
+
+                $recordCopy = $behavior->clone($record);
+                foreach ($query->link as $foreignKey => $primaryKey) {
+                    $recordCopy->setAttribute($foreignKey, $copy->getAttribute($primaryKey));
+                }
+                if (!$recordCopy->save()) {
+                    $errors = [];
+                    foreach ($recordCopy->errors as $attribute => $messages) {
+                        $errors[$path . $attribute] = $messages;
+                    }
+                    throw new ValidationException($errors);
+                }
+                $behavior->cloneRelations($record, $recordCopy, $path);
             }
         }
-
-        return null;
-    }
-
-    private static function behaviorOf(ActiveRecord $record): ?self
-    {
-        foreach ($record->getBehaviors() as $behavior) {
-            if ($behavior instanceof self) {
-                return $behavior;
-            }
-        }
-
-        return null;
-    }
-
-    private function record(): ActiveRecord
-    {
-        return $this->owner ?? throw new InvalidCallException(self::class . ' is not attached to a record.');
     }
 }

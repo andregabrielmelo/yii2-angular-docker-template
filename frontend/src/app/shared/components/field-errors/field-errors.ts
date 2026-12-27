@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import type { FieldTree } from '@angular/forms/signals';
 
 /**
- * Every error of one Signal Forms field (ADR 026): its validators' messages and the API's,
+ * Every error of one Signal Forms field: its validators' messages and the API's,
  * shown once the field has been touched (on blur, or by submitting). Its list's id is
  * `{for}-errors`, which the field's input names in `aria-describedby`.
  */

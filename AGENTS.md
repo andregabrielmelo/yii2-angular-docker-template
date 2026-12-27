@@ -1,12 +1,12 @@
 # Coding agent instructions
 
-The rules for any coding agent (Claude Code, GitHub Copilot, Cursor, Codex...) working in this repository, and for people too. Tool-specific files add detail and point here; they must not contradict it. [`CLAUDE.md`](CLAUDE.md) has the commands and the layout; [`.github/instructions/`](.github/instructions/) has the backend's and the frontend's details (Copilot loads them by path); [`docs/adr/`](docs/adr/) has the reasons.
+The rules for any coding agent (Claude Code, GitHub Copilot, Cursor, Codex...) working in this repository, and for people too. Tool-specific files add detail and point here; they must not contradict it. [`CLAUDE.md`](CLAUDE.md) has the commands and the layout; [`.github/instructions/`](.github/instructions/) has the backend's and the frontend's details (Copilot loads them by path); [`docs/php-conventions.md`](docs/php-conventions.md) has the PHP and Yii rules; [`docs/adr/`](docs/adr/) has the reasons. §10 says how agents load all this and work with it.
 
 ## 1. Before changing anything
 
 - Read the ADR for the area you're touching before adding a library, a pattern or an abstraction. If a change contradicts one, stop and say so, or write the ADR that supersedes it.
-- Build new things the way [Adding a feature, step by step](docs/adding-a-feature.md) does. The `users` feature (`domain/users`, `modules/users`, `frontend/src/app/features/users`) is the reference in the code.
-- Search before assuming something is missing: auth, permissions, problem details, soft delete, optimistic locking, auditing, rate limiting, pagination and search already exist in `backend/core` and `frontend/src/app/shared`.
+- Build new things the way [Adding a feature, step by step](docs/adding-a-feature.md) does. The `users` feature (`core/models/User.php`, `core/services/UserService.php`, `modules/v1/users`, `frontend/src/app/features/users`) is the reference in the code.
+- Search before assuming something is missing: auth, permissions, error responses, soft delete, optimistic locking, auditing, rate limiting, pagination and search already exist in `backend/core` and `frontend/src/app/shared`.
 - Keep changes small and focused; don't refactor unrelated code on the way.
 - The template stays generic: no product features, names or company-specific code.
 
@@ -24,48 +24,50 @@ When two designs both work, choose the simpler one and say which principle decid
 
 - PHP, Composer and `./yii` run in the `api` container (`docker compose exec api ...`), never on the host.
 - Every PHP file starts with `declare(strict_types=1)`. Classes are `final` unless they're meant to be extended. Closed sets are native `enum`s.
-- Get components with their type, `Instance::ensure('db', Connection::class)`, not `Yii::$app->db` (PHPStan types `Yii::$app` as nullable).
-- Settings come only from environment variables through `app\core\helpers\Env`. A new one goes in `compose.yaml`, `deploy/compose.prod.yaml` (the `x-api-environment` block) and `deploy/env.template`; one production must have gets no default there (`${VAR:?message}`). No dotenv, no `*-local.php` ([ADR 010](docs/adr/010-configuration-from-the-environment.md)).
-- Code the console also runs (`domain/`, `core/`) never reaches for web-only components (`request`, `response`, the signed-in `user`); controllers pass those in. A feature's models, services and enums live in `domain/<feature>/`; its web code in `modules/<feature>/` (`controllers/`, `requests/`, `searches/`, `resources/`).
-- Models extend `app\core\db\ActiveRecord`, which turns behaviors on by column (`created_at`, `created_by`, `deleted_at`, `version`). Their rules cover only what a client may set. Generate them with `./yii gii/model` and tidy them.
+- Read components from the app, `Yii::$app->db`, `Yii::$app->jwt`: it always has them. PHPStan knows their types from `backend/stubs/Application.php`; a new component gets a `@property-read` line there.
+- Settings come from environment variables, read with `env('NAME')` (`backend/GlobalFunctions.php`), which throws when one isn't set. Write no default in the code, only the cast: `env('X')`, `(int) env('X')`, `filter_var(env('X'), FILTER_VALIDATE_BOOL)`. A new one goes in `compose.yaml`, `deploy/compose.prod.yaml` (the `x-api-environment` block), `deploy/env.template` and `backend/.env.example`; one production must have gets no default there (`${VAR:?message}`). An optional `backend/.env` is loaded for PHP outside Compose and never overrides a variable that is set. No `*-local.php` ([ADR 006](docs/adr/006-configuration-from-required-environment-variables.md)).
+- Code the console also runs (`core/`) never reaches for web-only components (`request`, `response`, the signed-in `user`); controllers pass those in. Models go in `core/models/`, enums in `core/enums/`, services in `core/services/` (a plain class behind an interface, bound in `config/common.php` and injected by the interface: [ADR 003](docs/adr/003-services-behind-interfaces.md)), unless a more specific `core/` folder fits (`core/auth/`, `core/exceptions/`); a feature's web code goes in `modules/v1/<feature>/` (`controllers/`, `requests/`, `searches/`), its controllers listed in `v1\Module::$controllerMap` ([ADR 002](docs/adr/002-one-yii-application.md), [ADR 008](docs/adr/008-unversioned-urls-and-the-v1-module.md)).
+- Models extend `app\core\db\ActiveRecord`, which gives every model the same behaviors (typecast, timestamp, blameable, soft delete, audit); a model unsets the ones its table has no columns for, or that don't apply. `find()` returns every row, as in Yii; `notDeleted()` and `deleted()` narrow it with the model's conditions (call `alias()` first). `ActiveController` (a soft-deleted record is a 404) and `SearchModel` leave soft-deleted records out; a query you write calls `notDeleted()` itself ([ADR 020](docs/adr/020-opt-in-soft-delete-scopes.md)). Reach the behavior with `$record->getBehavior(SoftDeleteBehavior::NAME)`; `delete()` soft-deletes when it can, `hardDelete()` deletes. Generate models with `./yii gii/model` (its template writes `fields()`, dates through `DateHelper`, `optimisticLock()` and a default-0 rule for a `version` column, and the unsets) and tidy them: rules cover only what a client may set, `fields()` only what clients may see.
 - Migrations are namespaced (`./yii migrate/create 'app\migrations\Create<Name>Table'`), extend `app\core\db\Migration`, and create any PostgreSQL extension they use (`IF NOT EXISTS`).
 - Routes are explicit rules in `config/routes.php`, all under `api/`; an unlisted URL is a 404.
 - Controllers extend `app\core\rest\Controller`, or `ActiveController` for CRUD. Business rules live in models and services, not controllers.
-- Permissions are `<resource>:<action>` cases of `app\domain\users\Permission`, granted to roles in `Role::permissions()`; `./yii rbac/sync` after changing them. The frontend's `Permission` mirrors the enum.
-- Errors are exceptions, never hand-built arrays: `ApiException($status, $code)`, `ValidationException` (`$this->validate($model, $data)`), Yii's `HttpException`s. A feature's codes are an enum implementing `ProblemCode` ([ADR 003](docs/adr/003-problem-details-errors.md)).
-- Every message a client sees goes through `Yii::t('app' | 'app/error', ...)`, with its pt-BR entry in `core/messages/pt-BR/` ([ADR 009](docs/adr/009-english-and-pt-br.md)).
-- Every endpoint is described with swagger-php attributes; run `composer openapi` and commit `openapi/openapi.json` ([ADR 011](docs/adr/011-committed-openapi-and-generated-types.md)).
-- JSON field names are the snake_case attribute names ([ADR 005](docs/adr/005-snake-case-json.md)).
-- The production image installs without dev packages, so swagger-php, Gii, the debug module and Codeception aren't there: code that runs in production can't use them.
+- Permissions are `<resource>:<action>` cases of `app\core\enums\Permission`, granted to roles in `Role::permissions()`; `./yii rbac/sync` after changing them (the sync exists only in `RbacController`). A user's roles are RBAC assignments in the `authManager` (a `DbManager`): set them through `UserService` (`createUser()`, `updateUser()`, which validate them with the user and save both in one transaction) and read them from `User`'s read-only `roles` and `permissions`, never by hand. `User` mirrors its table: no `password` attribute, only `password_hash`, which the service sets. Controllers check permissions with Yii's `AccessControl` (`'permissions' => ['users:read']`; `ActiveController` builds its rules from `$resource`), and a rule about one record goes in `checkAccess()`. The frontend's `Permission` mirrors the enum. Check access by permission, never by role ([ADR 012](docs/adr/012-rbac-roles-in-code.md)).
+- Errors are exceptions, never hand-built arrays: Yii's HTTP exceptions with a translated message (`new ForbiddenHttpException(Yii::t('app/error', '...'))`), `ValidationException` (`$this->validate($model, $data)`), Yii's `StaleObjectException` from a stale `version` (the `ErrorHandler` answers 409). The body is Yii's `{name, message, code, status}`, plus `errors` by field on a 422; the request id is in the `X-Request-ID` header. `message` is the exception's message, except for an unexpected exception, which is a 500 with Yii's generic message. `code` is 0 unless a client must tell the error from another with the same status: then it gets an `ErrorCode` case, passed as the code by an exception like `EmailNotConfirmedException` ([ADR 017](docs/adr/017-yii-error-format.md)).
+- Every message a client sees goes through `Yii::t('app' | 'app/error', ...)`, with its pt-BR entry in `core/messages/pt-BR/` ([ADR 014](docs/adr/014-english-and-pt-br.md)).
+- JSON field names are the snake_case attribute names ([ADR 009](docs/adr/009-snake-case-json-and-hand-written-types.md)).
+- Request data never goes straight into `findOne()` or `where()`, and never into SQL text; `fields()` never returns secrets. These and the other PHP and Yii rules, the Yii 2.0 Cookbook's included (C15 to C23), are in [PHP and Yii 2 conventions](docs/php-conventions.md) ([ADR 005](docs/adr/005-php-strict-types-enums-and-conventions.md)).
+- The cache is APCu in the `api` container, an `ArrayCache` in the console and the tests ([ADR 019](docs/adr/019-apcu-cache.md)). Cache as C23 of the conventions says.
+- The production image installs without dev packages, so Gii, the debug module and PHPUnit aren't there: code that runs in production can't use them.
 
 ## 4. Frontend (`frontend/`)
 
 - Node commands run in the `frontend` container (`docker compose exec frontend ...`), or on the host with Node 24.
 - Standalone components, signals, `OnPush`. Folders: `core/` (what the app runs on), `shared/` (what features reuse), `features/<feature>/` (`pages/`, `components/`, `services/`, `types/`). Features never import each other; `npm run lint` checks the structure.
-- Request and response types come from `ApiSchema<'Name'>` (generated by `npm run api:generate`); field names stay snake_case. Never write an API type by hand.
+- Request and response types are written by hand and mirror the backend's `fields()` and request models, field names in snake_case: shared ones in `core/types/` (`User`, `CurrentUser`), a feature's in its `types/`. Change them in the same change as the endpoint ([ADR 009](docs/adr/009-snake-case-json-and-hand-written-types.md)).
 - Forms are Signal Forms (`form()`, `[formField]`, `submit()`), never reactive forms. A 422's errors go under their fields with `fieldErrorsFrom`; any other failure shows `problemMessage(error, 'fallback')`. Decide on the status and the problem's `code`, never on the text.
 - Lists the API pages are TanStack tables in `shared/components/data-table`, their state in the URL (`injectTableQuery`). Destructive actions are confirmed in an alert dialog; success is a toast.
 - UI from Spartan (`shared/ui`), styled with the theme's tokens only: no palette colors, no `dark:` variants (`npm run lint` checks).
-- Use the API through relative `api/...` URLs; there is no CORS ([ADR 002](docs/adr/002-one-origin-no-cors.md)).
+- Use the API through relative `api/...` URLs; there is no CORS ([ADR 007](docs/adr/007-one-origin-no-cors.md)).
 
 ## 5. Security
 
-- The access token lives only in `AuthService`'s memory; never in `localStorage`, `sessionStorage` or a cookie the page can read ([ADR 001](docs/adr/001-jwt-access-and-refresh-tokens.md)).
-- Tokens are never stored in clear: refresh, confirmation and reset tokens are `OpaqueToken`s, saved as `OpaqueToken::hash()`. Anything that should end a user's sessions calls `User::endAllSessions()`.
+- The access token lives in `AuthService` and `localStorage['app.auth.token']` only; never in `sessionStorage`, a cookie, a URL or a log ([ADR 011](docs/adr/011-one-jwt-in-local-storage.md)). Keep the page free of XSS: any script on it can read the token.
+- Tokens are never stored in clear: confirmation and reset tokens are `OpaqueToken`s, saved as `OpaqueToken::hash()`. The access token comes from `UserService::accessToken()`; it is the only token, and can't be revoked before it expires ([ADR 011](docs/adr/011-one-jwt-in-local-storage.md)).
 - Links in emails carry their token in the URL fragment (`#token=...`), never the query string, and point at `APP_URL`.
-- Never log request variables, tokens, passwords or email contents.
+- Never log request variables (beyond `$_GET` in the error and warning files, [ADR 013](docs/adr/013-log-files-on-a-volume.md)), tokens, passwords or email contents. Never put a secret in a query parameter.
 - Never commit `.env` or real credentials. The development defaults in `compose.yaml` and `.env.example` are fine; production secrets only come from the environment.
 
 ## 6. Tests
 
-- Backend: Codeception. `Unit` for classes on their own, `Functional` for HTTP through the whole app in-process. Each test runs in a rolled-back transaction on the test database (`YII_ENV=test`); never the development one. Sign in with `$I->amSignedInAs(Role::Admin)` or `$I->amSignedInWith('x:read')`. Test-only models and endpoints go in `tests/Support/App`, their tables in `tests/Support/Migrations`.
+- Backend: PHPUnit ([ADR 018](docs/adr/018-phpunit.md)). `tests/Unit/` (extends `tests\Support\TestCase`) for classes on their own, `tests/Functional/` (extends `ApiTestCase`) for HTTP through the whole app in-process. Each test runs in a rolled-back transaction on the test database (`tests/_bootstrap.php` sets `DB_DSN` to `DB_TEST_DSN`; `tests/bin/yii` migrates it); never the development one. Sign in with `$this->signInAs(Role::Admin)` or `$this->signInWith('x:read')`; `$this->get()`, `post()`, `patch()`, `delete()` return a `TestResponse`. Test-only models and endpoints go in `tests/Support/App`, their tables in `tests/Support/Migrations`.
 - Frontend: Vitest specs next to what they test; `HttpTestingController` for requests; overlays are found in `document` (`shared/testing`).
 - A bug fix comes with the test that would have caught it.
 
 ## 7. Style
 
 - LF line endings everywhere; four-space indents in PHP, two elsewhere.
-- PHP: PER-CS (PHP-CS-Fixer), PHPStan level 8, Rector. TypeScript: Prettier, ESLint strictTypeChecked.
+- PHP: PER-CS (PHP-CS-Fixer), PHPStan level 8 with strict rules and disallowed calls, Rector. TypeScript: Prettier, ESLint strictTypeChecked.
+- PHP style is what `composer cs:fix` writes (imported classes, plain `is_string()`, `"$name"` without braces); PHPStan rejects unsafe calls (`unserialize`, `rand`, `md5`...). Don't hand-format against them.
 - Comments say why, not what. Doc comments on classes say what they're for.
 
 ## 8. Git
@@ -77,7 +79,7 @@ Gitflow and Conventional Commits, as [`CLAUDE.md`](CLAUDE.md#git-workflow) descr
 Run what applies, and report the real results; never claim a check passed without running it.
 
 ```bash
-docker compose exec api composer check          # style, PHPStan, Rector, OpenAPI drift
+docker compose exec api composer check          # validate, style, PHPStan, Rector
 docker compose exec api composer test
 docker compose exec frontend npm run format:check
 docker compose exec frontend npm run lint
@@ -86,4 +88,16 @@ docker compose exec frontend npm run build
 scripts/smoke-test.sh                           # after changing a Dockerfile, deploy/ or nginx
 ```
 
-After changing an endpoint, also `composer openapi` and `npm run api:generate`, and commit both files. Then read the diff for unrelated changes, secrets and generated files; update the docs (`CLAUDE.md`, this file, `docs/`, an ADR for a significant decision); and say what changed and what you ran.
+After changing an endpoint, also update the frontend types that mirror it. Then read the diff for unrelated changes, secrets and generated files; update the docs (`CLAUDE.md`, this file, `docs/`, an ADR for a significant decision); and say what changed and what you ran.
+
+## 10. Coding agents
+
+How AI assistants work here, on top of the rules above ([ADR 016](docs/adr/016-rules-for-coding-agents.md)). Claude Code gets this file through `CLAUDE.md` and short path-scoped rules from `.claude/rules/`; Copilot, Cursor and Codex read it directly or through a pointer.
+
+- Follow this repository over your defaults: copy the `users` feature and `backend/core`, not code from memory.
+- Check the official docs in [`docs/references.md`](docs/references.md) (the Yii 2 guide and API, the PHP manual, Angular, Spartan...), not memory, and check that a method, option or package exists in the installed version (`backend/vendor`, `frontend/node_modules`) before using it. Add a dependency only when the user agrees or an ADR calls for it.
+- Fix the code, not the checks: never lower PHPStan, add a baseline or `ignoreErrors`, disable a fixer, Rector or ESLint rule, or skip a test to get green. An inline ignore needs its identifier and a reason, and goes in your summary.
+- Regenerate generated files (lock files); never edit them.
+- Stay in scope: no drive-by refactors, reformatting or upgrades. If the task or an ADR is unclear, ask or state your assumption.
+- Ask before anything hard to undo (`down --volumes`, dropping data, force-pushing). Commit, push or open a PR only when asked.
+- Report what changed, the §9 checks you ran with their real results, and what you didn't run.

@@ -6,37 +6,41 @@
     "minimum-stability": "stable",
     "require": {
         "php": "^8.5",
+        "ext-apcu": "*",
         "ext-intl": "*",
         "ext-pdo_pgsql": "*",
-        "bizley/jwt": "^4.2",
+        "lcobucci/jwt": "^5.7",
+        "psr/clock": "^1.0",
+        "vlucas/phpdotenv": "^5.6",
         "yiisoft/yii2": "~2.0.56",
         "yiisoft/yii2-symfonymailer": "^5.0"
     },
     "require-dev": {
-        "codeception/codeception": "^5.4",
-        "codeception/module-asserts": "^3.3",
-        "codeception/module-rest": "^3.4",
-        "codeception/module-yii2": "^2.0",
         "friendsofphp/php-cs-fixer": "^3.95",
         "phpstan/phpstan": "^2.4",
+        "phpstan/phpstan-strict-rules": "^2.1",
+        "phpunit/phpunit": "^13.5",
         "rector/rector": "^2.9",
+        "spaze/phpstan-disallowed-calls": "^4.15",
         "yiisoft/yii2-debug": "^2.1.28",
-        "yiisoft/yii2-gii": "^2.2.7",
-        "zircote/swagger-php": "^7.15"
+        "yiisoft/yii2-gii": "^2.2.7"
     },
     "autoload": {
+        "files": [
+            "GlobalFunctions.php"
+        ],
         "psr-4": {
             "app\\commands\\": "commands/",
             "app\\controllers\\": "controllers/",
             "app\\core\\": "core/",
-            "app\\domain\\": "domain/",
             "app\\migrations\\": "migrations/",
             "app\\modules\\": "modules/"
         }
     },
     "autoload-dev": {
         "psr-4": {
-            "tests\\": "tests/"
+            "tests\\": "tests/",
+            "tools\\": "tools/"
         }
     },
     "config": {
@@ -51,28 +55,23 @@
     },
     "scripts": {
         "cs": "php-cs-fixer fix --dry-run --diff",
-        "cs:fix": "php-cs-fixer fix",
-        "phpstan": [
-            "codecept build --quiet",
-            "phpstan analyse --memory-limit=1G"
+        "cs:fix": [
+            "php-cs-fixer fix",
+            "php-cs-fixer fix --quiet"
         ],
+        "phpstan": "phpstan analyse --memory-limit=1G",
         "rector": "rector process --dry-run",
         "rector:fix": "rector process",
         "check": [
             "@composer validate --strict",
             "@cs",
             "@phpstan",
-            "@rector",
-            "@openapi:check"
+            "@rector"
         ],
-        "openapi": "@php yii openapi/export",
-        "openapi:check": "@php yii openapi/check",
         "test": [
-            "@putenv YII_ENV=test",
-            "@php yii migrate --interactive=0",
-            "@php yii rbac/sync",
-            "codecept build --quiet",
-            "codecept run"
+            "@php tests/bin/yii migrate --interactive=0",
+            "@php tests/bin/yii rbac/sync",
+            "phpunit"
         ]
     },
     "repositories": [
@@ -82,6 +81,7 @@
         }
     ],
     "scripts-descriptions": {
-        "phpstan": "PHPStan, after generating the Codeception tester classes it reads (tests/Support/_generated, not committed)."
+        "cs:fix": "PHP-CS-Fixer, twice: the import rules settle over two runs (.php-cs-fixer.dist.php).",
+        "test": "Migrates the test database (tests/bin/yii), syncs its RBAC tables, then runs PHPUnit."
     }
 }

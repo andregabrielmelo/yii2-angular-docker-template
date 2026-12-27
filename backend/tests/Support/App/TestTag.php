@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace tests\Support\App;
 
+use app\core\behaviors\AuditLogBehavior;
+use app\core\behaviors\SoftDeleteBehavior;
 use app\core\db\ActiveRecord;
-use Override;
 
 /**
  * A model whose table has none of the optional core columns.
@@ -16,9 +17,6 @@ use Override;
  */
 final class TestTag extends ActiveRecord
 {
-    #[Override]
-    protected static bool $audited = false;
-
     public static function tableName(): string
     {
         return '{{%test_tag}}';
@@ -30,5 +28,14 @@ final class TestTag extends ActiveRecord
             [['label'], 'required'],
             [['item_id'], 'integer'],
         ];
+    }
+
+    public function behaviors(): array
+    {
+        $behaviors = parent::behaviors();
+        // The table has none of the bookkeeping columns, and isn't audited.
+        unset($behaviors['timestamp'], $behaviors['blameable'], $behaviors[SoftDeleteBehavior::NAME], $behaviors[AuditLogBehavior::NAME]);
+
+        return $behaviors;
     }
 }

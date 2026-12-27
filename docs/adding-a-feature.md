@@ -1,21 +1,20 @@
 # Adding a feature, step by step
 
-This guide adds a complete feature to the template: **projects**, which signed-in users with the right permission list, search, create, edit, archive and delete. It goes through every layer in order: the table, the model, the API, its description, the frontend's types, the page, and the tests on both sides. Every file below is the code of a working example, checked with `composer check`, `composer test`, `npm run lint` and `npm test`.
+This guide adds a complete feature to the template: **projects**, which signed-in users with the right permission list, search, create, edit, archive and delete. It goes through every layer in order: the table, the model, the API, the frontend's types, the page, and the tests on both sides. Every file below is the code of a working example, checked with `composer check`, `composer test`, `npm run lint` and `npm test`.
 
 Follow it with your own resource's name in place of *project*. The commands run in the development stack (`docker compose up -d`).
 
 | Step | Where | What |
 | --- | --- | --- |
 | 1 | `backend/migrations/` | The table |
-| 2 | `backend/domain/projects/` | The model, from Gii |
-| 3 | `backend/domain/users/` | The permissions |
-| 4 | `backend/modules/projects/` | Search model, controller, module, route |
-| 5 | the same | The OpenAPI description |
-| 6 | `backend/tests/Functional/` | The API's tests |
-| 7 | `frontend/src/app/core/` | Types and permissions |
-| 8 | `frontend/src/app/features/projects/` | Service, routes, page, dialog |
-| 9 | the same | The frontend's tests |
-| 10 | | Check everything |
+| 2 | `backend/core/models/` | The model, from Gii |
+| 3 | `backend/core/enums/` | The permissions |
+| 4 | `backend/modules/v1/projects/` | Search model, controller, route |
+| 5 | `backend/tests/Functional/` | The API's tests |
+| 6 | `frontend/src/app/core/`, `features/projects/types/` | Types and permissions |
+| 7 | `frontend/src/app/features/projects/` | Service, routes, page, dialog |
+| 8 | the same | The frontend's tests |
+| 9 | | Check everything |
 
 ## 1. The table
 
@@ -73,28 +72,27 @@ docker compose exec api ./yii migrate
 Generate it with Gii:
 
 ```bash
-docker compose exec api ./yii gii/model --tableName=project --modelClass=Project --ns='app\domain\projects'
+docker compose exec api ./yii gii/model --tableName=project --modelClass=Project --ns='app\core\models'
 ```
 
-(or the Model Generator at <http://localhost:8080/gii>). The class extends `app\core\db\ActiveRecord` and lists the columns as `@property` tags. Then tidy it, because Gii writes for any Yii app:
-- add `declare(strict_types=1)`, `final`, and return types;
+(or the Model Generator at <http://localhost:8080/gii>). The template in `tools/gii/model/` writes a final, typed class on `app\core\db\ActiveRecord` with the columns as `@property` tags, `optimisticLock()` and a default-0 `version` rule (the table has a `version` column), and `fields()` listing the columns, the timestamps through `DateHelper::datetimeToIso8601()` and without `deleted_at` (a client only ever sees rows that aren't deleted) or anything that looks secret. Then tidy it:
 - **keep only the rules for what a client may set.** Gii adds `safe` and `integer` rules for `created_at`, `created_by`, `deleted_at` and the like, which would let a request set them. The base class fills them;
-- labels go through `Yii::t('app', ...)`, with their pt-BR translation in `core/messages/pt-BR/app.php` (`MessagesTest` fails on a missing one);
-- drop `deleted_at` from `fields()`: a client only ever sees rows that aren't deleted;
-- describe the response shape with `#[OA\Schema]` (step 5 uses it).
+- **keep only the fields clients need** in `fields()`;
+- labels go through `Yii::t('app', ...)`, with their pt-BR translation in `core/messages/pt-BR/app.php` (`MessagesTest` fails on a missing one).
 
-`domain/projects/Project.php`:
+Every model gets the base class's behaviors: timestamps, blame, soft delete and the audit log (`audit_log`). `project` has all their columns, so `Project` keeps them all; a table without some of them gets a `behaviors()` from Gii that unsets them, and a model that shouldn't be audited unsets `AuditLogBehavior::NAME` the same way.
+
+`core/models/Project.php`:
 
 ```php
 <?php
 
 declare(strict_types=1);
 
-namespace app\domain\projects;
+namespace app\core\models;
 
 use app\core\db\ActiveRecord;
-use OpenApi\Attributes as OA;
-use Override;
+use app\core\helpers\DateHelper;
 use Yii;
 
 /**
@@ -111,27 +109,19 @@ use Yii;
  * @property int|null $updated_by
  * @property string|null $deleted_at
  */
-#[OA\Schema(
-    schema: 'Project',
-    required: ['id', 'name', 'description', 'archived', 'version', 'created_at', 'updated_at', 'created_by', 'updated_by'],
-    properties: [
-        new OA\Property(property: 'id', type: 'integer'),
-        new OA\Property(property: 'name', type: 'string', maxLength: 100),
-        new OA\Property(property: 'description', type: 'string', nullable: true),
-        new OA\Property(property: 'archived', type: 'boolean'),
-        new OA\Property(property: 'version', description: 'Send it back on update to catch conflicting changes (409).', type: 'integer'),
-        new OA\Property(property: 'created_at', type: 'string', format: 'date-time'),
-        new OA\Property(property: 'updated_at', type: 'string', format: 'date-time'),
-        new OA\Property(property: 'created_by', type: 'integer', nullable: true),
-        new OA\Property(property: 'updated_by', type: 'integer', nullable: true),
-    ],
-    type: 'object',
-)]
 final class Project extends ActiveRecord
 {
     public static function tableName(): string
     {
         return '{{%project}}';
+    }
+
+    /**
+     * The `version` column: an update from a stale copy throws StaleObjectException (a 409).
+     */
+    public function optimisticLock(): string
+    {
+        return 'version';
     }
 
     /**
@@ -147,6 +137,7 @@ final class Project extends ActiveRecord
             [['description'], 'string', 'max' => 2000],
             [['archived'], 'boolean'],
             [['version'], 'integer'],
+            [['version'], 'default', 'value' => 0],
         ];
     }
 
@@ -159,13 +150,24 @@ final class Project extends ActiveRecord
         ];
     }
 
-    #[Override]
+    /**
+     * What clients see.
+     *
+     * @return array<int|string, string|callable>
+     */
     public function fields(): array
     {
-        $fields = parent::fields();
-        unset($fields['deleted_at']);
-
-        return $fields;
+        return [
+            'id',
+            'name',
+            'description',
+            'archived',
+            'version',
+            'created_at' => static fn(self $model): ?string => DateHelper::datetimeToIso8601($model->created_at),
+            'updated_at' => static fn(self $model): ?string => DateHelper::datetimeToIso8601($model->updated_at),
+            'created_by',
+            'updated_by',
+        ];
     }
 }
 ```
@@ -176,14 +178,14 @@ final class Project extends ActiveRecord
 'Description' => 'Descrição',
 ```
 
-Business rules that span more than one model, or that aren't about one record's fields, go in a service next to the model (`domain/users/UserService.php` is the example), never in a controller.
+Business rules that span more than one model, or that aren't about one record's fields, go in a service in `core/services/`, never in a controller: a plain class that takes its components and settings in its constructor, behind an interface that `config/common.php` binds and controllers inject (`UserServiceInterface` and `UserService` are the example, [ADR 003](adr/003-services-behind-interfaces.md)).
 
 ## 3. The permissions
 
-Permissions are `<resource>:<action>` cases of `app\domain\users\Permission`. An `ActiveController` with `$resource = 'projects'` checks `projects:read` (list, view) and `projects:write` (create, update, delete).
+Permissions are `<resource>:<action>` cases of `app\core\enums\Permission`. An `ActiveController` with `$resource = 'projects'` checks `projects:read` (list, view) and `projects:write` (create, update, delete).
 
 ```php
-// domain/users/Permission.php
+// core/enums/Permission.php
 case ProjectsRead = 'projects:read';
 case ProjectsWrite = 'projects:write';
 // ...and in description():
@@ -197,26 +199,28 @@ self::ProjectsWrite => 'Create, change and delete projects',
 docker compose exec api ./yii rbac/sync
 ```
 
-(Starting the `api` container and the production `migrate` job run it too.)
+(Starting the `api` container and the production `migrate` job run it too.) `rbac/sync` also removes roles and permissions the enums no longer have, along with their assignments: before removing a role, move its users to another one. [ADR 012](adr/012-rbac-roles-in-code.md) explains the design.
 
 ## 4. The API
 
-The feature's web code lives in a module, `modules/projects/`, with `controllers/`, `searches/`, `requests/` and `resources/`.
+The feature's web code lives in a folder of the `v1` module, `modules/v1/projects/`, with `controllers/`, `searches/` and, for actions that aren't CRUD, `requests/` ([ADR 008](adr/008-unversioned-urls-and-the-v1-module.md): the URLs have no version, the module is where the code sits).
 
-**The search model** turns the list's query string into a query: `q` (text search), `page`, `limit`, `sort`, `fields` come from `SearchModel`; add the feature's own filters. `unaccentLike()` ignores case and accents. A boolean in a query string arrives as `true`/`false` (what the browser sends) or `1`/`0`:
+**The search model** turns the list's query string into a query. `SearchModel` handles `q` (a text search, ignoring case, over the columns `searchColumns()` names) and the comma lists `fields` and `expand` (checked against the model's `fields()` and `extraFields()`); the controller handles `page`, `limit` and `sort`. Add the feature's own filters: their attributes and rules, and a `search()` that adds their conditions to `parent::search()`'s query, with the columns qualified by the table name. A boolean in a query string arrives as `true`/`false` (what the browser sends) or `1`/`0`:
 
-`modules/projects/searches/ProjectSearch.php`:
+`modules/v1/projects/searches/ProjectSearch.php`:
 
 ```php
 <?php
 
 declare(strict_types=1);
 
-namespace app\modules\projects\searches;
+namespace app\modules\v1\projects\searches;
 
 use app\core\base\SearchModel;
 use app\core\db\ActiveQuery;
-use app\domain\projects\Project;
+use app\core\models\Project;
+use Override;
+use yii\data\ActiveDataProvider;
 
 /**
  * The projects list: `q` searches the name and description; `archived` filters.
@@ -238,150 +242,42 @@ final class ProjectSearch extends SearchModel
         return [...parent::rules(), [['archived'], 'in', 'range' => ['true', 'false', '1', '0']]];
     }
 
-    protected function applySearch(ActiveQuery $query, string $term): void
+    #[Override]
+    public function search(array $params): ActiveDataProvider
     {
-        $query->andWhere($this->unaccentLike(['name', 'description'], $term));
-    }
+        $dataProvider = parent::search($params);
+        /** @var ActiveQuery<Project> $query parent::search() built it from Project::find()->notDeleted() */
+        $query = $dataProvider->query;
+        $tableName = Project::tableName();
 
-    protected function applyFilters(ActiveQuery $query): void
-    {
-        if (\is_string($this->archived) && $this->archived !== '') {
-            $query->andWhere(['archived' => filter_var($this->archived, FILTER_VALIDATE_BOOL)]);
+        if (is_string($this->archived) && $this->archived !== '') {
+            $query->andWhere(["$tableName.archived" => filter_var($this->archived, FILTER_VALIDATE_BOOL)]);
         }
+
+        return $dataProvider;
+    }
+
+    protected function searchColumns(): array
+    {
+        return ['name', 'description'];
     }
 }
 ```
 
-**The controller.** `ActiveController` gives `index`, `view`, `create`, `update` and `delete`, with the permission checks, pagination, sorting, optimistic locking (`version`, a 409 when stale), soft delete, and problem-details errors. It only needs the model, the search model and the resource name. The `#[OA\...]` attributes are step 5's; override `checkAccess()` for a rule about one record, as `UsersController` does to stop admins deleting themselves.
+**The controller.** `ActiveController` gives Yii's `index`, `view`, `create`, `update` and `delete` actions, with the permission checks, pagination, sorting, optimistic locking (`version`, a 409 when stale), soft delete (its actions leave deleted records out, a 404, and `delete()` soft-deletes), and Yii-shaped errors ([ADR 017](adr/017-yii-error-format.md)). It only needs the model, the search model and the resource name. Override `checkAccess()` for a rule about one record, as `UsersController` does to stop admins deleting themselves. A query you write yourself (in a service or another action) returns soft-deleted rows too: add `->notDeleted()` ([ADR 020](adr/020-opt-in-soft-delete-scopes.md)).
 
-```php
-final class ProjectsController extends ActiveController
-{
-    #[Override]
-    public $modelClass = Project::class;
-    #[Override]
-    public ?string $searchModelClass = ProjectSearch::class;
-    #[Override]
-    public ?string $resource = 'projects';
-}
-```
-
-**The module**, registered in `config/web.php`:
-
-`modules/projects/Module.php`:
+`modules/v1/projects/controllers/ProjectsController.php`:
 
 ```php
 <?php
 
 declare(strict_types=1);
 
-namespace app\modules\projects;
+namespace app\modules\v1\projects\controllers;
 
-use Override;
-
-/**
- * Projects: /api/projects and /api/projects/{id}.
- */
-final class Module extends \yii\base\Module
-{
-    #[Override]
-    public $controllerNamespace = 'app\modules\projects\controllers';
-}
-```
-
-```php
-// config/web.php
-use app\modules\projects\Module as ProjectsModule;
-// ...
-'modules' => [
-    'auth' => AuthModule::class,
-    'users' => UsersModule::class,
-    'projects' => ProjectsModule::class,
-],
-```
-
-**The route**, in `config/routes.php`. URL parsing is strict, so an unlisted URL is a 404. A `UrlRule` maps the REST verbs (`GET`/`POST /api/projects`, `GET`/`PATCH`/`PUT`/`DELETE /api/projects/{id}`):
-
-```php
-['class' => UrlRule::class, 'prefix' => 'api', 'pluralize' => false, 'controller' => ['projects' => 'projects/projects']],
-```
-
-An action that isn't CRUD (`POST /api/projects/{id}/archive`, say) is a method on the controller plus a rule of its own, as `/api/users/me` has. Its input is a request model in `requests/`, checked with `$this->validate($model, $data)`, which throws the 422.
-
-## 5. The OpenAPI description
-
-Every endpoint is described with [swagger-php](https://zircote.github.io/swagger-php/) attributes, and `backend/openapi/openapi.json` is generated from them and committed. For an `ActiveController` the operations go on the class; the shapes go on the model (step 2), a request class in `requests/`, and a page class in `resources/`. Shared responses and parameters come from `core/openapi/` (`Components::NOT_FOUND`, `#/components/parameters/page`).
-
-`modules/projects/requests/ProjectRequest.php`:
-
-```php
-<?php
-
-declare(strict_types=1);
-
-namespace app\modules\projects\requests;
-
-use OpenApi\Attributes as OA;
-
-/**
- * POST /api/projects and PATCH /api/projects/{id} (the Project model validates it). On PATCH
- * every field is optional; send `version` to catch a conflicting change (409).
- */
-#[OA\Schema(
-    required: ['name'],
-    properties: [
-        new OA\Property(property: 'name', type: 'string', maxLength: 100),
-        new OA\Property(property: 'description', type: 'string', nullable: true, maxLength: 2000),
-        new OA\Property(property: 'archived', type: 'boolean', default: false),
-        new OA\Property(property: 'version', type: 'integer'),
-    ],
-    type: 'object',
-)]
-final class ProjectRequest {}
-```
-
-`modules/projects/resources/ProjectPage.php`:
-
-```php
-<?php
-
-declare(strict_types=1);
-
-namespace app\modules\projects\resources;
-
-use OpenApi\Attributes as OA;
-
-/**
- * A page of projects (app\core\rest\Serializer's list shape).
- */
-#[OA\Schema(
-    required: ['items', 'total', '_meta'],
-    properties: [
-        new OA\Property(property: 'items', type: 'array', items: new OA\Items(ref: '#/components/schemas/Project')),
-        new OA\Property(property: 'total', type: 'integer'),
-        new OA\Property(property: '_meta', ref: '#/components/schemas/PageMeta'),
-    ],
-    type: 'object',
-)]
-final class ProjectPage {}
-```
-
-The whole controller:
-
-`modules/projects/controllers/ProjectsController.php`:
-
-```php
-<?php
-
-declare(strict_types=1);
-
-namespace app\modules\projects\controllers;
-
-use app\modules\projects\searches\ProjectSearch;
-use app\core\openapi\Components;
+use app\core\models\Project;
 use app\core\rest\ActiveController;
-use app\domain\projects\Project;
-use OpenApi\Attributes as OA;
+use app\modules\v1\projects\searches\ProjectSearch;
 use Override;
 
 /**
@@ -389,88 +285,10 @@ use Override;
  *
  * @extends ActiveController<Project>
  */
-#[OA\Get(
-    path: '/api/projects',
-    operationId: 'listProjects',
-    summary: 'List projects',
-    tags: ['projects'],
-    parameters: [
-        new OA\Parameter(ref: '#/components/parameters/page'),
-        new OA\Parameter(ref: '#/components/parameters/limit'),
-        new OA\Parameter(ref: '#/components/parameters/sort'),
-        new OA\Parameter(ref: '#/components/parameters/q'),
-        new OA\Parameter(ref: '#/components/parameters/fields'),
-        new OA\Parameter(name: 'archived', in: 'query', schema: new OA\Schema(type: 'boolean')),
-    ],
-    responses: [
-        new OA\Response(response: 200, description: 'A page of projects.', content: new OA\JsonContent(ref: '#/components/schemas/ProjectPage')),
-        new OA\Response(ref: Components::UNAUTHORIZED, response: 401),
-        new OA\Response(ref: Components::FORBIDDEN, response: 403),
-        new OA\Response(ref: Components::VALIDATION_FAILED, response: 422),
-    ],
-)]
-#[OA\Post(
-    path: '/api/projects',
-    operationId: 'createProject',
-    summary: 'Create a project',
-    requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/ProjectRequest')),
-    tags: ['projects'],
-    responses: [
-        new OA\Response(response: 201, description: 'Created.', content: new OA\JsonContent(ref: '#/components/schemas/Project')),
-        new OA\Response(ref: Components::UNAUTHORIZED, response: 401),
-        new OA\Response(ref: Components::FORBIDDEN, response: 403),
-        new OA\Response(ref: Components::VALIDATION_FAILED, response: 422),
-    ],
-)]
-#[OA\Get(
-    path: '/api/projects/{id}',
-    operationId: 'getProject',
-    summary: 'Get a project',
-    tags: ['projects'],
-    parameters: [
-        new OA\Parameter(ref: '#/components/parameters/id'),
-        new OA\Parameter(ref: '#/components/parameters/fields'),
-    ],
-    responses: [
-        new OA\Response(response: 200, description: 'The project.', content: new OA\JsonContent(ref: '#/components/schemas/Project')),
-        new OA\Response(ref: Components::UNAUTHORIZED, response: 401),
-        new OA\Response(ref: Components::FORBIDDEN, response: 403),
-        new OA\Response(ref: Components::NOT_FOUND, response: 404),
-    ],
-)]
-#[OA\Patch(
-    path: '/api/projects/{id}',
-    operationId: 'updateProject',
-    summary: 'Change a project',
-    requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/ProjectRequest')),
-    tags: ['projects'],
-    parameters: [new OA\Parameter(ref: '#/components/parameters/id')],
-    responses: [
-        new OA\Response(response: 200, description: 'The project.', content: new OA\JsonContent(ref: '#/components/schemas/Project')),
-        new OA\Response(ref: Components::UNAUTHORIZED, response: 401),
-        new OA\Response(ref: Components::FORBIDDEN, response: 403),
-        new OA\Response(ref: Components::NOT_FOUND, response: 404),
-        new OA\Response(ref: Components::CONFLICT, response: 409),
-        new OA\Response(ref: Components::VALIDATION_FAILED, response: 422),
-    ],
-)]
-#[OA\Delete(
-    path: '/api/projects/{id}',
-    operationId: 'deleteProject',
-    summary: 'Delete a project',
-    tags: ['projects'],
-    parameters: [new OA\Parameter(ref: '#/components/parameters/id')],
-    responses: [
-        new OA\Response(response: 204, description: 'Deleted.'),
-        new OA\Response(ref: Components::UNAUTHORIZED, response: 401),
-        new OA\Response(ref: Components::FORBIDDEN, response: 403),
-        new OA\Response(ref: Components::NOT_FOUND, response: 404),
-    ],
-)]
 final class ProjectsController extends ActiveController
 {
     #[Override]
-    public $modelClass = Project::class;
+    public string $modelClass = Project::class;
     #[Override]
     public ?string $searchModelClass = ProjectSearch::class;
     #[Override]
@@ -478,17 +296,32 @@ final class ProjectsController extends ActiveController
 }
 ```
 
-```bash
-docker compose exec api composer openapi
+**The controller map.** The `v1` module lists its controllers, so add the new one to `modules/v1/Module.php`:
+
+```php
+use app\modules\v1\projects\controllers\ProjectsController;
+// ...
+public $controllerMap = [
+    'auth' => AuthController::class,
+    'me' => MeController::class,
+    'users' => UsersController::class,
+    'projects' => ProjectsController::class,
+];
 ```
 
-`OpenApiTest` fails when an action has no operation or an operation reaches no action, and `composer check` fails when `openapi.json` is stale. In development the reference is at <http://localhost:8080/api/docs>.
+**The route**, in `config/routes.php`. URL parsing is strict, so an unlisted URL is a 404. A `UrlRule` maps the REST verbs (`GET`/`POST /api/projects`, `GET`/`PATCH`/`PUT`/`DELETE /api/projects/{id}`):
 
-## 6. The API's tests
+```php
+['class' => UrlRule::class, 'prefix' => 'api', 'pluralize' => false, 'controller' => ['projects' => 'v1/projects']],
+```
 
-Functional tests send requests through the whole app, in-process, each inside a transaction that's rolled back. `$I->amSignedInWith('projects:read')` signs in as a new user holding exactly those permissions; `$I->amSignedInAs(Role::Admin)` as an admin.
+An action that isn't CRUD (`POST /api/projects/{id}/archive`, say) is a method on the controller plus a rule of its own, as `/api/users/me` has. Its input is a request model in `requests/`, checked with `$this->validate($model, $data)`, which throws the 422.
 
-`tests/Functional/ProjectsCest.php`:
+## 5. The API's tests
+
+Functional tests send requests through the whole app, in-process, each inside a transaction that's rolled back ([ADR 018](adr/018-phpunit.md)). They extend `ApiTestCase`: `$this->signInWith('projects:read')` signs in as a new user holding exactly those permissions, `$this->signInAs(Role::Admin)` as an admin, and `get()`, `post()`, `patch()` and `delete()` return a `TestResponse`.
+
+`tests/Functional/ProjectsTest.php`:
 
 ```php
 <?php
@@ -497,110 +330,123 @@ declare(strict_types=1);
 
 namespace tests\Functional;
 
-use app\domain\projects\Project;
-use tests\Support\FunctionalTester;
+use app\core\exceptions\ErrorCode;
+use app\core\models\Project;
+use tests\Support\ApiTestCase;
+use yii\db\StaleObjectException;
 
 /**
  * /api/projects: projects:read and projects:write.
  */
-final class ProjectsCest
+final class ProjectsTest extends ApiTestCase
 {
-    public function projectsNeedThePermission(FunctionalTester $I): void
+    public function testProjectsNeedThePermission(): void
     {
-        $I->amSignedInWith();
-        $I->sendGet('/api/projects');
+        $this->signInWith();
 
-        $I->seeResponseCodeIs(403);
+        $this->get('/api/projects')->assertStatus(403);
     }
 
-    public function createListAndSearch(FunctionalTester $I): void
+    public function testCreateListAndSearch(): void
     {
-        $I->amSignedInWith('projects:read', 'projects:write');
-        $I->sendPost('/api/projects', ['name' => 'Ação social', 'description' => 'Food bank']);
-        $I->seeResponseCodeIs(201);
-        $I->seeResponseContainsJson(['name' => 'Ação social', 'archived' => false, 'version' => 0]);
-        $I->sendPost('/api/projects', ['name' => 'Garden', 'archived' => true]);
+        $this->signInWith('projects:read', 'projects:write');
+        $this->post('/api/projects', ['name' => 'Ação social', 'description' => 'Food bank'])
+            ->assertStatus(201)
+            ->assertJsonContains(['name' => 'Ação social', 'archived' => false, 'version' => 0]);
+        $this->post('/api/projects', ['name' => 'Garden', 'archived' => true]);
 
-        $I->sendGet('/api/projects', ['q' => 'acao']);
-        $I->seeResponseCodeIs(200);
-        $I->assertSame(['Ação social'], array_column($I->grabJson()['items'], 'name'));
+        $response = $this->get('/api/projects', ['q' => 'acao'])->assertStatus(200);
+        $this->assertSame(['Ação social'], array_column($response->json()['items'], 'name'));
 
-        $I->sendGet('/api/projects', ['archived' => 'true']);
-        $I->assertSame(['Garden'], array_column($I->grabJson()['items'], 'name'));
+        $response = $this->get('/api/projects', ['archived' => 'true']);
+        $this->assertSame(['Garden'], array_column($response->json()['items'], 'name'));
     }
 
-    public function invalidInputIsA422ByField(FunctionalTester $I): void
+    public function testInvalidInputIsA422ByField(): void
     {
-        $I->amSignedInWith('projects:write');
-        $I->sendPost('/api/projects', ['name' => '', 'description' => str_repeat('x', 2001)]);
+        $this->signInWith('projects:write');
+        $response = $this->post('/api/projects', ['name' => '', 'description' => str_repeat('x', 2001)]);
 
-        $I->seeResponseCodeIs(422);
-        $I->seeResponseContainsJson(['code' => 'validation_failed']);
-        $I->assertSame(['name', 'description'], array_keys($I->grabJson()['errors']));
+        $response->assertStatus(422)->assertJsonContains(['code' => ErrorCode::ValidationFailed->value]);
+        $this->assertSame(['name', 'description'], array_keys($response->json()['errors']));
     }
 
-    public function readingOnlyCantChange(FunctionalTester $I): void
+    public function testReadingOnlyCantChange(): void
     {
-        $I->amSignedInWith('projects:read');
-        $I->sendPost('/api/projects', ['name' => 'Garden']);
+        $this->signInWith('projects:read');
 
-        $I->seeResponseCodeIs(403);
+        $this->post('/api/projects', ['name' => 'Garden'])->assertStatus(403);
     }
 
-    public function aStaleUpdateIsAConflict(FunctionalTester $I): void
+    public function testAStaleUpdateIsAConflict(): void
     {
-        $I->amSignedInWith('projects:read', 'projects:write');
+        $this->signInWith('projects:read', 'projects:write');
         $project = new Project(['name' => 'Garden']);
-        $I->assertTrue($project->save());
+        $this->assertTrue($project->save());
 
-        $I->sendPatch("/api/projects/{$project->id}", ['name' => 'Kitchen garden', 'version' => 0]);
-        $I->seeResponseCodeIs(200);
-        $I->seeResponseContainsJson(['name' => 'Kitchen garden', 'version' => 1]);
+        $this->patch("/api/projects/$project->id", ['name' => 'Kitchen garden', 'version' => 0])
+            ->assertStatus(200)
+            ->assertJsonContains(['name' => 'Kitchen garden', 'version' => 1]);
 
-        $I->sendPatch("/api/projects/{$project->id}", ['name' => 'Orchard', 'version' => 0]);
-        $I->seeResponseCodeIs(409);
+        // The test client rethrows the StaleObjectException the ErrorHandler answers as a 409.
+        $this->expectException(StaleObjectException::class);
+        $this->patch("/api/projects/$project->id", ['name' => 'Orchard', 'version' => 0]);
     }
 
-    public function deletedProjectsAreGone(FunctionalTester $I): void
+    public function testDeletedProjectsAreGone(): void
     {
-        $I->amSignedInWith('projects:read', 'projects:write');
+        $this->signInWith('projects:read', 'projects:write');
         $project = new Project(['name' => 'Garden']);
-        $I->assertTrue($project->save());
+        $this->assertTrue($project->save());
 
-        $I->sendDelete("/api/projects/{$project->id}");
-        $I->seeResponseCodeIs(204);
-        $I->sendGet("/api/projects/{$project->id}");
-        $I->seeResponseCodeIs(404);
+        $this->delete("/api/projects/$project->id")->assertStatus(204);
+        $this->get("/api/projects/$project->id")->assertStatus(404);
     }
 }
 ```
 
 ```bash
 docker compose exec api composer test
-docker compose exec api vendor/bin/codecept run Functional ProjectsCest    # just these
+docker compose exec api vendor/bin/phpunit --filter ProjectsTest    # just these
 ```
 
 Rules a model or service holds on its own get unit tests in `tests/Unit/`.
 
-## 7. The frontend's types and permissions
+## 6. The frontend's types and permissions
 
-The frontend's request and response types come from `openapi.json`:
-
-```bash
-docker compose exec frontend npm run api:generate
-```
-
-This rewrites `src/app/core/types/api-types.ts`; commit it (CI fails when it's stale). Name the shapes the feature uses in its `types/`:
+The frontend's request and response types are written by hand ([ADR 009](adr/009-snake-case-json-and-hand-written-types.md)): they mirror the model's `fields()` and what its rules accept, with the same snake_case names. Put the shapes the feature uses in its `types/`:
 
 `src/app/features/projects/types/projects-model.ts`:
 
 ```ts
-import type { ApiSchema } from '../../../core/types/api-schema';
+// Shapes of the API's /api/projects endpoints: app\core\models\Project's fields() and rules().
 
-// Shapes of the API's /api/projects endpoints, generated from its OpenAPI description.
-export type Project = ApiSchema<'Project'>;
-export type ProjectPage = ApiSchema<'ProjectPage'>;
-export type ProjectRequest = ApiSchema<'ProjectRequest'>;
+export interface Project {
+  id: number;
+  name: string;
+  description: string | null;
+  archived: boolean;
+  /** Send it back on update to catch conflicting changes (409). */
+  version: number;
+  created_at: string;
+  updated_at: string;
+  created_by: number | null;
+  updated_by: number | null;
+}
+
+/** A page of projects: GET /api/projects. */
+export interface ProjectPage {
+  items: Project[];
+  _meta: { totalCount: number; pageCount: number; currentPage: number; perPage: number };
+}
+
+/** POST /api/projects and PATCH /api/projects/{id}; send `version` on PATCH. */
+export interface ProjectRequest {
+  name: string;
+  description?: string | null;
+  archived?: boolean;
+  version?: number;
+}
 ```
 
 Mirror the new permissions in `core/enums/permissions.ts`. The UI only shows or hides actions with them; the API enforces them:
@@ -614,7 +460,7 @@ export const Permission = {
 } as const;
 ```
 
-## 8. The feature
+## 7. The feature
 
 A feature is a folder, `src/app/features/projects/`, with `pages/`, `components/`, `services/` and `types/` as it needs them. Features never import each other; what several use goes in `shared/` (`npm run lint` checks the structure).
 
@@ -790,7 +636,7 @@ export class ProjectListPage {
   );
   /** How many projects match, kept while the next page loads so the pager doesn't jump. */
   private readonly totalCount = linkedSignal<number | undefined, number>({
-    source: () => (this.projects.hasValue() ? this.projects.value().total : undefined),
+    source: () => (this.projects.hasValue() ? this.projects.value()._meta.totalCount : undefined),
     computation: (total, previous) => total ?? previous?.value ?? 0,
   });
   protected readonly loadError = computed(() => {
@@ -1177,7 +1023,7 @@ export class ProjectFormDialog {
 
 Use the theme's tokens only (`text-destructive`, `text-muted-foreground`; no palette colors or `dark:` variants), and Spartan's components from `shared/ui` (`ng g @spartan-ng/cli:ui <name>` adds one).
 
-## 9. The frontend's tests
+## 8. The frontend's tests
 
 Specs sit next to what they test. The service's check the requests:
 
@@ -1207,7 +1053,6 @@ describe('ProjectsService', () => {
 
     httpMock.expectOne('api/projects?page=2&limit=20&sort=-name&q=garden').flush({
       items: [],
-      total: 0,
       _meta: { totalCount: 0, pageCount: 0, currentPage: 2, perPage: 20 },
     });
     httpMock.verify();
@@ -1273,7 +1118,6 @@ function aProject(id: number, name: string, version = 0): Project {
 function aPage(items: Project[]): ProjectPage {
   return {
     items,
-    total: items.length,
     _meta: { totalCount: items.length, pageCount: 1, currentPage: 1, perPage: 10 },
   };
 }
@@ -1446,10 +1290,10 @@ describe('ProjectListPage', () => {
 docker compose exec frontend npm test
 ```
 
-## 10. Check everything
+## 9. Check everything
 
 ```bash
-docker compose exec api composer check        # style, PHPStan, Rector, OpenAPI drift
+docker compose exec api composer check        # validate, style, PHPStan, Rector
 docker compose exec api composer test
 docker compose exec frontend npm run lint
 docker compose exec frontend npm run format:check   # npm run format fixes it
@@ -1461,8 +1305,8 @@ These are what CI runs (`.github/workflows/README.md`). Commit on a `feature/<na
 
 ## Going further
 
-- **An ordered list** (a project's tasks): a `position` column (`$this->positionColumn()` and `$this->addPositionConstraint(...)` in the migration), `PositionBehavior` with the parent's id as its group, and `position` in the model's rules. Clients reorder with `PATCH {"position": n}`.
-- **Copying** ("duplicate this project with its tasks"): `CloneableBehavior` on the model, listing the relations to copy, and `$cloneable = true` on the controller with the `POST {id}/clone` pattern in its route. Document the endpoint with OpenAPI attributes like the others.
-- **A trash view**: set `protected bool $deletedFilter = true;` on the search model, and `?deleted=only` lists the soft-deleted rows.
+- **An ordered list** (a project's tasks): a `position` column (`$this->positionColumn()` and `$this->addPositionConstraint(...)` in the migration), `PositionBehavior` with the parent's id as its group, `position` in the model's rules, and `transactions()` returning `OP_ALL` (the behavior locks the group until the transaction ends). Clients reorder with `PATCH {"position": n}`.
+- **Copying** ("duplicate this project with its tasks"): `CloneableBehavior` on the model, listing the relations to copy, and `$project->cloneActiveRecord([...])` from a service or an action of your own.
+- **Soft delete through another column** (an `is_deleted` flag, a status): configure `SoftDeleteBehavior`, and react to its events; **removing rows nothing points at**: `safeDelete()` ([backend README](../backend/README.md#soft-delete)).
 
 The [backend README](../backend/README.md#copying-and-ordering-records) has the details.

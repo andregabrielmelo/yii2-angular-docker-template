@@ -4,66 +4,79 @@ declare(strict_types=1);
 
 namespace app\core\db;
 
+use InvalidArgumentException;
+use Override;
+use yii\db\ActiveQuery as YiiActiveQuery;
+
 /**
- * The query every core ActiveRecord returns from find(), with the soft-delete scopes. Rows are
- * not filtered by default: callers say what they want, and the REST layer asks for notDeleted().
- * On a model without soft delete both scopes leave the query unchanged / empty.
+ * The query every core ActiveRecord returns from find(). find() returns every row, soft-deleted
+ * or not, as Yii's does; the soft-delete scopes are opt-in:
+ *
+ * ```php
+ * Project::find()->all();               // every row
+ * Project::find()->notDeleted()->all(); // rows that aren't deleted
+ * Project::find()->deleted()->all();    // only deleted rows
+ * ```
+ *
+ * The conditions come from the model (ActiveRecord::notDeletedCondition() and
+ * deletedCondition()), qualified with the query's alias when the scope is added: call alias()
+ * before the scope. ActiveController and SearchModel add notDeleted(), so the REST endpoints never
+ * show a soft-deleted row.
  *
  * @template T of ActiveRecord|array = ActiveRecord|array<array-key, mixed>
- * @extends \yii\db\ActiveQuery<T>
+ * @extends YiiActiveQuery<T>
  */
-class ActiveQuery extends \yii\db\ActiveQuery
+class ActiveQuery extends YiiActiveQuery
 {
     /**
-     * Only rows that are not soft-deleted.
+     * Fails fast when the model isn't a core ActiveRecord: the scopes need its conditions.
+     */
+    #[Override]
+    public function init(): void
+    {
+        parent::init();
+        $this->recordClass();
+    }
+
+    /**
+     * Only rows that are not soft-deleted; every row when the model has no soft delete.
      *
      * @return $this
      */
     public function notDeleted(): static
     {
-        $column = $this->deletedAtColumn();
+        $condition = $this->recordClass()::notDeletedCondition($this->tableAlias());
 
-        return $column === null ? $this : $this->andWhere([$column => null]);
+        return $condition === null ? $this : $this->andWhere($condition);
     }
 
     /**
-     * Only soft-deleted rows (none, on a model without soft delete).
+     * Only soft-deleted rows; none when the model has no soft delete.
      *
      * @return $this
      */
-    public function onlyDeleted(): static
+    public function deleted(): static
     {
-        $column = $this->deletedAtColumn();
-
-        return $column === null ? $this->andWhere('1 = 0') : $this->andWhere(['not', [$column => null]]);
+        return $this->andWhere($this->recordClass()::deletedCondition($this->tableAlias()) ?? '1 = 0');
     }
 
     /**
-     * notDeleted() for false, onlyDeleted() for true, every row for null: a filter that comes
-     * from a request (SearchModel's `deleted`).
-     *
-     * @return $this
+     * @return class-string<ActiveRecord>
      */
-    public function filterDeleted(?bool $deleted): static
-    {
-        return match ($deleted) {
-            false => $this->notDeleted(),
-            true => $this->onlyDeleted(),
-            null => $this,
-        };
-    }
-
-    /**
-     * The deleted-at column, qualified with the query's alias so joins stay unambiguous.
-     */
-    private function deletedAtColumn(): ?string
+    private function recordClass(): string
     {
         $modelClass = $this->modelClass;
-        if (!is_a($modelClass, ActiveRecord::class, true) || !$modelClass::hasColumn(ActiveRecord::DELETED_AT)) {
-            return null;
+        if (!is_a($modelClass, ActiveRecord::class, true)) {
+            throw new InvalidArgumentException('The $modelClass must be a subclass of ' . ActiveRecord::class . '.');
         }
+
+        return $modelClass;
+    }
+
+    private function tableAlias(): string
+    {
         [, $alias] = $this->getTableNameAndAlias();
 
-        return $alias . '.' . ActiveRecord::DELETED_AT;
+        return $alias;
     }
 }

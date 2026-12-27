@@ -69,20 +69,20 @@ describe('authInterceptor', () => {
   it('sends no token anywhere else, nor to the public auth endpoints', () => {
     http.get('assets/config.json').subscribe();
     http.post('api/auth/login', {}).subscribe();
-    http.post('api/auth/refresh', {}).subscribe();
 
     expect(authorization('assets/config.json')).toBeNull();
     expect(authorization('api/auth/login')).toBeNull();
-    expect(authorization('api/auth/refresh')).toBeNull();
   });
 
-  it('sends the token to change-password, which needs one', () => {
+  it('sends the token to refresh and change-password, which need one', () => {
+    http.post('api/auth/refresh', {}).subscribe();
     http.post('api/auth/change-password', {}).subscribe();
 
+    expect(authorization('api/auth/refresh')).toBe('Bearer old');
     expect(authorization('api/auth/change-password')).toBe('Bearer old');
   });
 
-  it('refreshes a token in its last minute before sending the request', () => {
+  it('refreshes a token in its last hour before sending the request', () => {
     auth.expiringSoon = true;
     http.get('api/users').subscribe();
 
@@ -92,30 +92,24 @@ describe('authInterceptor', () => {
     expect(authorization('api/users')).toBe('Bearer new');
   });
 
-  it('on a 401, refreshes once and retries with the new token', () => {
-    let body: unknown;
-    http.get('api/users').subscribe((response) => (body = response));
+  it("doesn't wait on a refresh to send the refresh itself", () => {
+    auth.expiringSoon = true;
+    http.post('api/auth/refresh', {}).subscribe();
 
-    httpMock.expectOne('api/users').flush(null, unauthorized);
-    expect(auth.refresh).toHaveBeenCalledTimes(1);
-    auth.finishRefresh('new');
-
-    const retry = httpMock.expectOne('api/users');
-    expect(retry.request.headers.get('Authorization')).toBe('Bearer new');
-    retry.flush({ items: [] });
-    expect(body).toEqual({ items: [] });
+    expect(auth.refresh).not.toHaveBeenCalled();
+    expect(authorization('api/auth/refresh')).toBe('Bearer old');
   });
 
-  it('sends the user to sign in when the refresh fails too, and passes the error on', () => {
+  it('on a 401, forgets the session, sends the user to sign in, and passes the error on', () => {
     let status: number | undefined;
     http
       .get('api/users')
       .subscribe({ error: (error: HttpErrorResponse) => (status = error.status) });
 
     httpMock.expectOne('api/users').flush(null, unauthorized);
-    auth.finishRefresh(null);
 
     expect(status).toBe(401);
+    expect(auth.refresh).not.toHaveBeenCalled();
     expect(auth.clearSession).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/auth/login'], {
       queryParams: { returnUrl: '/users' },
@@ -128,7 +122,7 @@ describe('authInterceptor', () => {
 
     httpMock.expectOne('api/users/me').flush(null, unauthorized);
 
-    expect(auth.refresh).not.toHaveBeenCalled();
+    expect(auth.clearSession).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
   });
 
@@ -139,7 +133,7 @@ describe('authInterceptor', () => {
     httpMock.expectOne('api/users').flush(null, { status: 403, statusText: 'Forbidden' });
     httpMock.expectOne('api/auth/login').flush(null, unauthorized);
 
-    expect(auth.refresh).not.toHaveBeenCalled();
+    expect(auth.clearSession).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
   });
 });
