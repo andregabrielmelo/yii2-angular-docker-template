@@ -12,7 +12,7 @@ use yii\web\Request;
 
 /**
  * Endpoints that fail on purpose, to test the problem details responses. (An unexpected
- * exception can't be: the test connector rethrows it. ResponseHandlerTest covers that case.)
+ * exception can't be: the test connector rethrows it. ErrorHandlerTest covers that case.)
  */
 final class TestErrorsController extends Controller
 {

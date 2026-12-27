@@ -18,7 +18,7 @@ final class EmailNotConfirmedException extends ForbiddenHttpException implements
         parent::__construct($message ?? ErrorCode::EmailNotConfirmed->message(), 0, $previous);
     }
 
-    public function getErrorCode(): ProblemCode
+    public function getErrorCode(): ErrorCode
     {
         return ErrorCode::EmailNotConfirmed;
     }

@@ -5,22 +5,24 @@ declare(strict_types=1);
 namespace app\core\rest;
 
 use app\core\auth\JwtHttpBearerAuth;
+use app\core\exceptions\StaleRecordException;
 use app\core\exceptions\ValidationException;
 use app\core\helpers\CorsHelper;
 use Override;
 use Yii;
 use yii\base\InvalidConfigException;
 use yii\base\Model;
+use yii\db\StaleObjectException;
 use yii\filters\ContentNegotiator;
 use yii\filters\Cors;
 use yii\filters\RateLimiter;
 use yii\rest\Controller as YiiController;
-use yii\rest\Serializer;
 use yii\web\Response;
 
 /**
- * Base class of the API's controllers: JSON only, bearer-token authentication for every action
- * except those in $noAuthActions, and validate() for request models.
+ * Base class of the API's controllers: JSON (or XML, when the client's Accept asks for it),
+ * bearer-token authentication for every action except those in $noAuthActions, and validate()
+ * for request models.
  */
 class Controller extends YiiController
 {
@@ -29,10 +31,7 @@ class Controller extends YiiController
 
     /** @var class-string|array<string, mixed> */
     #[Override]
-    public $serializer = [
-        'class' => Serializer::class,
-        'collectionEnvelope' => 'items',
-    ];
+    public $serializer = Serializer::class;
 
     /**
      * @return array<string, mixed>
@@ -79,6 +78,21 @@ class Controller extends YiiController
     }
 
     /**
+     * Saving an outdated version of a record (optimistic locking) answers a 409 stale_record.
+     *
+     * @param string $id
+     * @param array<string, mixed> $params
+     */
+    public function runAction($id, $params = []): mixed
+    {
+        try {
+            return parent::runAction($id, $params);
+        } catch (StaleObjectException $e) { // @phpstan-ignore catch.neverThrown (Yii declares no @throws)
+            throw new StaleRecordException(previous: $e);
+        }
+    }
+
+    /**
      * Loads request data into a model and validates it; invalid data answers a 422 problem with
      * each field's errors.
      *
@@ -95,7 +109,7 @@ class Controller extends YiiController
     {
         $model->load($data, '');
         if (!$model->validate()) {
-            throw new ValidationException($model->errors, 'Validation failed');
+            throw new ValidationException($model->errors);
         }
 
         return $model;

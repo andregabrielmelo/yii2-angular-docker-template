@@ -25,7 +25,7 @@ final class ValidationException extends UnprocessableEntityHttpException impleme
         parent::__construct($message ?? ErrorCode::ValidationFailed->message(), 0, $previous);
     }
 
-    public function getErrorCode(): ProblemCode
+    public function getErrorCode(): ErrorCode
     {
         return ErrorCode::ValidationFailed;
     }

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace app\controllers;
 
-use app\core\components\RequestId;
 use app\core\rest\Controller;
 use Override;
-use Yii;
+use Throwable;
+use yii\db\Connection;
 use yii\di\Instance;
-use yii\web\ErrorHandler;
+use yii\web\Response;
 
 /**
  * Endpoints that belong to no resource: the health check that Compose and the deployment probe.
@@ -20,30 +20,24 @@ final class SiteController extends Controller
     public array $noAuthActions = ['health-check'];
 
     /**
-     * @return array<string, mixed>
-     */
-    public function actionError(): array
-    {
-        $exception = Instance::ensure('errorHandler', ErrorHandler::class)->exception;
-        if ($exception !== null) {
-            Yii::error([
-                'request_id' => Instance::ensure('requestId', RequestId::class)->getId(),
-                'exception' => $exception->getMessage(),
-                'line' => $exception->getLine(),
-                'file' => $exception->getFile(),
-            ], 'response_data_error');
-            return ['code' => $exception->getCode(), 'message' => $exception->getMessage()];
-        }
-        return [];
-    }
-
-    /**
      * 200 when the API and what it depends on work, 503 otherwise. The body names each check
-     * without details, so it is safe to expose.
+     * without details, so it is safe to expose: `{"status": "ok", "checks": {"db": "ok"}}`.
+     *
+     * @return array{status: string, checks: array<string, string>}
      */
-    public function actionHealthCheck(): string
+    public function actionHealthCheck(): array
     {
-        return 'OK';
+        $checks = [
+            'db' => $this->databaseIsReachable(),
+        ];
+        $healthy = !in_array(false, $checks, true);
+
+        Instance::ensure('response', Response::class)->setStatusCode($healthy ? 200 : 503);
+
+        return [
+            'status' => $healthy ? 'ok' : 'unavailable',
+            'checks' => array_map(static fn(bool $ok): string => $ok ? 'ok' : 'failing', $checks),
+        ];
     }
 
     /**
@@ -54,5 +48,16 @@ final class SiteController extends Controller
         return [
             'health-check' => ['GET', 'HEAD'],
         ];
+    }
+
+    private function databaseIsReachable(): bool
+    {
+        try {
+            Instance::ensure('db', Connection::class)->createCommand('SELECT 1')->queryScalar();
+
+            return true;
+        } catch (Throwable) {
+            return false;
+        }
     }
 }

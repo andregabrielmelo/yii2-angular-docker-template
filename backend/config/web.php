@@ -21,7 +21,6 @@ $config = [
     'components' => [
         'errorHandler' => [
             'class' => ErrorHandler::class,
-            'errorAction' => 'site/error',
         ],
         'user' => [
             'identityClass' => User::class,
@@ -36,8 +35,7 @@ $config = [
             'ttl' => (int) env('ACCESS_TOKEN_TTL'),
         ],
         'request' => [
-            // No cookie Yii reads needs signing (the refresh token is looked up by its hash),
-            // and a bearer-token API has no CSRF to check.
+            // The API reads no cookie, and a bearer-token API has no CSRF to check.
             'enableCookieValidation' => false,
             'enableCsrfValidation' => false,
             'parsers' => [
