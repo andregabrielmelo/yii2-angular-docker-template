@@ -1,0 +1,28 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use yii\console\Application;
+use yii\helpers\ArrayHelper;
+
+/*
+ * The console on the test database: `composer test` runs `tests/bin/yii migrate` (the app's
+ * migrations and the tests' own, tests/Support/Migrations) and `tests/bin/yii rbac/sync`.
+ */
+
+require __DIR__ . '/../_bootstrap.php';
+
+$config = ArrayHelper::merge(
+    require __DIR__ . '/../../config/common.php',
+    require __DIR__ . '/../../config/console.php',
+    [
+        'aliases' => ['@tests' => dirname(__DIR__)],
+        'components' => ['db' => require __DIR__ . '/../../config/test_db.php'],
+        'controllerMap' => [
+            'migrate' => ['migrationNamespaces' => ['tests\Support\Migrations']],
+        ],
+    ],
+);
+
+exit(new Application($config)->run());

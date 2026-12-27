@@ -109,14 +109,16 @@ $config = [
                 'errorFile' => [
                     'class' => FileTarget::class,
                     'levels' => ['error'],
-                    'logVars' => ['_GET', '_POST', '_FILES', '_COOKIE', '_SESSION'],
+                    // Only the query string: bodies hold passwords and tokens (ADR 013).
+                    'logVars' => ['_GET'],
                     'logFile' => '@runtime/logs/error/app.log',
                     'enableDatePrefix' => true,
                 ],
                 'warningFile' => [
                     'class' => FileTarget::class,
                     'levels' => ['warning'],
-                    'logVars' => ['_GET', '_POST', '_FILES', '_COOKIE', '_SESSION'],
+                    // Only the query string: bodies hold passwords and tokens (ADR 013).
+                    'logVars' => ['_GET'],
                     'logFile' => '@runtime/logs/warning/app.log',
                     'enableDatePrefix' => true,
                 ],

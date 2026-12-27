@@ -30,12 +30,6 @@ $config = [
     ],
 ];
 
-if (YII_ENV_TEST) {
-    // The tables the tests' own models use (tests/Support/Migrations).
-    $config['aliases']['@tests'] = __DIR__ . '/../tests';
-    $config['controllerMap']['migrate']['migrationNamespaces'][] = 'tests\\Support\\Migrations';
-}
-
 if (YII_ENV_DEV) {
     // ./yii ide-helper writes _ide_helper.php: @property types of the components, for the IDE.
     // A dev package, so production (no dev packages) never loads it.
