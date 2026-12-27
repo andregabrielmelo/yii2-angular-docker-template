@@ -28,7 +28,12 @@ server {
 
     include /etc/nginx/snippets/security-headers.conf;
 
-    # ^~: no regex location below takes an /api/ path, such as /api/docs/openapi.json.
+    # TODO: rate limit the public endpoints per client IP: a limit_req_zone keyed on
+    # binary_remote_addr, and a location ^~ /api/auth/ with limit_req and limit_req_status 429
+    # (login, register, forgot-password, resend-confirmation, confirm-email, reset-password).
+    # The API limits only signed-in users (User::getRateLimit()); 40-real-ip.sh already makes the
+    # remote address the client's.
+    # ^~: no regex location below takes an /api/ path, such as one ending in .json.
     location ^~ /api/ {
         include /etc/nginx/snippets/security-headers.conf;
         include fastcgi_params;
