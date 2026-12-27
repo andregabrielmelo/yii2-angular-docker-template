@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\core\db;
 
+use yii\base\NotSupportedException;
 use yii\db\ColumnSchemaBuilder;
 use yii\db\Migration as YiiMigration;
 
@@ -14,17 +15,10 @@ use yii\db\Migration as YiiMigration;
 abstract class Migration extends YiiMigration
 {
     /**
-     * A PostgreSQL `timestamptz`: a moment in time, stored as UTC and read in the session's zone.
-     */
-    protected function timestamptz(): ColumnSchemaBuilder
-    {
-        return $this->getDb()->getSchema()->createColumnSchemaBuilder('timestamptz');
-    }
-
-    /**
      * created_at and updated_at, filled by the base ActiveRecord.
      *
      * @return array<string, ColumnSchemaBuilder>
+     * @throws NotSupportedException
      */
     protected function timestampColumns(): array
     {
@@ -32,6 +26,15 @@ abstract class Migration extends YiiMigration
             'created_at' => $this->timestamptz()->notNull()->defaultExpression('now()'),
             'updated_at' => $this->timestamptz()->notNull()->defaultExpression('now()'),
         ];
+    }
+
+    /**
+     * A PostgreSQL `timestamptz`: a moment in time, stored as UTC and read in the session's zone.
+     * @throws NotSupportedException
+     */
+    protected function timestamptz(): ColumnSchemaBuilder
+    {
+        return $this->getDb()->getSchema()->createColumnSchemaBuilder('timestamptz');
     }
 
     /**
@@ -51,6 +54,7 @@ abstract class Migration extends YiiMigration
      * deleted_at: soft delete.
      *
      * @return array<string, ColumnSchemaBuilder>
+     * @throws NotSupportedException
      */
     protected function softDeleteColumns(): array
     {
@@ -71,6 +75,7 @@ abstract class Migration extends YiiMigration
      * Group columns should be NOT NULL (two NULLs are never equal to a unique constraint).
      *
      * @param list<string> $groupColumns
+     * @throws NotSupportedException
      */
     protected function addPositionConstraint(string $table, array $groupColumns, string $column = 'position'): void
     {

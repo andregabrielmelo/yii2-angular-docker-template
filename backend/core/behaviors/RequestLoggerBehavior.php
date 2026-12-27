@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace app\core\behaviors;
 
+use Random\RandomException;
 use Yii;
 use yii\base\Behavior;
-use yii\base\InvalidConfigException;
 use yii\web\Response;
 
 /**
@@ -29,7 +29,7 @@ final class RequestLoggerBehavior extends Behavior
     }
 
     /**
-     * @throws InvalidConfigException
+     * @throws RandomException
      */
     public function beforeSend(): void
     {
@@ -45,10 +45,10 @@ final class RequestLoggerBehavior extends Behavior
 
         $message = [
             'request_id' => $requestId,
-            'method' => $request->getMethod(),
-            'url' => $request->getAbsoluteUrl(),
+            'method' => $request->method,
+            'url' => $request->absoluteUrl,
             'status' => $response->statusCode,
-            'user_id' => $user->getIsGuest() ? null : $user->getId(),
+            'user_id' => $user->isGuest ? null : $user->id,
         ];
 
         $response->isSuccessful ? Yii::info($message, 'request') : Yii::error($message, 'request');

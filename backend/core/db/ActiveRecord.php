@@ -75,6 +75,11 @@ abstract class ActiveRecord extends YiiActiveRecord
         return self::hasSoftDelete() ? ["$alias.deleted_at" => null] : null;
     }
 
+    private static function hasSoftDelete(): bool
+    {
+        return static::instance()->getBehavior(SoftDeleteBehavior::NAME) instanceof SoftDeleteBehavior;
+    }
+
     /**
      * The condition ActiveQuery::deleted() adds, its columns qualified with $alias; null when no
      * row is deleted (no soft delete).
@@ -84,11 +89,6 @@ abstract class ActiveRecord extends YiiActiveRecord
     public static function deletedCondition(string $alias): ?array
     {
         return self::hasSoftDelete() ? ['not', ["$alias.deleted_at" => null]] : null;
-    }
-
-    private static function hasSoftDelete(): bool
-    {
-        return static::instance()->getBehavior(SoftDeleteBehavior::NAME) instanceof SoftDeleteBehavior;
     }
 
     private static function now(): string
