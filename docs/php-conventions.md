@@ -66,7 +66,7 @@ Never write `"${name}"` (deprecated since PHP 8.2). `App/no_unneeded_string_brac
 
 ### Dates
 
-- **B20.** `DateTimeImmutable`. Times are stored as `timestamptz` and sent as ISO 8601 (the core `ActiveRecord` does both). Do date arithmetic with `modify()` or `DateInterval`, never by adding `86400` seconds, which breaks on DST changes.
+- **B20.** `DateTimeImmutable`. Times are stored as `timestamptz` and sent as ISO 8601 (each model's `fields()`, through `DateHelper::datetimeToIso8601()`). Do date arithmetic with `modify()` or `DateInterval`, never by adding `86400` seconds, which breaks on DST changes.
 
 ### Security
 

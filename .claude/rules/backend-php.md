@@ -12,6 +12,6 @@ Only what no tool checks. The hook runs `cs:fix` on each file you edit, and `com
 - Lists eager-load their relations (`with()`, `joinWith()`). Use `exists()` to check for a row. Writes to more than one row or table go in `$db->transaction(...)`. Check what `save()` returns.
 - `fields()` never returns hashes, tokens or keys. `rules()` cover only what a client may set.
 - A service takes its components and settings in its constructor, and callers inject its interface (ADR 003). `core/` never touches `request`, `response` or the signed-in `user`.
-- Errors are Yii's HTTP exceptions, `ValidationException`, `StaleRecordException` or SPL's exceptions, never a bare `Exception` or an error array. Client text goes through `Yii::t()` with its pt-BR entry.
+- Errors are Yii's HTTP exceptions, `ValidationException`, Yii's `StaleObjectException` or SPL's exceptions, never a bare `Exception` or an error array. Client text goes through `Yii::t()` with its pt-BR entry.
 - Before using a Yii method or option, check `vendor/yiisoft/yii2` or `backend/core`.
 - Done: `docker compose exec api composer check` and `composer test`. Report their real output.

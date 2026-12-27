@@ -75,11 +75,12 @@ Generate it with Gii:
 docker compose exec api ./yii gii/model --tableName=project --modelClass=Project --ns='app\core\models'
 ```
 
-(or the Model Generator at <http://localhost:8080/gii>). The class extends `app\core\db\ActiveRecord` and lists the columns as `@property` tags. Then tidy it, because Gii writes for any Yii app:
-- add `declare(strict_types=1)`, `final`, and return types;
+(or the Model Generator at <http://localhost:8080/gii>). The template in `tools/gii/model/` writes a final, typed class on `app\core\db\ActiveRecord` with the columns as `@property` tags, `optimisticLock()` (the table has a `version` column), and `fields()` listing the columns, the timestamps through `DateHelper::datetimeToIso8601()` and without `deleted_at` (a client only ever sees rows that aren't deleted) or anything that looks secret. Then tidy it:
 - **keep only the rules for what a client may set.** Gii adds `safe` and `integer` rules for `created_at`, `created_by`, `deleted_at` and the like, which would let a request set them. The base class fills them;
-- labels go through `Yii::t('app', ...)`, with their pt-BR translation in `core/messages/pt-BR/app.php` (`MessagesTest` fails on a missing one);
-- drop `deleted_at` from `fields()`: a client only ever sees rows that aren't deleted.
+- **keep only the fields clients need** in `fields()`;
+- labels go through `Yii::t('app', ...)`, with their pt-BR translation in `core/messages/pt-BR/app.php` (`MessagesTest` fails on a missing one).
+
+Every model is audited (`audit_log`). One that shouldn't be unsets `AuditLogBehavior::NAME` in `behaviors()`, after `...parent::behaviors()`.
 
 `core/models/Project.php`:
 
@@ -91,7 +92,7 @@ declare(strict_types=1);
 namespace app\core\models;
 
 use app\core\db\ActiveRecord;
-use Override;
+use app\core\helpers\DateHelper;
 use Yii;
 
 /**
@@ -113,6 +114,14 @@ final class Project extends ActiveRecord
     public static function tableName(): string
     {
         return '{{%project}}';
+    }
+
+    /**
+     * The `version` column: an update from a stale copy throws StaleObjectException (a 409).
+     */
+    public function optimisticLock(): string
+    {
+        return 'version';
     }
 
     /**
@@ -140,13 +149,24 @@ final class Project extends ActiveRecord
         ];
     }
 
-    #[Override]
+    /**
+     * What clients see.
+     *
+     * @return array<int|string, string|callable>
+     */
     public function fields(): array
     {
-        $fields = parent::fields();
-        unset($fields['deleted_at']);
-
-        return $fields;
+        return [
+            'id',
+            'name',
+            'description',
+            'archived',
+            'version',
+            'created_at' => static fn(self $model): ?string => DateHelper::datetimeToIso8601($model->created_at),
+            'updated_at' => static fn(self $model): ?string => DateHelper::datetimeToIso8601($model->updated_at),
+            'created_by',
+            'updated_by',
+        ];
     }
 }
 ```
@@ -233,7 +253,7 @@ final class ProjectSearch extends SearchModel
 }
 ```
 
-**The controller.** `ActiveController` gives `index`, `view`, `create`, `update` and `delete`, with the permission checks, pagination, sorting, optimistic locking (`version`, a 409 when stale), soft delete, and problem-details errors. It only needs the model, the search model and the resource name. Override `checkAccess()` for a rule about one record, as `UsersController` does to stop admins deleting themselves.
+**The controller.** `ActiveController` gives Yii's `index`, `view`, `create`, `update` and `delete` actions, with the permission checks, pagination, sorting, optimistic locking (`version`, a 409 when stale), soft delete (`find()` leaves deleted rows out, `delete()` soft-deletes), and problem-details errors. It only needs the model, the search model and the resource name. Override `checkAccess()` for a rule about one record, as `UsersController` does to stop admins deleting themselves.
 
 `modules/v1/projects/controllers/ProjectsController.php`:
 
@@ -301,6 +321,7 @@ namespace tests\Functional;
 
 use app\core\models\Project;
 use tests\Support\FunctionalTester;
+use yii\db\StaleObjectException;
 
 /**
  * /api/projects: projects:read and projects:write.
@@ -359,8 +380,8 @@ final class ProjectsCest
         $I->seeResponseCodeIs(200);
         $I->seeResponseContainsJson(['name' => 'Kitchen garden', 'version' => 1]);
 
-        $I->sendPatch("/api/projects/{$project->id}", ['name' => 'Orchard', 'version' => 0]);
-        $I->seeResponseCodeIs(409);
+        // The test connector rethrows the StaleObjectException the ErrorHandler answers as a 409.
+        $I->expectThrowable(StaleObjectException::class, static fn() => $I->sendPatch("/api/projects/{$project->id}", ['name' => 'Orchard', 'version' => 0]));
     }
 
     public function deletedProjectsAreGone(FunctionalTester $I): void
@@ -409,7 +430,6 @@ export interface Project {
 /** A page of projects: GET /api/projects. */
 export interface ProjectPage {
   items: Project[];
-  total: number;
   _meta: { totalCount: number; pageCount: number; currentPage: number; perPage: number };
 }
 
@@ -609,7 +629,7 @@ export class ProjectListPage {
   );
   /** How many projects match, kept while the next page loads so the pager doesn't jump. */
   private readonly totalCount = linkedSignal<number | undefined, number>({
-    source: () => (this.projects.hasValue() ? this.projects.value().total : undefined),
+    source: () => (this.projects.hasValue() ? this.projects.value()._meta.totalCount : undefined),
     computation: (total, previous) => total ?? previous?.value ?? 0,
   });
   protected readonly loadError = computed(() => {
@@ -1026,7 +1046,6 @@ describe('ProjectsService', () => {
 
     httpMock.expectOne('api/projects?page=2&limit=20&sort=-name&q=garden').flush({
       items: [],
-      total: 0,
       _meta: { totalCount: 0, pageCount: 0, currentPage: 2, perPage: 20 },
     });
     httpMock.verify();
@@ -1092,7 +1111,6 @@ function aProject(id: number, name: string, version = 0): Project {
 function aPage(items: Project[]): ProjectPage {
   return {
     items,
-    total: items.length,
     _meta: { totalCount: items.length, pageCount: 1, currentPage: 1, perPage: 10 },
   };
 }

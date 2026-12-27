@@ -9,9 +9,9 @@ Yii's default error response is its own shape, and its REST layer answers valida
 ## Decision
 
 - Every error is `application/problem+json` ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)) (`application/problem+xml` when the client asked for XML), written by `app\core\web\ErrorHandler` from the exception: `type`, `title`, `status`, `detail`, a string `code`, and the `requestId` that's also in the logs. Invalid input is **422** with `errors: { field: [messages] }`.
-- Code throws, never builds an error response: Yii's HTTP exceptions with a translated message, whose `code` is the status in snake case (`forbidden`, `not_found`); `ValidationException` (also what a model with errors becomes in the `Serializer`); `StaleRecordException`, which `Controller` makes of Yii's `StaleObjectException`.
-- A code of its own exists only when a client must tell two errors with the same status apart: a case of `ErrorCode`, given by an exception implementing `HasErrorCode`. Today: `validation_failed` (422), `stale_record` (409), `internal_error` (500) and `email_not_confirmed` (a 403 the sign-in page tells from a disabled account's).
-- An unexpected exception is a 500 whose message is never sent; with `YII_DEBUG` on, the problem carries it under `debug`.
+- Code throws, never builds an error response: Yii's HTTP exceptions with a translated message, whose `code` is the status in snake case (`forbidden`, `not_found`); `ValidationException` (also what a model returned with errors becomes, in `Controller::afterAction()`); Yii's `StaleObjectException`, which the `ErrorHandler` answers as a 409 `conflict`.
+- A code of its own exists only when a client must tell two errors with the same status apart: a case of `ErrorCode`, given by an exception implementing `HasErrorCode`. Today: `validation_failed` (422) and `email_not_confirmed` (a 403 the sign-in page tells from a disabled account's).
+- `detail` is the exception's message, whatever the exception: an unexpected one is a 500 `internal_server_error` that shows its message, in production too. Code that throws must not put secrets in a message.
 
 ## Consequences
 

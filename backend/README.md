@@ -44,31 +44,33 @@ The framework layer every feature builds on, and the features' models, enums and
 | --- | --- |
 | `models/`, `enums/`, `services/` | ActiveRecord models (`User`: its `roles` and `permissions` are RBAC assignments; `AuditLog`: the `audit_log` rows `AuditLogBehavior` writes), backed enums (`Role`, `Permission`, `UserStatus`; the `Values` trait gives each a `values()` list), services behind interfaces bound in `config/common.php` (`UserServiceInterface`, implemented by `UserService`: registration, sign-in, password reset, and the access token) |
 | `auth/` | `Jwt` (the `jwt` component: signs and verifies access tokens), `JwtHttpBearerAuth` (the bearer-token filter every `Controller` uses), `OpaqueToken` (random tokens, stored hashed), `SystemClock` |
-| `rest/` | `Controller`: JSON (or XML on request), bearer-token auth except for `$noAuthActions`, Yii's `RateLimiter` for signed-in users, `validate($model, $data)`, and a stale `version` as a 409. `ActiveController`: index/view/create/update/delete for one model, with `<resource>:read`/`:write` permissions (Yii's `AccessControl`; `checkAccess()` for rules about one record), `findModel()` and a `scope()` hook, pagination (`page`, `limit` ≤ 100), `sort=-name,id`, and a search model. `Serializer`: lists as `{items, total, _meta}`, a model's errors as a 422. `OptionsAction`: an unsupported method is a 405 |
+| `rest/` | `Controller`: JSON (or XML on request), bearer-token auth except for `$noAuthActions`, Yii's `RateLimiter` for signed-in users, `validate($model, $data)`, Yii's `Serializer` (lists as `{items, _links, _meta}`), and a model returned with errors as a 422. `ActiveController`: Yii's index/view/create/update/delete/options actions for one model, with `<resource>:read`/`:write` permissions (Yii's `AccessControl`; `checkAccess()` for rules about one record), pagination (`page`, `limit` ≤ 100), `sort=-name,id`, and a search model |
 | `base/` | `SearchModel`: `q` (text search, `unaccentLike()` ignores case and accents), `fields`/`expand` checked against the model, filters in `applyFilters()`; soft-deleted rows are left out. `EventBootstrap`: attaches the request logging |
-| `db/` | `ActiveRecord`: behaviors chosen by column (below). `ActiveQuery`: `notDeleted()`, `onlyDeleted()`. `Migration`: `timestampColumns()`, `blameColumns()`, `softDeleteColumns()`, `versionColumns()`, `positionColumn()`, `addPositionConstraint()` |
+| `db/` | `ActiveRecord`: behaviors chosen by column (below), `softDelete()`, `hardDelete()`, `safeDelete()`. `ActiveQuery`: soft-deleted rows left out unless `withDeleted()` or `onlyDeleted()`. `Migration`: `timestampColumns()`, `blameColumns()`, `softDeleteColumns()`, `versionColumns()`, `positionColumn()`, `addPositionConstraint()` |
 | `behaviors/` | `SoftDeleteBehavior`, `AuditLogBehavior` (writes `AuditLog` rows), `BooleanTypecastBehavior`, `CloneableBehavior` (copy a record and what it owns), `PositionBehavior` (a 1..n order per group), `RequestLoggerBehavior` (one log line per request, and the `X-Request-ID` header) |
-| `exceptions/` | `ErrorCode` (the few codes that aren't the status: `validation_failed`, `stale_record`, `internal_error`, `email_not_confirmed`), `HasErrorCode` (what the exceptions with a code implement), `ValidationException` (422), `StaleRecordException` (409), `EmailNotConfirmedException` (403). Everything else throws Yii's HTTP exceptions ([ADR 010](../docs/adr/010-problem-details-errors.md)) |
-| `web/` | `ErrorHandler`: every error as problem details |
+| `exceptions/` | `ErrorCode` (the few codes that aren't the status: `validation_failed`, `email_not_confirmed`), `HasErrorCode` (what the exceptions with a code implement), `ValidationException` (422), `EmailNotConfirmedException` (403). Everything else throws Yii's HTTP exceptions ([ADR 010](../docs/adr/010-problem-details-errors.md)) |
+| `web/` | `ErrorHandler`: every error as problem details, a `StaleObjectException` as a 409 |
 | `components/`, `log/` | `RequestId` (`X-Request-ID`), `FileTarget` (a file under `runtime/logs/`, optionally one a day) |
-| `helpers/` | `CorsHelper` (the origins in `CORS_ALLOWED_ORIGINS`, empty by default) |
+| `helpers/` | `CorsHelper` (the origins in `CORS_ALLOWED_ORIGINS`, empty by default), `DateHelper` (a stored timestamp as ISO 8601 in the app's time zone, and back) |
 | `messages/` | pt-BR translations of the `app` and `app/error` categories (English is the source) |
 
 ### Models
 
-Generate a model with Gii, `./yii gii/model --tableName=project --modelClass=Project --ns='app\core\models'` (or the Model Generator at <http://localhost:8080/gii>): it extends `app\core\db\ActiveRecord`. Keep only the rules for what a client may set ([the feature guide](../docs/adding-a-feature.md), step 2). The base class looks at the table's columns:
+Generate a model with Gii, `./yii gii/model --tableName=project --modelClass=Project --ns='app\core\models'` (or the Model Generator at <http://localhost:8080/gii>). Its template, `tools/gii/model/model.php`, writes a final class on `app\core\db\ActiveRecord` with `fields()` (timestamps through `DateHelper`, secret-looking columns and `deleted_at` left out) and `optimisticLock()` when the table has a `version` column. Keep only the rules for what a client may set, and the fields clients need ([the feature guide](../docs/adding-a-feature.md), step 2). The base class looks at the table's columns, passing their names to its behaviors:
 
 | Column(s) | Behavior |
 | --- | --- |
-| `created_at`, `updated_at` (`timestamptz`) | Set on insert and update; serialized as ISO 8601 |
+| `created_at`, `updated_at` (`timestamptz`) | Set on insert and update |
 | `created_by`, `updated_by` | The signed-in user's id |
-| `deleted_at` | `delete()` sets it instead of deleting; `forceDelete()` deletes; `safeDelete()` deletes unless a foreign key points at the row, then soft-deletes; `restore()` through the `softDelete` behavior (below) |
-| `version` | Optimistic locking: an update with an old `version` fails, and the API answers 409 |
-| (any) | Every insert, update and delete is written to `audit_log`, unless the model sets `protected static bool $audited = false` |
+| `deleted_at` | `delete()` and `softDelete()` set it instead of deleting; `hardDelete()` deletes; `safeDelete()` deletes unless a foreign key points at the row, then soft-deletes; `find()` leaves the row out; `$model->softDeleteBehavior->restore()` clears it (below) |
+| `version` | Starts at 0. With `optimisticLock()` returning `'version'` (Gii writes it), an update with an old `version` throws `StaleObjectException`, and the API answers 409 |
+| (any) | Every insert, update and delete is written to `audit_log`; a model that isn't audited does `unset($behaviors[AuditLogBehavior::NAME])` after `parent::behaviors()` |
+
+Every core behavior has a `NAME` constant, its key in `behaviors()`. A new model doesn't load its columns' defaults: call `loadDefaultValues()`, or `refresh()` after saving, when you need them.
 
 ### Soft delete
 
-A table with `deleted_at` gets `SoftDeleteBehavior` as `softDelete`: `delete()` sets the column, `restore()` clears it, and `find()->notDeleted()` / `onlyDeleted()` filter on it. Each change runs in a transaction, saves through `save()` (so `updated_at`, `updated_by` and `version` change too), and raises a cancellable before event and an after event (`AfterSaveEvent`). To use other columns, replace the behavior after `...parent::behaviors()`:
+A table with `deleted_at` gets `SoftDeleteBehavior` (`SoftDeleteBehavior::NAME`, read as `$model->softDeleteBehavior`): `delete()` sets the column, `restore()` clears it, and `find()` leaves soft-deleted rows out, in relations and `findOne()` too (`find()->withDeleted()` keeps them, `onlyDeleted()` keeps only them). The scope uses the query's alias, so it stays unambiguous in a join. Each change runs in a transaction, saves the behavior's attributes and its `touchAttributes` (`updated_at` and `updated_by`, so timestamps and blame change too; `version` too, when the model locks), and raises a cancellable before event and an after event (`AfterSaveEvent`). To use other columns, replace the behavior after `...parent::behaviors()`:
 
 ```php
 SoftDeleteBehavior::NAME => [
@@ -78,8 +80,8 @@ SoftDeleteBehavior::NAME => [
 ],
 ```
 
-- **Values** are scalars, null, backed enums (stored as their value) or closures taking the model. Give both lists: the restore values are also what `notDeleted()` matches, so they are never guessed. A missing restore value or an unknown attribute throws `InvalidConfigException` when the model is created.
-- **Removing rows** is the model's or the service's choice, not the behavior's: `forceDelete()` always deletes, and `ActiveRecord::safeDelete()` deletes unless a foreign key still points at the row (`IntegrityException`), then soft-deletes. A model that must sometimes delete for real overrides `delete()` and calls `forceDelete()`.
+- **Values** are scalars, null, backed enums (stored as their value) or closures taking the model. Give both lists: the restore values are also what the default scope matches, so they are never guessed. A missing list, a missing restore value or an unknown attribute throws `InvalidConfigException` when the model is created.
+- **Removing rows** is the model's or the service's choice, not the behavior's: `hardDelete()` always deletes, `softDelete()` always soft-deletes (and throws without soft delete), and `ActiveRecord::safeDelete()` deletes unless a foreign key still points at the row (`IntegrityException`), then soft-deletes. A model that must sometimes delete for real overrides `delete()` and calls `hardDelete()`.
 - **Events**: `SoftDeleteBehavior::EVENT_BEFORE_SOFT_DELETE` and `EVENT_BEFORE_RESTORE` (a `ModelEvent`: set `$isValid = false` to cancel), `EVENT_AFTER_SOFT_DELETE` and `EVENT_AFTER_RESTORE` (an `AfterSaveEvent` with the old values), raised on the model.
 
 ### Copying and ordering records
@@ -92,15 +94,15 @@ public function behaviors(): array
     return [
         ...parent::behaviors(),
         // $step->moveFirst(), or a PATCH {"position": 1}: the other steps of the checklist shift.
-        'position' => ['class' => PositionBehavior::class, 'groupAttributes' => ['checklist_id']],
+        PositionBehavior::NAME => ['class' => PositionBehavior::class, 'groupAttributes' => ['checklist_id']],
         // $step->cloneActiveRecord(['name' => 'Copy']): the step and its notes, in one transaction.
-        'cloneable' => ['class' => CloneableBehavior::class, 'relations' => ['notes']],
+        CloneableBehavior::NAME => ['class' => CloneableBehavior::class, 'relations' => ['notes']],
     ];
 }
 ```
 
 - **`PositionBehavior`** keeps `position` as 1..n within each group: a new row goes where it asks or last; a saved `position` moves it, shifting the rows in between; a delete closes the gap. `moveTo()`, `moveFirst()`, `moveLast()`, `movePrevious()` and `moveNext()` do the same from code (false when the row didn't move), and `currentPosition`, `countGroupRecords`, `isFirst`, `isLast`, `findPrevious()`, `findNext()`, `findFirst()` and `findLast()` read its neighbours. Its column is `$this->positionColumn()` in the migration, with `$this->addPositionConstraint('{{%step}}', ['checklist_id'])` (unique, checked at commit) to catch any duplicate. Each change takes an advisory lock on the group until the transaction ends, so the model's `transactions()` returns `[self::SCENARIO_DEFAULT => self::OP_ALL]` (a change outside a transaction throws). Rows it shifts don't get a new `version`.
-- **`CloneableBehavior`** copies `$fields` (every column when empty), but not the primary key, timestamps, blame, `deleted_at`, `version` or the position, and the visible records of each relation in `$relations`, which must point at this record's key. Related records with their own behavior bring theirs. An invalid copy throws a 422 that says which record failed (`steps.1.name`), and saves nothing; a `EVENT_BEFORE_CLONE` handler can cancel it. There is no clone endpoint: call `cloneActiveRecord()` from a service or an action of your own.
+- **`CloneableBehavior`** copies `$fields` (every column when empty), but not the primary key nor what the model's other behaviors set (timestamps, blame, the soft-delete columns, the position) or its `optimisticLock()` column, and the visible records of each relation in `$relations`, which must point at this record's key. Related records with their own behavior bring theirs. An invalid copy throws a 422 that says which record failed (`steps.1.name`), and saves nothing; a `EVENT_BEFORE_CLONE` handler can cancel it. There is no clone endpoint: call `cloneActiveRecord()` from a service or an action of your own.
 
 ### Errors
 
