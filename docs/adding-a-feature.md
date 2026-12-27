@@ -9,7 +9,7 @@ Follow it with your own resource's name in place of *project*. The commands run 
 | 1 | `backend/migrations/` | The table |
 | 2 | `backend/core/models/` | The model, from Gii |
 | 3 | `backend/core/enums/` | The permissions |
-| 4 | `backend/modules/projects/` | Search model, controller, module, route |
+| 4 | `backend/modules/v1/projects/` | Search model, controller, route |
 | 5 | `backend/tests/Functional/` | The API's tests |
 | 6 | `frontend/src/app/core/`, `features/projects/types/` | Types and permissions |
 | 7 | `frontend/src/app/features/projects/` | Service, routes, page, dialog |
@@ -157,7 +157,7 @@ final class Project extends ActiveRecord
 'Description' => 'Descrição',
 ```
 
-Business rules that span more than one model, or that aren't about one record's fields, go in a service in `core/services/`, never in a controller: a plain class that takes its components and settings in its constructor, behind an interface that `config/common.php` binds and controllers inject (`UserServiceInterface` and `UserService` are the example, [ADR 028](adr/028-services-behind-interfaces-in-the-container.md)).
+Business rules that span more than one model, or that aren't about one record's fields, go in a service in `core/services/`, never in a controller: a plain class that takes its components and settings in its constructor, behind an interface that `config/common.php` binds and controllers inject (`UserServiceInterface` and `UserService` are the example, [ADR 003](adr/003-services-behind-interfaces.md)).
 
 ## 3. The permissions
 
@@ -178,22 +178,22 @@ self::ProjectsWrite => 'Create, change and delete projects',
 docker compose exec api ./yii rbac/sync
 ```
 
-(Starting the `api` container and the production `migrate` job run it too.) `rbac/sync` also removes roles and permissions the enums no longer have, along with their assignments: before removing a role, move its users to another one. [ADR 017](adr/017-rbac-roles-in-code-assignments-in-the-database.md) explains the design.
+(Starting the `api` container and the production `migrate` job run it too.) `rbac/sync` also removes roles and permissions the enums no longer have, along with their assignments: before removing a role, move its users to another one. [ADR 012](adr/012-rbac-roles-in-code.md) explains the design.
 
 ## 4. The API
 
-The feature's web code lives in a module, `modules/projects/`, with `controllers/`, `searches/` and, for actions that aren't CRUD, `requests/`.
+The feature's web code lives in a folder of the `v1` module, `modules/v1/projects/`, with `controllers/`, `searches/` and, for actions that aren't CRUD, `requests/` ([ADR 008](adr/008-unversioned-urls-and-the-v1-module.md): the URLs have no version, the module is where the code sits).
 
 **The search model** turns the list's query string into a query: `q` (text search), `page`, `limit`, `sort`, `fields` come from `SearchModel`; add the feature's own filters. `unaccentLike()` ignores case and accents. A boolean in a query string arrives as `true`/`false` (what the browser sends) or `1`/`0`:
 
-`modules/projects/searches/ProjectSearch.php`:
+`modules/v1/projects/searches/ProjectSearch.php`:
 
 ```php
 <?php
 
 declare(strict_types=1);
 
-namespace app\modules\projects\searches;
+namespace app\modules\v1\projects\searches;
 
 use app\core\base\SearchModel;
 use app\core\db\ActiveQuery;
@@ -226,7 +226,7 @@ final class ProjectSearch extends SearchModel
 
     protected function applyFilters(ActiveQuery $query): void
     {
-        if (\is_string($this->archived) && $this->archived !== '') {
+        if (is_string($this->archived) && $this->archived !== '') {
             $query->andWhere(['archived' => filter_var($this->archived, FILTER_VALIDATE_BOOL)]);
         }
     }
@@ -235,18 +235,18 @@ final class ProjectSearch extends SearchModel
 
 **The controller.** `ActiveController` gives `index`, `view`, `create`, `update` and `delete`, with the permission checks, pagination, sorting, optimistic locking (`version`, a 409 when stale), soft delete, and problem-details errors. It only needs the model, the search model and the resource name. Override `checkAccess()` for a rule about one record, as `UsersController` does to stop admins deleting themselves.
 
-`modules/projects/controllers/ProjectsController.php`:
+`modules/v1/projects/controllers/ProjectsController.php`:
 
 ```php
 <?php
 
 declare(strict_types=1);
 
-namespace app\modules\projects\controllers;
+namespace app\modules\v1\projects\controllers;
 
 use app\core\models\Project;
 use app\core\rest\ActiveController;
-use app\modules\projects\searches\ProjectSearch;
+use app\modules\v1\projects\searches\ProjectSearch;
 use Override;
 
 /**
@@ -257,7 +257,7 @@ use Override;
 final class ProjectsController extends ActiveController
 {
     #[Override]
-    public $modelClass = Project::class;
+    public string $modelClass = Project::class;
     #[Override]
     public ?string $searchModelClass = ProjectSearch::class;
     #[Override]
@@ -265,44 +265,23 @@ final class ProjectsController extends ActiveController
 }
 ```
 
-**The module**, registered in `config/web.php`:
-
-`modules/projects/Module.php`:
+**The controller map.** The `v1` module lists its controllers, so add the new one to `modules/v1/Module.php`:
 
 ```php
-<?php
-
-declare(strict_types=1);
-
-namespace app\modules\projects;
-
-use Override;
-
-/**
- * Projects: /api/projects and /api/projects/{id}.
- */
-final class Module extends \yii\base\Module
-{
-    #[Override]
-    public $controllerNamespace = 'app\modules\projects\controllers';
-}
-```
-
-```php
-// config/web.php
-use app\modules\projects\Module as ProjectsModule;
+use app\modules\v1\projects\controllers\ProjectsController;
 // ...
-'modules' => [
-    'auth' => AuthModule::class,
-    'users' => UsersModule::class,
-    'projects' => ProjectsModule::class,
-],
+public $controllerMap = [
+    'auth' => AuthController::class,
+    'me' => MeController::class,
+    'users' => UsersController::class,
+    'projects' => ProjectsController::class,
+];
 ```
 
 **The route**, in `config/routes.php`. URL parsing is strict, so an unlisted URL is a 404. A `UrlRule` maps the REST verbs (`GET`/`POST /api/projects`, `GET`/`PATCH`/`PUT`/`DELETE /api/projects/{id}`):
 
 ```php
-['class' => UrlRule::class, 'prefix' => 'api', 'pluralize' => false, 'controller' => ['projects' => 'projects/projects']],
+['class' => UrlRule::class, 'prefix' => 'api', 'pluralize' => false, 'controller' => ['projects' => 'v1/projects']],
 ```
 
 An action that isn't CRUD (`POST /api/projects/{id}/archive`, say) is a method on the controller plus a rule of its own, as `/api/users/me` has. Its input is a request model in `requests/`, checked with `$this->validate($model, $data)`, which throws the 422.
@@ -407,7 +386,7 @@ Rules a model or service holds on its own get unit tests in `tests/Unit/`.
 
 ## 6. The frontend's types and permissions
 
-The frontend's request and response types are written by hand ([ADR 025](adr/025-no-openapi-description-for-now.md)): they mirror the model's `fields()` and what its rules accept, with the same snake_case names. Put the shapes the feature uses in its `types/`:
+The frontend's request and response types are written by hand ([ADR 009](adr/009-snake-case-json-and-hand-written-types.md)): they mirror the model's `fields()` and what its rules accept, with the same snake_case names. Put the shapes the feature uses in its `types/`:
 
 `src/app/features/projects/types/projects-model.ts`:
 
@@ -1301,9 +1280,8 @@ These are what CI runs (`.github/workflows/README.md`). Commit on a `feature/<na
 
 ## Going further
 
-- **An ordered list** (a project's tasks): a `position` column (`$this->positionColumn()` and `$this->addPositionConstraint(...)` in the migration), `PositionBehavior` with the parent's id as its group, and `position` in the model's rules. Clients reorder with `PATCH {"position": n}`.
-- **Copying** ("duplicate this project with its tasks"): `CloneableBehavior` on the model, listing the relations to copy, and `$cloneable = true` on the controller with the `POST {id}/clone` pattern in its route.
-- **A trash view**: set `protected bool $deletedFilter = true;` on the search model, and `?deleted=only` lists the soft-deleted rows.
-- **Soft delete through another column** (an `is_deleted` flag, a status) or **model hooks**: configure `SoftDeleteBehavior`; **removing rows nothing points at**: `safeDelete()` ([backend README](../backend/README.md#soft-delete)).
+- **An ordered list** (a project's tasks): a `position` column (`$this->positionColumn()` and `$this->addPositionConstraint(...)` in the migration), `PositionBehavior` with the parent's id as its group, `position` in the model's rules, and `transactions()` returning `OP_ALL` (the behavior locks the group until the transaction ends). Clients reorder with `PATCH {"position": n}`.
+- **Copying** ("duplicate this project with its tasks"): `CloneableBehavior` on the model, listing the relations to copy, and `$project->cloneActiveRecord([...])` from a service or an action of your own.
+- **Soft delete through another column** (an `is_deleted` flag, a status): configure `SoftDeleteBehavior`, and react to its events; **removing rows nothing points at**: `safeDelete()` ([backend README](../backend/README.md#soft-delete)).
 
 The [backend README](../backend/README.md#copying-and-ordering-records) has the details.

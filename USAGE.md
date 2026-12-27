@@ -28,7 +28,7 @@ Another project on the same ports? Set `FRONTEND_HOST_PORT`, `API_HOST_PORT`, `D
 
 ```bash
 docker compose exec api composer check        # validate, code style, PHPStan (level 8), Rector
-docker compose exec api composer test         # migrate the test database, run Unit and Functional
+docker compose exec api composer test         # migrate the test database (tests/bin/yii), run Unit and Functional
 docker compose exec api vendor/bin/codecept run Functional UsersCest            # one class
 docker compose exec api vendor/bin/codecept run Functional UsersCest:meNeedsASignedInUser   # one test
 docker compose exec api composer cs:fix       # fix code style

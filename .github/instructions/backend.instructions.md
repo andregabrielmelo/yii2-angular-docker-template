@@ -15,7 +15,7 @@ These extend [`AGENTS.md`](../../AGENTS.md); read it first. [Adding a feature, s
 final class ProjectsController extends ActiveController
 {
     #[Override]
-    public $modelClass = Project::class;
+    public string $modelClass = Project::class;
     #[Override]
     public ?string $searchModelClass = ProjectSearch::class;
     #[Override]
@@ -24,12 +24,12 @@ final class ProjectsController extends ActiveController
 ```
 
 - Permissions are checked by Yii's `AccessControl` (`ActiveController` builds it from `$resource`; other controllers configure it with `'permissions' => [...]`). A rule about one record goes in `checkAccess()` (`UsersController` refuses deleting your own account), a filter on every query in `scope()`.
-- The route is a `yii\rest\UrlRule` in `config/routes.php` (`'prefix' => 'api', 'pluralize' => false`); the module is registered in `config/web.php`.
+- The controller lives in `modules/v1/<feature>/controllers/` and is listed in `v1\Module::$controllerMap` (`'projects' => ProjectsController::class`). The route is a `yii\rest\UrlRule` in `config/routes.php` (`'prefix' => 'api', 'pluralize' => false, 'controller' => ['projects' => 'v1/projects']`).
 - The search model extends `app\core\base\SearchModel`: `modelClass()`, the filters' `rules()`, `applySearch()` (use `unaccentLike()`) and `applyFilters()`. Query-string booleans arrive as `true`/`false` or `1`/`0`.
 
 ## Any other endpoint
 
-Extend `app\core\rest\Controller`. Load and check the input with a request model in `requests/` (`$this->validate($model, $data)` throws the 422), call a service in `core/services/`, and return the model. Actions without a token are listed in `$noAuthActions`; give a public action that sends email or is costly a `RateLimitFilter`.
+Extend `app\core\rest\Controller`. Load and check the input with a request model in `requests/` (`$this->validate($model, $data)` throws the 422), call a service in `core/services/`, and return the model. Actions without a token are listed in `$noAuthActions`. Yii's `RateLimiter` limits signed-in users (`User::getRateLimit()`); per-IP limits on public endpoints belong in nginx (the TODO in `frontend/docker/nginx/default.conf.template`).
 
 ## Models
 
@@ -45,7 +45,7 @@ throw new NotFoundHttpException();                    // code not_found
 $this->validate($request, $data);                     // 422 with errors by field
 ```
 
-The `code` is the status in snake case. Only an error a client must tell from another with the same status gets its own: an `ErrorCode` case and an exception implementing `HasErrorCode`, like `EmailNotConfirmedException` (ADR 019).
+The `code` is the status in snake case. Only an error a client must tell from another with the same status gets its own: an `ErrorCode` case and an exception implementing `HasErrorCode`, like `EmailNotConfirmedException` (ADR 010).
 
 ## Tests
 
