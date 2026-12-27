@@ -4,12 +4,10 @@ import type { Observable } from 'rxjs';
 import { catchError, finalize, map, of, shareReplay, tap } from 'rxjs';
 import type { Permission } from '../enums/permissions';
 import { API_BASE } from '../constants/api-paths';
-import type { ApiSchema } from '../types/api-schema';
-
-export type CurrentUser = ApiSchema<'CurrentUser'>;
+import type { CurrentUser } from '../types/user';
 
 /**
- * The signed-in user, their role and the permissions it grants, from GET /api/users/me (sent
+ * The signed-in user, their roles and the permissions they grant, from GET /api/users/me (sent
  * with the access token, by authInterceptor). The answer is kept until the session changes (`clear()`, which
  * signing in and out call): a profile, or a 401 meaning no one is signed in. Any other failure
  * gives `null` but isn't kept, so the next `load()` asks again. Calls made while a request is

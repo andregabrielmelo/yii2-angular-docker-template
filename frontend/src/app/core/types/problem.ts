@@ -1,5 +1,4 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import type { ApiSchema } from './api-schema';
 
 /**
  * An API error, read from its body: the API answers every error with RFC 9457 problem details
@@ -21,10 +20,14 @@ export interface Problem {
   requestId: string | null;
 }
 
-/** The members of the error body this reads, as the API's contract declares them. */
-type ErrorBody = Partial<
-  Pick<ApiSchema<'ProblemDetails'>, 'code' | 'title' | 'detail' | 'errors' | 'requestId'>
->;
+/** The members of the error body this reads (the API's problem details, ADR 003). */
+interface ErrorBody {
+  code?: string;
+  title?: string;
+  detail?: string;
+  errors?: Record<string, string[]>;
+  requestId?: string;
+}
 
 const textOrNull = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() !== '' ? value : null;

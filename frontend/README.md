@@ -12,10 +12,9 @@ npm run build          # production build, in dist/
 npm test               # Vitest, once
 npm run lint           # ESLint (strictTypeChecked), plus the theme token and folder structure checks
 npm run format:check   # Prettier; npm run format fixes
-npm run api:generate   # src/app/core/types/api-types.ts from ../backend/openapi/openapi.json
 ```
 
-After changing an endpoint: `composer openapi` in the backend, then `npm run api:generate` here, and commit both files. A contract change then shows up as a compile error.
+The API's request and response types are written by hand, in snake_case like the JSON: shared ones in `core/types`, a feature's in its `types/`. After changing an endpoint, update the types that mirror it in the same change ([ADR 025](../docs/adr/025-no-openapi-description-for-now.md)).
 
 ## Layout
 
@@ -28,7 +27,7 @@ After changing an endpoint: `composer openapi` in the backend, then `npm run api
 | `core/interceptors` | `authInterceptor`: the bearer token, refresh on 401 |
 | `core/router` | `authGuard`, `permissionGuard`, `safeReturnUrl`, `takeFragmentParams` |
 | `core/services` | `AuthService` (the session), `CurrentUserService` (`/api/users/me`), `ThemeService` |
-| `core/types` | the generated API types (`ApiSchema<'User'>`), `readProblem`/`problemMessage` |
+| `core/types` | `User` and `CurrentUser` (the API's user), `readProblem`/`problemMessage` |
 | `shared/components` | the layouts, the top bar, the data table, field errors, the theme and password toggles |
 | `shared/ui` | Spartan components (`ng g @spartan-ng/cli:ui <name>`), imported as `@spartan-ng/helm/<name>` |
 | `shared/validators` | `fieldErrorsFrom`: a 422's field errors on the form's fields |
