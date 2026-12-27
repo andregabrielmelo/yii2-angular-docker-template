@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\core\components;
 
+use Random\RandomException;
 use Yii;
 use yii\base\Component;
 use yii\web\Application as WebApplication;
@@ -21,6 +22,9 @@ final class RequestId extends Component
 
     private ?string $id = null;
 
+    /**
+     * @throws RandomException
+     */
     public function getId(): string
     {
         return $this->id ??= $this->fromRequest() ?? bin2hex(random_bytes(16));
