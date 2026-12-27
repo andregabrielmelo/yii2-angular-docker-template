@@ -59,7 +59,11 @@ final class TestStep extends ActiveRecord
             PositionBehavior::NAME => ['class' => PositionBehavior::class, 'groupAttributes' => ['item_id']],
             CloneableBehavior::NAME => ['class' => CloneableBehavior::class, 'relations' => ['notes']],
         ];
-        unset($behaviors[AuditLogBehavior::NAME]);
+        // Only `deleted_at`: no timestamps or blame to set, and not audited.
+        unset($behaviors['timestamp'], $behaviors['blameable'], $behaviors[AuditLogBehavior::NAME]);
+        /** @var array<string, mixed> $softDelete */
+        $softDelete = $behaviors[SoftDeleteBehavior::NAME];
+        $behaviors[SoftDeleteBehavior::NAME] = ['touchAttributes' => []] + $softDelete;
 
         return $behaviors;
     }

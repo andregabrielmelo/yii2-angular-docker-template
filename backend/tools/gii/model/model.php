@@ -5,8 +5,8 @@ declare(strict_types=1);
 /**
  * The model `./yii gii/model` writes (config/common.php selects it): a final class on
  * app\core\db\ActiveRecord with its rules, labels and relations, optimisticLock() when the table
- * has a `version` column, and fields() listing the columns clients see, timestamps through
- * DateHelper. Columns that look secret (passwords, tokens, keys) and `deleted_at` are left out of
+ * has a `version` column, behaviors() adjusted for the bookkeeping columns the table lacks, and
+ * fields() listing the columns clients see, timestamps through DateHelper. Columns that look secret (passwords, tokens, keys) and `deleted_at` are left out of
  * fields(): add back what clients need, and narrow rules() to what they may set.
  *
  * @var Generator $generator
@@ -19,12 +19,32 @@ declare(strict_types=1);
  * @var array<string, array{0: string, 1: string, 2: bool}> $relations name => [code, class, multiple]
  */
 
-use app\core\db\ActiveRecord;
 use yii\db\TableSchema;
 use yii\gii\generators\model\Generator;
 
-$hidden = static fn(string $name): bool => $name === ActiveRecord::DELETED_AT || preg_match('/password|secret|token|auth_key|api_key/i', $name) === 1;
+$hidden = static fn(string $name): bool => $name === 'deleted_at' || preg_match('/password|secret|token|auth_key|api_key/i', $name) === 1;
 $isDate = static fn(string $type): bool => in_array($type, ['timestamp', 'datetime'], true);
+$has = static fn(string $name): bool => isset($tableSchema->columns[$name]);
+// ActiveRecord's behaviors for columns the table lacks: unset, or with the missing one turned off.
+$behaviorLines = [];
+foreach (['timestamp' => ['created_at' => 'createdAtAttribute', 'updated_at' => 'updatedAtAttribute'], 'blameable' => ['created_by' => 'createdByAttribute', 'updated_by' => 'updatedByAttribute']] as $key => $columns) {
+    $missing = array_filter($columns, static fn(string $option, string $column): bool => !$has($column), ARRAY_FILTER_USE_BOTH);
+    if (count($missing) === count($columns)) {
+        $behaviorLines[] = "unset(\$behaviors['$key']);";
+    } elseif ($missing !== []) {
+        $off = implode(', ', array_map(static fn(string $option): string => "'$option' => false", $missing));
+        $behaviorLines[] = "/** @var array<string, mixed> \$$key */";
+        $behaviorLines[] = "\$$key = \$behaviors['$key'];";
+        $behaviorLines[] = "\$behaviors['$key'] = [$off] + \$$key;";
+    }
+}
+$softDelete = $has('deleted_at');
+if (!$softDelete) {
+    $behaviorLines[] = 'unset($behaviors[SoftDeleteBehavior::NAME]);';
+} elseif (!$has('updated_at') || !$has('updated_by')) {
+    $touch = implode(', ', array_map(static fn(string $c): string => "'$c'", array_filter(['updated_at', 'updated_by'], $has)));
+    $behaviorLines[] = "\$behaviors[SoftDeleteBehavior::NAME]['touchAttributes'] = [$touch];";
+}
 $hasDates = false;
 foreach ($tableSchema->columns as $name => $column) {
     $hasDates = $hasDates || (!$hidden($name) && $isDate($column->type));
@@ -41,6 +61,9 @@ namespace <?= $generator->ns ?>;
 use app\core\db\ActiveQuery;
 <?php endif ?>
 use <?= ltrim($generator->baseClass, '\\') ?>;
+<?php if ($behaviorLines !== []): ?>
+use app\core\behaviors\SoftDeleteBehavior;
+<?php endif ?>
 <?php if ($hasDates): ?>
 use app\core\helpers\DateHelper;
 <?php endif ?>
@@ -67,14 +90,31 @@ final class <?= $className ?> extends <?= basename(str_replace('\\', '/', $gener
     {
         return '<?= $generator->generateTableName($tableName) ?>';
     }
-<?php if (isset($tableSchema->columns[ActiveRecord::VERSION])): ?>
+<?php if (isset($tableSchema->columns['version'])): ?>
 
     /**
-     * The `<?= ActiveRecord::VERSION ?>` column: an update from a stale copy throws StaleObjectException (a 409).
+     * The `version` column: an update from a stale copy throws StaleObjectException (a 409).
      */
     public function optimisticLock(): string
     {
-        return '<?= ActiveRecord::VERSION ?>';
+        return 'version';
+    }
+<?php endif ?>
+<?php if ($behaviorLines !== []): ?>
+
+    /**
+     * ActiveRecord's behaviors, without those for columns this table lacks.
+     *
+     * @return array<int|string, mixed>
+     */
+    public function behaviors(): array
+    {
+        $behaviors = parent::behaviors();
+<?php foreach ($behaviorLines as $line): ?>
+        <?= $line . "\n" ?>
+<?php endforeach ?>
+
+        return $behaviors;
     }
 <?php endif ?>
 

@@ -30,7 +30,7 @@ final class SoftDeleteBehaviorTest extends Unit
         $this->assertTrue($flag->isSoftDeleted);
         $this->assertSame($version + 1, $flag->version);
         $this->assertNull(TestFlag::find()->notDeleted()->andWhere(['id' => $flag->id])->one());
-        $this->assertNotNull(TestFlag::find()->onlyDeleted()->andWhere(['id' => $flag->id])->one());
+        $this->assertNotNull(TestFlag::find()->deleted()->andWhere(['id' => $flag->id])->one());
 
         $this->assertSame(1, $flag->restore());
         $this->assertFalse($flag->is_deleted);
@@ -127,14 +127,19 @@ final class SoftDeleteBehaviorTest extends Unit
         $this->assertSame('date', $this->statusOf($flag));
     }
 
-    public function testAnUnknownAttributeFailsOnAttach(): void
+    public function testAnUnknownAttributeFailsWhenUsed(): void
     {
-        $this->expectException(InvalidConfigException::class);
-        new TestItem()->attachBehavior('trash', [
+        $item = new TestItem(['name' => 'Trash']);
+        $this->assertTrue($item->save());
+        $item->attachBehavior(SoftDeleteBehavior::NAME, [
             'class' => SoftDeleteBehavior::class,
             'softDeleteAttributeValues' => ['is_trashed' => true],
             'restoreAttributeValues' => ['is_trashed' => false],
         ]);
+
+        $this->expectException(InvalidConfigException::class);
+        $this->expectExceptionMessage('"is_trashed"');
+        $item->delete();
     }
 
     public function testAMissingRestoreValueFailsOnAttach(): void

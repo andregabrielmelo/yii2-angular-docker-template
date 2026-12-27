@@ -29,8 +29,8 @@ abstract class Migration extends YiiMigration
     protected function timestampColumns(): array
     {
         return [
-            ActiveRecord::CREATED_AT => $this->timestamptz()->notNull()->defaultExpression('now()'),
-            ActiveRecord::UPDATED_AT => $this->timestamptz()->notNull()->defaultExpression('now()'),
+            'created_at' => $this->timestamptz()->notNull()->defaultExpression('now()'),
+            'updated_at' => $this->timestamptz()->notNull()->defaultExpression('now()'),
         ];
     }
 
@@ -42,8 +42,8 @@ abstract class Migration extends YiiMigration
     protected function blameColumns(): array
     {
         return [
-            ActiveRecord::CREATED_BY => $this->bigInteger()->null(),
-            ActiveRecord::UPDATED_BY => $this->bigInteger()->null(),
+            'created_by' => $this->bigInteger()->null(),
+            'updated_by' => $this->bigInteger()->null(),
         ];
     }
 
@@ -54,7 +54,7 @@ abstract class Migration extends YiiMigration
      */
     protected function softDeleteColumns(): array
     {
-        return [ActiveRecord::DELETED_AT => $this->timestamptz()->null()];
+        return ['deleted_at' => $this->timestamptz()->null()];
     }
 
     /**
@@ -92,6 +92,6 @@ abstract class Migration extends YiiMigration
      */
     protected function versionColumns(): array
     {
-        return [ActiveRecord::VERSION => $this->integer()->notNull()->defaultValue(0)];
+        return ['version' => $this->integer()->notNull()->defaultValue(0)];
     }
 }

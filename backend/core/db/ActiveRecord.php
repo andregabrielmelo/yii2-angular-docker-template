@@ -18,52 +18,50 @@ use yii\db\ActiveRecord as YiiActiveRecord;
 use yii\db\IntegrityException;
 
 /**
- * Base class of the app's models. Behaviors are switched on by column, so a table gets what its
- * columns ask for, and each behavior is given its column names here:
+ * Base class of the app's models. Every model gets the same behaviors, for the columns the
+ * migration template (`Migration`'s column sets) gives every table:
  *
- * | Column                      | Behavior                                                          |
- * | --------------------------- | ----------------------------------------------------------------- |
- * | `created_at`, `updated_at`  | `timestamp`: set on insert / update (timestamptz)                 |
- * | `created_by`, `updated_by`  | `blameable`: the signed-in user's id (null in the console)        |
- * | `deleted_at`                | SoftDeleteBehavior: delete() sets it, hardDelete() removes the row |
+ * | Key                                | Behavior                                                         |
+ * | ---------------------------------- | ---------------------------------------------------------------- |
+ * | BooleanTypecastBehavior::NAME      | booleans typecast from their `boolean` rules                     |
+ * | `timestamp`                        | `created_at`, `updated_at` set on insert / update (timestamptz)  |
+ * | `blameable`                        | `created_by`, `updated_by`: the signed-in user's id, or null     |
+ * | SoftDeleteBehavior::NAME           | `deleted_at`: delete() sets it, hardDelete() removes the row     |
+ * | AuditLogBehavior::NAME             | each insert, update and delete written to `audit_log`            |
  *
- * find() leaves soft-deleted rows out (ActiveQuery). Every model is audited (AuditLogBehavior);
- * one that isn't unsets it:
+ * A model whose table lacks a behavior's columns, or that isn't audited, unsets it (a forgotten
+ * one fails on the first save):
  *
  * ```php
  * public function behaviors(): array
  * {
  *     $behaviors = parent::behaviors();
- *     unset($behaviors[AuditLogBehavior::NAME]);
+ *     unset($behaviors['blameable'], $behaviors[AuditLogBehavior::NAME]);
  *
  *     return $behaviors;
  * }
  * ```
  *
- * Booleans are typecast from their `boolean` rules. A model with a `version` column returns it
- * from optimisticLock(), and a stale update throws StaleObjectException (a 409). fields() is the
- * model's own: what clients see, dates through DateHelper. Gii's template writes both.
+ * find() leaves soft-deleted rows out (ActiveQuery::notDeleted(); withDeleted() and deleted()
+ * change it). A model with a `version` column returns it from optimisticLock(), and a stale update
+ * throws StaleObjectException (a 409). fields() is the model's own: what clients see, dates
+ * through DateHelper. Gii's template writes both.
  *
  * @property-read SoftDeleteBehavior|null $softDeleteBehavior
  * @property-read bool $isSoftDeleted
  */
 abstract class ActiveRecord extends YiiActiveRecord
 {
-    public const string CREATED_AT = 'created_at';
-    public const string UPDATED_AT = 'updated_at';
-    public const string CREATED_BY = 'created_by';
-    public const string UPDATED_BY = 'updated_by';
-    public const string DELETED_AT = 'deleted_at';
-    public const string VERSION = 'version';
-
     /**
      * @return ActiveQuery<static>
      * @throws InvalidConfigException
      */
     public static function find(): ActiveQuery
     {
-        /** @var ActiveQuery<static> */
-        return Yii::createObject(ActiveQuery::class, [static::class]);
+        /** @var ActiveQuery<static> $query */
+        $query = Yii::createObject(ActiveQuery::class, [static::class]);
+
+        return $query->notDeleted();
     }
 
     /**
@@ -71,48 +69,28 @@ abstract class ActiveRecord extends YiiActiveRecord
      */
     public function behaviors(): array
     {
-        $behaviors = [
+        return [
             BooleanTypecastBehavior::NAME => BooleanTypecastBehavior::class,
-        ];
-
-        $createdAt = $this->hasAttribute(self::CREATED_AT) ? self::CREATED_AT : false;
-        $updatedAt = $this->hasAttribute(self::UPDATED_AT) ? self::UPDATED_AT : false;
-        if ($createdAt !== false || $updatedAt !== false) {
-            $behaviors['timestamp'] = [
+            'timestamp' => [
                 'class' => TimestampBehavior::class,
-                'createdAtAttribute' => $createdAt,
-                'updatedAtAttribute' => $updatedAt,
-                // The columns are timestamptz: an ISO string, not TimestampBehavior's time().
+                // The columns are timestamptz: a time string the model can send back at once, not
+                // TimestampBehavior's time() nor an Expression (which stays in the model until a
+                // refresh).
                 'value' => self::now(...),
-            ];
-        }
-
-        $createdBy = $this->hasAttribute(self::CREATED_BY) ? self::CREATED_BY : false;
-        $updatedBy = $this->hasAttribute(self::UPDATED_BY) ? self::UPDATED_BY : false;
-        if ($createdBy !== false || $updatedBy !== false) {
+            ],
             // Its default value is the signed-in user's id, and null without a `user` component.
-            $behaviors['blameable'] = [
-                'class' => BlameableBehavior::class,
-                'createdByAttribute' => $createdBy,
-                'updatedByAttribute' => $updatedBy,
-            ];
-        }
-
-        if ($this->hasAttribute(self::DELETED_AT)) {
-            $behaviors[SoftDeleteBehavior::NAME] = [
+            'blameable' => ['class' => BlameableBehavior::class],
+            SoftDeleteBehavior::NAME => [
                 'class' => SoftDeleteBehavior::class,
-                'softDeleteAttributeValues' => [self::DELETED_AT => self::now(...)],
-                'restoreAttributeValues' => [self::DELETED_AT => null],
-                'touchAttributes' => array_values(array_filter([$updatedAt, $updatedBy], is_string(...))),
-            ];
-        }
-
-        $behaviors[AuditLogBehavior::NAME] = [
-            'class' => AuditLogBehavior::class,
-            'ignored' => [self::CREATED_AT, self::UPDATED_AT, self::CREATED_BY, self::UPDATED_BY, self::VERSION],
+                'softDeleteAttributeValues' => ['deleted_at' => self::now(...)],
+                'restoreAttributeValues' => ['deleted_at' => null],
+                'touchAttributes' => ['updated_at', 'updated_by'],
+            ],
+            AuditLogBehavior::NAME => [
+                'class' => AuditLogBehavior::class,
+                'ignored' => ['created_at', 'updated_at', 'created_by', 'updated_by', 'version'],
+            ],
         ];
-
-        return $behaviors;
     }
 
     /**

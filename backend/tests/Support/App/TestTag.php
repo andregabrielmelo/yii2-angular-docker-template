@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace tests\Support\App;
 
 use app\core\behaviors\AuditLogBehavior;
+use app\core\behaviors\SoftDeleteBehavior;
 use app\core\db\ActiveRecord;
 
 /**
@@ -32,7 +33,8 @@ final class TestTag extends ActiveRecord
     public function behaviors(): array
     {
         $behaviors = parent::behaviors();
-        unset($behaviors[AuditLogBehavior::NAME]);
+        // The table has none of the bookkeeping columns, and isn't audited.
+        unset($behaviors['timestamp'], $behaviors['blameable'], $behaviors[SoftDeleteBehavior::NAME], $behaviors[AuditLogBehavior::NAME]);
 
         return $behaviors;
     }

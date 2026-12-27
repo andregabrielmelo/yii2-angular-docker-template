@@ -47,7 +47,7 @@ final class TestFlag extends ActiveRecord
 
     public function behaviors(): array
     {
-        return [
+        $behaviors = [
             ...parent::behaviors(),
             SoftDeleteBehavior::NAME => [
                 'class' => SoftDeleteBehavior::class,
@@ -55,6 +55,9 @@ final class TestFlag extends ActiveRecord
                 'restoreAttributeValues' => ['is_deleted' => false],
             ],
         ];
+        unset($behaviors['blameable']); // no created_by / updated_by
+
+        return $behaviors;
     }
 
     /**

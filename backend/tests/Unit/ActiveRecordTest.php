@@ -68,7 +68,7 @@ final class ActiveRecordTest extends Unit
         $this->assertSame(1, $item->delete());
         $this->assertTrue($item->isSoftDeleted);
         $this->assertNull(TestItem::findOne($item->id), 'find() leaves soft-deleted rows out');
-        $this->assertNotNull(TestItem::find()->onlyDeleted()->andWhere(['id' => $item->id])->one());
+        $this->assertNotNull(TestItem::find()->deleted()->andWhere(['id' => $item->id])->one());
         $this->assertTrue($item->refresh(), 'refresh() finds the row anyway');
 
         $softDelete = $item->softDeleteBehavior;
@@ -118,7 +118,7 @@ final class ActiveRecordTest extends Unit
 
         // `i.deleted_at`, not `test_item.deleted_at`, which an aliased query can't see.
         $this->assertNull(TestItem::find()->alias('i')->andWhere(['i.id' => $item->id])->one());
-        $this->assertNotNull(TestItem::find()->alias('i')->onlyDeleted()->andWhere(['i.id' => $item->id])->one());
+        $this->assertNotNull(TestItem::find()->alias('i')->deleted()->andWhere(['i.id' => $item->id])->one());
     }
 
     public function testHardDeleteRemovesTheRow(): void
@@ -143,7 +143,7 @@ final class ActiveRecordTest extends Unit
         $sameRow->save();
     }
 
-    public function testAModelWithoutTheOptionalColumnsGetsNoneOfTheirBehaviors(): void
+    public function testAModelUnsetsTheBehaviorsItsTableHasNoColumnsFor(): void
     {
         $tag = new TestTag(['label' => 'fruta']);
         $this->assertTrue($tag->save());
@@ -153,7 +153,7 @@ final class ActiveRecordTest extends Unit
         $this->assertSame(1, $tag->delete(), 'a hard delete');
         $this->assertNull(TestTag::findOne($tag->id));
         $this->assertSame(0, (int) TestTag::find()->count());
-        $this->assertSame(0, (int) TestTag::find()->onlyDeleted()->count());
+        $this->assertSame(0, (int) TestTag::find()->deleted()->count());
     }
 
     private function item(string $name): TestItem
