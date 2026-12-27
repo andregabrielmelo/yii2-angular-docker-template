@@ -4,7 +4,7 @@ From an empty folder to your own project running locally, under its own name, wi
 
 ## 1. Make the repository yours
 
-On GitHub, **Use this template** (if the template is published as a template repository), or copy it:
+On GitHub, **Use this template**, or copy it:
 
 ```bash
 git clone --depth 1 <template-url> acme-tasks

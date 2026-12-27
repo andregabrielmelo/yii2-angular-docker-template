@@ -2,7 +2,7 @@
 
 Releases follow [Semantic Versioning](https://semver.org/); each is a `release/<version>` (or, for a fix, `hotfix/<version>`) branch merged into `main` and tagged `v<version>`.
 
-## Unreleased
+## 0.3.0 (2026-12-27)
 
 - **Breaking: errors are Yii's own shape** ([ADR 017](docs/adr/017-yii-error-format.md), superseding ADR 010): `{name, message, code, status}`, plus `errors` by field on a 422, as `application/json`. `code` is an integer: 0, or an `ErrorCode` (`EmailNotConfirmed = 1`, `ValidationFailed = 2`) passed as the exception's code; `HasErrorCode` is gone. The request id is only in the `X-Request-ID` header. An unexpected exception is a 500 with Yii's generic message (no longer its own). A stale `version` is still a 409. The frontend's `Problem` has `name` and `message` (was `title` and `detail`), and `ErrorCode` mirrors the enum.
 - **Breaking: `find()` returns every row** ([ADR 020](docs/adr/020-opt-in-soft-delete-scopes.md)). `notDeleted()` and `deleted()` narrow it with the model's `notDeletedCondition($alias)` and `deletedCondition($alias)`; `withDeleted()`, `SoftDeleteScope` and `SoftDeleteBehavior`'s `deletedCondition` / `notDeletedCondition` are gone. `ActiveController` (index, view, update, delete: a soft-deleted record is a 404, through its new `findModel()`) and `SearchModel` leave soft-deleted rows out; a hand-written query, relation or `joinWith()` calls `notDeleted()` itself. Yii's `refresh()` finds a soft-deleted record. Use `getBehavior(SoftDeleteBehavior::NAME)`: the `softDeleteBehavior` and `isSoftDeleted` properties are gone.
