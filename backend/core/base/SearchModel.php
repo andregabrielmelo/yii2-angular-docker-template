@@ -70,7 +70,7 @@ abstract class SearchModel extends Model
             throw new ValidationException($this->errors);
         }
 
-        $query = $this->modelClass()::find()->notDeleted();
+        $query = $this->modelClass()::find();
         foreach ($this->expandRoots() as $relation) {
             $query->with($relation);
         }

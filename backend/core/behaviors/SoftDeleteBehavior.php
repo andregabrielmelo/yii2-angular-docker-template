@@ -7,7 +7,6 @@ namespace app\core\behaviors;
 use app\core\db\ActiveRecord;
 use BackedEnum;
 use Closure;
-use DateTimeImmutable;
 use Throwable;
 use yii\base\Behavior;
 use yii\base\Component;
@@ -19,16 +18,17 @@ use yii\db\AfterSaveEvent;
 /**
  * Soft delete: instead of removing a row, delete() sets some of its columns ("deleted" values),
  * and restore() sets them back. ActiveRecord attaches it, as `softDelete`, to every table with a
- * `deleted_at` column, which it sets to the current time; ActiveQuery's notDeleted() and
- * onlyDeleted() filter on whatever values the behavior is configured with.
+ * `deleted_at` column, set to the current time; ActiveQuery's scopes filter on whatever values
+ * the behavior is configured with.
  *
  * Each change raises a before event (cancellable through ModelEvent::$isValid) and an after event
  * (an AfterSaveEvent with the changed attributes), which the audit log and PositionBehavior use.
  * It runs in a transaction, events included: what the handlers write commits or rolls back with
- * the row. It saves through save(), so `updated_at`, `updated_by` and `version` change with it,
- * and a stale `version` throws.
+ * the row. It saves through save(), with $touchAttributes, so `updated_at`, `updated_by` and the
+ * optimistic lock change with it, and a stale version throws.
  *
- * Another column, replacing the default after `...parent::behaviors()`:
+ * Another column, replacing ActiveRecord's after `...parent::behaviors()` (add `touchAttributes`
+ * for the columns other behaviors set on update):
  *
  * ```php
  * SoftDeleteBehavior::NAME => [
@@ -49,11 +49,11 @@ use yii\db\AfterSaveEvent;
  * ```
  *
  * Both are required: the restore values are also what notDeleted() matches, so they are never
- * guessed. Values may be scalars, null, backed enums (stored as their value) or closures taking
+ * guessed; there are no defaults. Values may be scalars, null, backed enums (stored as their value) or closures taking
  * the model.
  * Other callables are values, not computed: wrap one in a closure, `strtotime(...)`.
  *
- * Deciding whether to remove a row instead is the model's: ActiveRecord::forceDelete() and
+ * Deciding whether to remove a row instead is the model's: ActiveRecord::hardDelete() and
  * safeDelete().
  *
  * @extends Behavior<ActiveRecord>
@@ -88,8 +88,7 @@ final class SoftDeleteBehavior extends Behavior
     public const string EVENT_AFTER_RESTORE = 'afterRestore';
 
     /**
-     * What a soft delete sets: `[attribute => value]`. Leave both lists empty for `deleted_at`: the
-     * current time, restored to null.
+     * What a soft delete sets: `[attribute => value]`. Required.
      *
      * @var array<string, scalar|BackedEnum|Closure(ActiveRecord): mixed|null>
      */
@@ -104,16 +103,19 @@ final class SoftDeleteBehavior extends Behavior
     public array $restoreAttributeValues = [];
 
     /**
+     * @var list<string> Attributes saved with each change because other behaviors set them on
+     * update (`updated_at`, `updated_by`).
+     */
+    public array $touchAttributes = [];
+
+    /**
      * @throws InvalidConfigException
      */
     public function init(): void
     {
         parent::init();
-        if ($this->softDeleteAttributeValues === [] && $this->restoreAttributeValues === []) {
-            $this->softDeleteAttributeValues = [
-                ActiveRecord::DELETED_AT => static fn(): string => new DateTimeImmutable()->format('Y-m-d H:i:s.uP'),
-            ];
-            $this->restoreAttributeValues = [ActiveRecord::DELETED_AT => null];
+        if ($this->softDeleteAttributeValues === []) {
+            throw new InvalidConfigException(self::class . ' needs softDeleteAttributeValues and restoreAttributeValues.');
         }
         // Same names, in any order.
         if (array_diff_key($this->restoreAttributeValues, $this->softDeleteAttributeValues) !== [] || array_diff_key($this->softDeleteAttributeValues, $this->restoreAttributeValues) !== []) {
@@ -222,12 +224,7 @@ final class SoftDeleteBehavior extends Behavior
                 $record->setAttribute($name, $this->resolve($value));
             }
             // Through save(), so the timestamp, blame and version columns change with it.
-            $attributes = array_keys($values);
-            foreach ([ActiveRecord::UPDATED_AT, ActiveRecord::UPDATED_BY] as $column) {
-                if ($record::hasColumn($column)) {
-                    $attributes[] = $column;
-                }
-            }
+            $attributes = [...array_keys($values), ...$this->touchAttributes];
             if (!$record->save(false, $attributes)) {
                 return false;
             }

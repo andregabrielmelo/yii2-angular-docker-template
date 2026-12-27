@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace tests\Support\App;
 
+use app\core\behaviors\AuditLogBehavior;
 use app\core\db\ActiveRecord;
-use Override;
 
 /**
  * A model whose table has none of the optional core columns.
@@ -16,9 +16,6 @@ use Override;
  */
 final class TestTag extends ActiveRecord
 {
-    #[Override]
-    protected static bool $audited = false;
-
     public static function tableName(): string
     {
         return '{{%test_tag}}';
@@ -30,5 +27,13 @@ final class TestTag extends ActiveRecord
             [['label'], 'required'],
             [['item_id'], 'integer'],
         ];
+    }
+
+    public function behaviors(): array
+    {
+        $behaviors = parent::behaviors();
+        unset($behaviors[AuditLogBehavior::NAME]);
+
+        return $behaviors;
     }
 }

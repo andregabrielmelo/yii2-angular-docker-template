@@ -159,7 +159,7 @@ final class ActiveControllerCest
         $I->sendGet('/api/test-items', ['q' => 'cafe']);
         $I->assertSame(0, $I->grabJson()['total']);
 
-        $row = $I->grabRecord(TestItem::class, ['id' => $id]);
+        $row = TestItem::find()->withDeleted()->andWhere(['id' => $id])->one();
         $I->assertInstanceOf(TestItem::class, $row);
         $I->assertNotNull($row->deleted_at);
     }

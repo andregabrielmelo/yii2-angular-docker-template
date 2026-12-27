@@ -23,7 +23,7 @@ use yii\db\Expression;
  *   between (below 1 means first); a changed group attribute takes it out of the old group,
  *   closing the gap, and puts it in the new one like an insert. So a client reorders with a plain
  *   PATCH `{"position": 1}`.
- * - Delete: the rows after it move up one. When the owner has isSoftDeleted() (the template's
+ * - Delete: the rows after it move up one. When the owner has `isSoftDeleted` (the template's
  *   ActiveRecord), a soft-deleted row leaves the order (its position becomes null) and a restored
  *   one rejoins it last.
  * - moveTo(), moveFirst(), moveLast(), movePrevious() and moveNext() save just the position, so
@@ -51,6 +51,9 @@ use yii\db\Expression;
  */
 final class PositionBehavior extends Behavior
 {
+    /** The name models attach the behavior with. */
+    public const string NAME = 'position';
+
     /** The largest value a PostgreSQL integer holds: a requested position is clamped to it before saving. */
     private const int MAX = 2_147_483_647;
 
@@ -509,7 +512,7 @@ final class PositionBehavior extends Behavior
      */
     private function ownerIsSoftDeleted(): bool
     {
-        return $this->owner instanceof \app\core\db\ActiveRecord && $this->owner->isSoftDeleted();
+        return $this->owner instanceof \app\core\db\ActiveRecord && $this->owner->isSoftDeleted;
     }
 
     /**

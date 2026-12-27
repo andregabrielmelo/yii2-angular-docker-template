@@ -27,16 +27,13 @@ use yii\web\User as WebUser;
  */
 final class AuditLogBehavior extends Behavior
 {
+    /** The name ActiveRecord attaches the behavior with. */
+    public const string NAME = 'audit';
+
     public const string REDACTED = '[redacted]';
 
-    /** @var list<string> Attributes never recorded. */
-    public array $ignored = [
-        ActiveRecord::CREATED_AT,
-        ActiveRecord::UPDATED_AT,
-        ActiveRecord::CREATED_BY,
-        ActiveRecord::UPDATED_BY,
-        ActiveRecord::VERSION,
-    ];
+    /** @var list<string> Attributes never recorded (ActiveRecord passes its bookkeeping columns). */
+    public array $ignored = [];
 
     /** Attributes whose values are redacted. */
     public string $secretPattern = '/password|secret|token|auth_key|api_key/i';
@@ -133,7 +130,7 @@ final class AuditLogBehavior extends Behavior
         }
 
         $action = 'updated';
-        $softDelete = $record->getSoftDeleteBehavior();
+        $softDelete = $record->softDeleteBehavior;
         if ($softDelete instanceof SoftDeleteBehavior && array_intersect_key($new, $softDelete->softDeleteAttributeValues) !== []) {
             $action = $softDelete->isDeleted() ? 'deleted' : 'restored';
         }

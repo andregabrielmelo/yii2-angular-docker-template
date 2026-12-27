@@ -27,14 +27,14 @@ final class SoftDeleteBehaviorTest extends Unit
 
         $this->assertSame(1, $flag->delete());
         $this->assertTrue($flag->is_deleted);
-        $this->assertTrue($flag->isSoftDeleted());
+        $this->assertTrue($flag->isSoftDeleted);
         $this->assertSame($version + 1, $flag->version);
         $this->assertNull(TestFlag::find()->notDeleted()->andWhere(['id' => $flag->id])->one());
         $this->assertNotNull(TestFlag::find()->onlyDeleted()->andWhere(['id' => $flag->id])->one());
 
         $this->assertSame(1, $flag->restore());
         $this->assertFalse($flag->is_deleted);
-        $this->assertFalse($flag->isSoftDeleted());
+        $this->assertFalse($flag->isSoftDeleted);
         $this->assertNotNull(TestFlag::find()->notDeleted()->andWhere(['id' => $flag->id])->one());
         $this->assertSame(['deleted', 'restored'], $this->auditActions('test_flag', $flag->id));
     }
@@ -69,7 +69,7 @@ final class SoftDeleteBehaviorTest extends Unit
         $flag = $this->flag('Acerola');
 
         $this->assertSame(1, $flag->safeDelete());
-        $this->assertNull(TestFlag::findOne($flag->id));
+        $this->assertNull(TestFlag::find()->withDeleted()->andWhere(['id' => $flag->id])->one());
     }
 
     public function testSafeDeleteFallsBackToSoftDeleteOnAForeignKey(): void
@@ -78,7 +78,7 @@ final class SoftDeleteBehaviorTest extends Unit
         TestFlag::getDb()->createCommand()->insert('{{%test_flag_child}}', ['flag_id' => $flag->id])->execute();
 
         $this->assertSame(1, $flag->safeDelete());
-        $this->assertTrue(TestFlag::findOne($flag->id)?->is_deleted);
+        $this->assertTrue(TestFlag::find()->withDeleted()->andWhere(['id' => $flag->id])->one()?->is_deleted);
     }
 
     public function testHooksRunAroundTheChangeAndCanCancelIt(): void
@@ -90,7 +90,7 @@ final class SoftDeleteBehaviorTest extends Unit
 
         $locked = $this->flag('locked');
         $this->assertFalse($locked->delete());
-        $this->assertFalse(TestFlag::findOne($locked->id)?->is_deleted);
+        $this->assertFalse(TestFlag::find()->withDeleted()->andWhere(['id' => $locked->id])->one()?->is_deleted);
     }
 
     public function testABeforeEventCanCancelARestore(): void
@@ -102,7 +102,7 @@ final class SoftDeleteBehaviorTest extends Unit
         });
 
         $this->assertFalse($flag->restore());
-        $this->assertTrue(TestFlag::findOne($flag->id)?->is_deleted);
+        $this->assertTrue(TestFlag::find()->withDeleted()->andWhere(['id' => $flag->id])->one()?->is_deleted);
     }
 
     public function testEnumsAreStoredAsTheirValueAndCallableStringsAsThemselves(): void
@@ -155,6 +155,8 @@ final class SoftDeleteBehaviorTest extends Unit
     {
         $flag = new TestFlag(['name' => $name]);
         $this->assertTrue($flag->save());
+        // As the row is: is_deleted is the column's default, which a new model doesn't load.
+        $flag->refresh();
 
         return $flag;
     }

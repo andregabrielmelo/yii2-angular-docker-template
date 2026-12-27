@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace tests\Support\App;
 
+use app\core\behaviors\AuditLogBehavior;
 use app\core\db\ActiveRecord;
-use Override;
 
 /**
  * A test_item's one detail (a hasOne it owns).
@@ -16,9 +16,6 @@ use Override;
  */
 final class TestDetail extends ActiveRecord
 {
-    #[Override]
-    protected static bool $audited = false;
-
     public static function tableName(): string
     {
         return '{{%test_detail}}';
@@ -27,5 +24,13 @@ final class TestDetail extends ActiveRecord
     public function rules(): array
     {
         return [[['body'], 'required'], [['body'], 'string', 'max' => 20], [['item_id'], 'integer']];
+    }
+
+    public function behaviors(): array
+    {
+        $behaviors = parent::behaviors();
+        unset($behaviors[AuditLogBehavior::NAME]);
+
+        return $behaviors;
     }
 }

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace tests\Support\App;
 
+use app\core\behaviors\AuditLogBehavior;
 use app\core\behaviors\CloneableBehavior;
 use app\core\behaviors\PositionBehavior;
 use app\core\behaviors\SoftDeleteBehavior;
 use app\core\db\ActiveQuery;
 use app\core\db\ActiveRecord;
-use Override;
 
 /**
  * An ordered, soft-deletable step of a test_item, with notes.
@@ -28,9 +28,6 @@ use Override;
  */
 final class TestStep extends ActiveRecord
 {
-    #[Override]
-    protected static bool $audited = false;
-
     public static function tableName(): string
     {
         return '{{%test_step}}';
@@ -57,11 +54,14 @@ final class TestStep extends ActiveRecord
 
     public function behaviors(): array
     {
-        return [
+        $behaviors = [
             ...parent::behaviors(),
-            'position' => ['class' => PositionBehavior::class, 'groupAttributes' => ['item_id']],
-            'cloneable' => ['class' => CloneableBehavior::class, 'relations' => ['notes']],
+            PositionBehavior::NAME => ['class' => PositionBehavior::class, 'groupAttributes' => ['item_id']],
+            CloneableBehavior::NAME => ['class' => CloneableBehavior::class, 'relations' => ['notes']],
         ];
+        unset($behaviors[AuditLogBehavior::NAME]);
+
+        return $behaviors;
     }
 
     /**

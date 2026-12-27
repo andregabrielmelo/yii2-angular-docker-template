@@ -23,7 +23,7 @@ final class AuditLogBehaviorTest extends Unit
         $item->name = 'Caju doce';
         $item->save();
         $item->delete();
-        $item->forceDelete();
+        $item->hardDelete();
 
         $rows = $this->rowsFor((string) $item->id);
         $this->assertSame(['created', 'updated', 'deleted', 'removed'], array_column($rows, 'action'));
@@ -56,7 +56,7 @@ final class AuditLogBehaviorTest extends Unit
         $tag = new TestTag(['label' => 'x']);
         $tag->save();
 
-        $this->assertFalse(TestTag::isAudited());
+        $this->assertNull($tag->getBehavior(AuditLogBehavior::NAME));
         $this->assertSame(0, (int) new Query()->from(AuditLog::tableName())->where(['table_name' => 'test_tag'])->count());
     }
 

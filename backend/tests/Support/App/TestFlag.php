@@ -27,6 +27,11 @@ final class TestFlag extends ActiveRecord
     /** @var list<string> */
     public array $hookCalls = [];
 
+    public function optimisticLock(): string
+    {
+        return 'version';
+    }
+
     public static function tableName(): string
     {
         return '{{%test_flag}}';

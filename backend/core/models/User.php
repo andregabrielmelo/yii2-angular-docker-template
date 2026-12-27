@@ -8,6 +8,7 @@ use app\core\db\ActiveQuery;
 use app\core\db\ActiveRecord;
 use app\core\enums\Role;
 use app\core\enums\UserStatus;
+use app\core\helpers\DateHelper;
 use Lcobucci\JWT\Token\RegisteredClaims;
 use Lcobucci\JWT\UnencryptedToken;
 use LogicException;
@@ -68,6 +69,14 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
 
     /** Roles to assign on save, as the client sent them (validated by rules()). */
     private mixed $newRoles = null;
+
+    /**
+     * The `version` column: an update from a stale copy throws StaleObjectException (a 409).
+     */
+    public function optimisticLock(): string
+    {
+        return 'version';
+    }
 
     public static function tableName(): string
     {
@@ -147,22 +156,25 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
     }
 
     /**
+     * What clients see: never the password hash, the tokens or `deleted_at`.
+     *
      * @return array<int|string, string|callable>
      */
     #[Override]
     public function fields(): array
     {
-        $fields = parent::fields();
-        unset(
-            $fields['password_hash'],
-            $fields['email_verification_token'],
-            $fields['email_verification_expires_at'],
-            $fields['password_reset_token'],
-            $fields['password_reset_expires_at'],
-            $fields['deleted_at'],
-        );
-
-        return $fields;
+        return [
+            'id',
+            'email',
+            'name',
+            'status',
+            'last_login_at' => static fn(self $model): ?string => DateHelper::datetimeToIso8601($model->last_login_at),
+            'version',
+            'created_at' => static fn(self $model): ?string => DateHelper::datetimeToIso8601($model->created_at),
+            'updated_at' => static fn(self $model): ?string => DateHelper::datetimeToIso8601($model->updated_at),
+            'created_by',
+            'updated_by',
+        ];
     }
 
     /**
@@ -250,12 +262,12 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
      */
     public static function findActive(): ActiveQuery
     {
-        return static::find()->notDeleted()->andWhere(['status' => UserStatus::Active->value]);
+        return static::find()->andWhere(['status' => UserStatus::Active->value]);
     }
 
     public static function findByEmail(string $email): ?static
     {
-        return static::find()->notDeleted()->andWhere(['email' => mb_strtolower(trim($email))])->one();
+        return static::find()->andWhere(['email' => mb_strtolower(trim($email))])->one();
     }
 
     /**

@@ -14,16 +14,17 @@ use yii\base\InvalidCallException;
 use yii\base\InvalidConfigException;
 use yii\base\Model;
 use yii\base\ModelEvent;
+use yii\behaviors\AttributeBehavior;
 use yii\db\Exception;
 
 /**
  * Copies a record, and the records it owns, in one transaction:
  * `$copy = $project->cloneActiveRecord(['name' => 'Project (copy)'])`.
  *
- * - Copied: $fields (every column when empty), except the primary key and the columns the base
- *   record fills (timestamps, blame, `deleted_at`, `version`), which start afresh, and a
- *   PositionBehavior's column, so the copy goes last in its group. Soft-deleted related records
- *   aren't copied.
+ * - Copied: $fields (every column when empty), except the primary key, the optimistic lock and
+ *   the attributes the record's other behaviors set (timestamps, blame, soft delete), which start
+ *   afresh, and a PositionBehavior's column, so the copy goes last in its group. Soft-deleted
+ *   related records aren't copied.
  * - $relations: hasOne or hasMany relations whose records belong to this one: their foreign key
  *   points at this record's primary key, with no via(). Each related record is copied and
  *   pointed at the copy. One with its own CloneableBehavior is copied with its own $fields and
@@ -37,6 +38,9 @@ use yii\db\Exception;
  */
 final class CloneableBehavior extends Behavior
 {
+    /** The name models attach the behavior with. */
+    public const string NAME = 'cloneable';
+
     public const string EVENT_BEFORE_CLONE = 'beforeClone';
     public const string EVENT_AFTER_CLONE = 'afterClone';
 
@@ -89,20 +93,23 @@ final class CloneableBehavior extends Behavior
     {
         $class = $record::class;
         $copy = new $class();
-        $skipped = [
-            ...$record::primaryKey(),
-            ActiveRecord::CREATED_AT,
-            ActiveRecord::UPDATED_AT,
-            ActiveRecord::CREATED_BY,
-            ActiveRecord::UPDATED_BY,
-            ActiveRecord::DELETED_AT,
-            ActiveRecord::VERSION,
-        ];
-        // A positioned copy goes last in its group, like a new record that asks for no place.
+        // Not what the database or the record's other behaviors set: the key, timestamps, blame,
+        // soft delete, the lock, and the position (a copy goes last, like a new record).
+        $skipped = $record::primaryKey();
         foreach ($record->getBehaviors() as $behavior) {
-            if ($behavior instanceof PositionBehavior) {
+            if ($behavior instanceof AttributeBehavior) {
+                foreach ($behavior->attributes as $attributes) {
+                    array_push($skipped, ...array_filter((array) $attributes, is_string(...)));
+                }
+            } elseif ($behavior instanceof SoftDeleteBehavior) {
+                array_push($skipped, ...array_keys($behavior->softDeleteAttributeValues));
+            } elseif ($behavior instanceof PositionBehavior) {
                 $skipped[] = $behavior->positionAttribute;
             }
+        }
+        $lock = $record->optimisticLock();
+        if ($lock !== null) {
+            $skipped[] = $lock;
         }
         $copy->setAttributes($record->getAttributes($this->fields === [] ? null : $this->fields, $skipped), false);
 
@@ -126,8 +133,7 @@ final class CloneableBehavior extends Behavior
                     $source::class . "::$name can't be cloned: its records must point at this record's primary key, without via().",
                 );
             }
-            // Soft-deleted records stay behind: the copy starts with what is visible.
-            $query = (clone $query)->notDeleted();
+            // find() leaves soft-deleted records behind: the copy starts with what is visible.
             $records = $query->multiple ? $query->all() : [$query->one()];
 
             foreach (array_values($records) as $index => $record) {

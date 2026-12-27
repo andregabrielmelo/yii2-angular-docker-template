@@ -171,12 +171,12 @@ final class PositionBehaviorTest extends Unit
     {
         [, $b, $c] = $this->steps('A', 'B', 'C', 'D');
 
-        $b->forceDelete();
+        $b->hardDelete();
         $this->assertOrder(['A', 'C', 'D']);
 
         $this->reload($c)->delete();
         $this->assertOrder(['A', 'D']);
-        $this->assertNull(TestStep::findOne($c->id)?->position);
+        $this->assertNull($this->reload($c)->position);
     }
 
     public function testARestoredRowRejoinsLast(): void
@@ -238,7 +238,7 @@ final class PositionBehaviorTest extends Unit
 
     private function reload(TestStep $step): TestStep
     {
-        return TestStep::findOne($step->id) ?? throw new RuntimeException("Step $step->id is gone.");
+        return TestStep::find()->withDeleted()->andWhere(['id' => $step->id])->one() ?? throw new RuntimeException("Step $step->id is gone.");
     }
 
     /**
