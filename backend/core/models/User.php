@@ -4,35 +4,40 @@ declare(strict_types=1);
 
 namespace app\core\models;
 
-use app\core\auth\AuthorizationServiceInterface;
-use app\core\auth\JwtIssuer;
-use app\core\auth\RefreshTokenService;
 use app\core\db\ActiveQuery;
 use app\core\db\ActiveRecord;
 use app\core\enums\Role;
 use app\core\enums\UserStatus;
-use app\core\web\CurrentUser;
-use Closure;
-use OpenApi\Spec as OAS;
+use Lcobucci\JWT\Token\RegisteredClaims;
+use Lcobucci\JWT\UnencryptedToken;
+use LogicException;
+use Override;
 use Yii;
 use yii\base\NotSupportedException;
 use yii\base\Security;
+use yii\caching\CacheInterface;
 use yii\di\Instance;
+use yii\filters\RateLimitInterface;
+use yii\rbac\ManagerInterface;
 use yii\web\IdentityInterface;
+use yii\web\User as WebUser;
 
 /**
- * A user account. Signs in with email and password; requests carry an access token (JWT) whose
- * `tv` claim must match token_version.
+ * A user account. Signs in with email and password; requests carry an access token (a JWT
+ * whose sub is the user's id, issued by UserService). Only active users are found by it, so a
+ * disabled or deleted user is refused on their next request.
  *
- * Setting $password (or disabling, or deleting the user) ends every session: token_version is
- * bumped, so access tokens stop working, and the refresh tokens are revoked.
+ * Roles are RBAC assignments (the authManager, a DbManager): `roles` reads and sets them, and
+ * `permissions` lists what they grant. A new user without roles gets Role::User.
+ *
+ * Signed-in requests are rate limited per user (Yii's RateLimiter): RATE_LIMIT requests per
+ * RATE_WINDOW seconds, the allowance kept in the cache.
  *
  * @property int $id
  * @property string $email
  * @property string $name
  * @property string $password_hash
  * @property string $status
- * @property int $token_version
  * @property string|null $email_verification_token
  * @property string|null $email_verification_expires_at
  * @property string|null $password_reset_token
@@ -44,29 +49,15 @@ use yii\web\IdentityInterface;
  * @property int|null $created_by
  * @property int|null $updated_by
  * @property string|null $deleted_at
+ * @property mixed $roles the role names (list<string>) when read; a list to assign when set
+ * @property-read list<string> $permissions
  */
-#[OAS\Schema(
-    description: 'A user account. `role` and `permissions` come with `?expand=role,permissions`.',
-    type: 'object',
-    properties: [
-        new OAS\Property(property: 'id', schema: new OAS\Schema(type: 'integer')),
-        new OAS\Property(property: 'email', schema: new OAS\Schema(type: 'string', format: 'email')),
-        new OAS\Property(property: 'name', schema: new OAS\Schema(type: 'string')),
-        new OAS\Property(property: 'status', schema: new OAS\Schema(type: 'string', enum: [UserStatus::class])),
-        new OAS\Property(property: 'last_login_at', schema: new OAS\Schema(type: ['string', 'null'], format: 'date-time')),
-        new OAS\Property(property: 'version', schema: new OAS\Schema(description: 'Send it back on update to catch conflicting changes (409).', type: 'integer')),
-        new OAS\Property(property: 'created_at', schema: new OAS\Schema(type: 'string', format: 'date-time')),
-        new OAS\Property(property: 'updated_at', schema: new OAS\Schema(type: 'string', format: 'date-time')),
-        new OAS\Property(property: 'created_by', schema: new OAS\Schema(type: ['integer', 'null'])),
-        new OAS\Property(property: 'updated_by', schema: new OAS\Schema(type: ['integer', 'null'])),
-        new OAS\Property(property: 'role', schema: new OAS\Schema(type: ['string', 'null'], enum: ['admin', 'user', null])),
-        new OAS\Property(property: 'permissions', schema: new OAS\Schema(type: 'array', items: new OAS\Schema\Items(type: 'string'))),
-    ],
-    required: ['id', 'email', 'name', 'status', 'last_login_at', 'version', 'created_at', 'updated_at', 'created_by', 'updated_by'],
-    component: 'User',
-)]
-class User extends ActiveRecord implements IdentityInterface
+class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
 {
+    /** Requests a signed-in user may make per RATE_WINDOW seconds, across every endpoint. */
+    public const int RATE_LIMIT = 300;
+    public const int RATE_WINDOW = 60;
+
     /** Someone signs up (/api/auth/register). */
     public const string SCENARIO_REGISTER = 'register';
     /** An admin creates or changes a user (UsersController). */
@@ -77,27 +68,34 @@ class User extends ActiveRecord implements IdentityInterface
 
     /** A new password, hashed on save. */
     public ?string $password = null;
-    /** A new role, assigned on save. */
-    public ?string $role = null;
 
-    private bool $endSessions = false;
+    /** Roles to assign on save, as the client sent them (validated by rules()). */
+    private mixed $newRoles = null;
 
     public static function tableName(): string
     {
         return '{{%user}}';
     }
 
+    /**
+     * @return array<string, array<string>>
+     */
+    #[Override]
     public function scenarios(): array
     {
         return [
             ...parent::scenarios(),
             self::SCENARIO_REGISTER => ['name', 'email', 'password'],
-            self::SCENARIO_ADMIN_CREATE => ['name', 'email', 'password', 'status', 'role'],
-            self::SCENARIO_ADMIN_UPDATE => ['name', 'email', 'password', 'status', 'role', 'version'],
+            self::SCENARIO_ADMIN_CREATE => ['name', 'email', 'password', 'status', 'roles'],
+            self::SCENARIO_ADMIN_UPDATE => ['name', 'email', 'password', 'status', 'roles', 'version'],
             self::SCENARIO_PROFILE => ['name', 'version'],
         ];
     }
 
+    /**
+     * @return list<array<int|string, mixed>>
+     */
+    #[Override]
     public function rules(): array
     {
         return [
@@ -111,12 +109,18 @@ class User extends ActiveRecord implements IdentityInterface
             [['password'], 'required', 'on' => [self::SCENARIO_REGISTER, self::SCENARIO_ADMIN_CREATE]],
             [['password'], 'string', 'min' => 8, 'max' => 72],
             [['status'], 'in', 'range' => UserStatus::values()],
-            [['role'], 'in', 'range' => Role::values()],
-            [['status', 'role'], 'validateNotOwnAccount', 'on' => self::SCENARIO_ADMIN_UPDATE],
+            // Roles only when the client sends them; at least one, each a Role.
+            [['roles'], 'required', 'when' => fn(): bool => $this->newRoles !== null],
+            [['roles'], 'each', 'rule' => ['in', 'range' => Role::values()], 'when' => fn(): bool => $this->newRoles !== null],
+            [['status', 'roles'], 'validateNotOwnAccount', 'on' => self::SCENARIO_ADMIN_UPDATE],
             [['version'], 'integer'],
         ];
     }
 
+    /**
+     * @return array<string, string>
+     */
+    #[Override]
     public function attributeLabels(): array
     {
         return [
@@ -124,7 +128,7 @@ class User extends ActiveRecord implements IdentityInterface
             'email' => Yii::t('app', 'Email'),
             'password' => Yii::t('app', 'Password'),
             'status' => Yii::t('app', 'Status'),
-            'role' => Yii::t('app', 'Role'),
+            'roles' => Yii::t('app', 'Roles'),
         ];
     }
 
@@ -133,23 +137,27 @@ class User extends ActiveRecord implements IdentityInterface
      */
     public function validateNotOwnAccount(string $attribute): void
     {
-        if ($this->getIsNewRecord() || (string) $this->id !== (string) CurrentUser::id()) {
+        if ($this->getIsNewRecord() || $this->id !== self::signedInId()) {
             return;
         }
         if ($attribute === 'status' && $this->status !== UserStatus::Active->value && $this->isAttributeChanged('status')) {
             $this->addError($attribute, Yii::t('app/error', 'You can\'t disable your own account.'));
         }
-        if ($attribute === 'role' && $this->role !== null && $this->role !== Role::Admin->value && $this->roleName() === Role::Admin->value) {
+        if ($attribute === 'roles' && is_array($this->newRoles) && !in_array(Role::Admin->value, $this->newRoles, true)
+            && in_array(Role::Admin->value, $this->assignedRoles(), true)) {
             $this->addError($attribute, Yii::t('app/error', 'You can\'t remove your own admin role.'));
         }
     }
 
+    /**
+     * @return array<int|string, string|callable>
+     */
+    #[Override]
     public function fields(): array
     {
         $fields = parent::fields();
         unset(
             $fields['password_hash'],
-            $fields['token_version'],
             $fields['email_verification_token'],
             $fields['email_verification_expires_at'],
             $fields['password_reset_token'],
@@ -161,19 +169,49 @@ class User extends ActiveRecord implements IdentityInterface
     }
 
     /**
-     * @return array<string, Closure>
+     * @return list<string>
      */
+    #[Override]
     public function extraFields(): array
     {
-        return [
-            'role' => $this->roleName(...),
-            'permissions' => $this->permissionNames(...),
-        ];
+        return ['roles', 'permissions'];
+    }
+
+    /**
+     * The roles to assign, while a change is pending; otherwise the assigned ones, in the
+     * order the Role enum declares them.
+     */
+    public function getRoles(): mixed
+    {
+        return $this->newRoles ?? $this->assignedRoles();
+    }
+
+    public function setRoles(mixed $roles): void
+    {
+        // Duplicates are dropped; anything else is left for rules() to reject.
+        $this->newRoles = is_array($roles) ? array_values(array_unique($roles)) : $roles;
+    }
+
+    /**
+     * Every permission the user's roles grant, sorted: what the frontend shows and hides
+     * things by.
+     *
+     * @return list<string>
+     */
+    public function getPermissions(): array
+    {
+        if ($this->getIsNewRecord()) {
+            return [];
+        }
+        $names = array_map(strval(...), array_keys(self::authManager()->getPermissionsByUser($this->id)));
+        sort($names);
+
+        return $names;
     }
 
     public function isActive(): bool
     {
-        return $this->status === UserStatus::Active->value;
+        return $this->status === UserStatus::Active->value && $this->deleted_at === null;
     }
 
     public function validatePassword(string $password): bool
@@ -181,30 +219,7 @@ class User extends ActiveRecord implements IdentityInterface
         return self::security()->validatePassword($password, $this->password_hash);
     }
 
-    /**
-     * The name of the user's role, if any.
-     */
-    public function roleName(): ?string
-    {
-        if ($this->getIsNewRecord()) {
-            return null;
-        }
-        return self::authorization()->roleOf($this->id)?->value;
-    }
-
-    /**
-     * Every permission the user has, sorted: what the frontend shows and hides things by.
-     *
-     * @return list<string>
-     */
-    public function permissionNames(): array
-    {
-        if ($this->getIsNewRecord()) {
-            return [];
-        }
-        return self::authorization()->permissionsOf($this->id);
-    }
-
+    #[Override]
     public function beforeSave($insert): bool
     {
         if (!parent::beforeSave($insert)) {
@@ -212,13 +227,6 @@ class User extends ActiveRecord implements IdentityInterface
         }
         if ($this->password !== null && $this->password !== '') {
             $this->password_hash = self::security()->generatePasswordHash($this->password);
-            $this->endSessions = !$insert;
-        }
-        if (!$insert && $this->status !== UserStatus::Active->value && $this->isAttributeChanged('status')) {
-            $this->endSessions = true;
-        }
-        if (!$insert && $this->deleted_at !== null && $this->isAttributeChanged('deleted_at')) {
-            $this->endSessions = true;
         }
 
         return true;
@@ -227,29 +235,17 @@ class User extends ActiveRecord implements IdentityInterface
     /**
      * @param array<string, mixed> $changedAttributes
      */
+    #[Override]
     public function afterSave($insert, $changedAttributes): void
     {
         parent::afterSave($insert, $changedAttributes);
         $this->password = null;
-        if ($this->role !== null) {
-            self::authorization()->assignRole($this->id, Role::from($this->role));
+        if (is_array($this->newRoles)) {
+            $this->assignRoles(array_values(array_map(strval(...), $this->newRoles)));
         } elseif ($insert) {
-            self::authorization()->assignRole($this->id, Role::User);
+            $this->assignRoles([Role::User->value]);
         }
-        if ($this->endSessions) {
-            $this->endSessions = false;
-            $this->endAllSessions();
-        }
-    }
-
-    /**
-     * Signs the user out everywhere: access tokens stop working on their next request, refresh
-     * tokens are revoked.
-     */
-    public function endAllSessions(): void
-    {
-        $this->updateCounters(['token_version' => 1]);
-        Instance::ensure('refreshTokens', RefreshTokenService::class)->revokeAllForUser($this->id);
+        $this->newRoles = null;
     }
 
     /**
@@ -265,23 +261,30 @@ class User extends ActiveRecord implements IdentityInterface
         return static::find()->notDeleted()->andWhere(['email' => mb_strtolower(trim($email))])->one();
     }
 
+    /**
+     * An active user, by id: who a token may belong to.
+     */
     public static function findIdentity($id): ?static
     {
         return static::findActive()->andWhere(['id' => $id])->one();
     }
 
     /**
-     * The user an access token belongs to, if the token is valid, the user active, and the
-     * token issued since the user's last sign-out-everywhere.
+     * The active user a verified access token belongs to (its sub claim).
+     *
+     * Takes the token JwtHttpBearerAuth verified, never the raw string: a string, or anything
+     * else, finds no one.
+     *
+     * @param UnencryptedToken|mixed $token
      */
     public static function findIdentityByAccessToken($token, $type = null): ?static
     {
-        $claims = is_string($token) ? Instance::ensure('jwt', JwtIssuer::class)->parse($token) : null;
-        if ($claims === null || !ctype_digit($claims->userId)) {
+        if (!$token instanceof UnencryptedToken) {
             return null;
         }
+        $id = $token->claims()->get(RegisteredClaims::SUBJECT);
 
-        return static::findActive()->andWhere(['id' => (int) $claims->userId, 'token_version' => $claims->tokenVersion])->one();
+        return is_string($id) && ctype_digit($id) ? static::findIdentity((int) $id) : null;
     }
 
     public function getId(): int
@@ -289,26 +292,115 @@ class User extends ActiveRecord implements IdentityInterface
         return $this->id;
     }
 
+    /**
+     * @throws NotSupportedException
+     */
     public function getAuthKey(): never
     {
         throw new NotSupportedException('Sessions and cookie logins are not used: requests carry an access token.');
     }
 
+    /**
+     * @throws NotSupportedException
+     */
     public function validateAuthKey($authKey): never
     {
         throw new NotSupportedException('Sessions and cookie logins are not used: requests carry an access token.');
     }
 
     /**
-     * An ActiveRecord can't take constructor injection, so the model asks the container.
+     * @return array{int, int}
      */
-    private static function authorization(): AuthorizationServiceInterface
+    public function getRateLimit($request, $action): array
     {
-        return Yii::$container->get(AuthorizationServiceInterface::class);
+        return [self::RATE_LIMIT, self::RATE_WINDOW];
+    }
+
+    /**
+     * @return array{int, int}
+     */
+    public function loadAllowance($request, $action): array
+    {
+        $allowance = self::cache()->get($this->rateLimitKey());
+
+        return is_array($allowance) && count($allowance) === 2 && is_int($allowance[0]) && is_int($allowance[1])
+            ? [$allowance[0], $allowance[1]]
+            : [self::RATE_LIMIT, time()];
+    }
+
+    /**
+     * @param int $allowance
+     * @param int $timestamp
+     */
+    public function saveAllowance($request, $action, $allowance, $timestamp): void
+    {
+        self::cache()->set($this->rateLimitKey(), [$allowance, $timestamp], self::RATE_WINDOW);
+    }
+
+    /**
+     * The assigned roles, in the order the Role enum declares them.
+     *
+     * @return list<string>
+     */
+    private function assignedRoles(): array
+    {
+        if ($this->getIsNewRecord()) {
+            return [];
+        }
+        $assigned = self::authManager()->getRolesByUser($this->id);
+
+        return array_values(array_filter(Role::values(), static fn(string $name): bool => isset($assigned[$name])));
+    }
+
+    /**
+     * Makes the user's roles exactly $names: assigns the missing ones, revokes the others.
+     *
+     * @param list<string> $names
+     */
+    private function assignRoles(array $names): void
+    {
+        $manager = self::authManager();
+        $current = $manager->getRolesByUser($this->id);
+        foreach (array_diff_key($current, array_flip($names)) as $role) {
+            $manager->revoke($role, $this->id);
+        }
+        foreach (array_diff($names, array_keys($current)) as $name) {
+            $role = $manager->getRole($name) ?? throw new LogicException("Role $name doesn't exist: run ./yii rbac/sync.");
+            $manager->assign($role, $this->id);
+        }
+    }
+
+    /**
+     * @return array{class-string, string, int}
+     */
+    private function rateLimitKey(): array
+    {
+        return [self::class, 'rate-limit', $this->id];
+    }
+
+    /**
+     * Who is signed in, when there is a web user (null in the console and for guests).
+     */
+    private static function signedInId(): ?int
+    {
+        $user = Yii::$app?->get('user', false);
+        $id = $user instanceof WebUser ? $user->getId() : null;
+
+        return is_numeric($id) ? (int) $id : null;
+    }
+
+    private static function authManager(): ManagerInterface
+    {
+        return Instance::ensure('authManager', ManagerInterface::class);
     }
 
     private static function security(): Security
     {
         return Instance::ensure('security', Security::class);
+    }
+
+    private static function cache(): CacheInterface
+    {
+        return Instance::ensure('cache', CacheInterface::class);
     }
 }

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace app\modules\users\searches;
+namespace app\modules\v1\users\searches;
 
 use app\core\base\SearchModel;
 use app\core\db\ActiveQuery;
@@ -12,14 +12,14 @@ use app\core\models\User;
 use yii\db\Query;
 
 /**
- * The users list: `q` searches name and email; filters `status` and `role`.
+ * The users list: `q` searches name and email; filters `status`, and `role` (users who have that role, among others).
  *
  * @extends SearchModel<User>
  */
 final class UserSearch extends SearchModel
 {
-    public mixed $status = null;
-    public mixed $role = null;
+    public UserStatus|null $status = null;
+    public Role|null $role = null;
 
     public function modelClass(): string
     {

@@ -9,11 +9,9 @@ $config = [
     'id' => 'app-console',
     'basePath' => dirname(__DIR__),
     'controllerNamespace' => 'app\commands',
-    'bootstrap' => ['log'],
     'controllerMap' => [
         'migrate' => [
             'class' => MigrateController::class,
-            // Namespaced migrations only: ./yii migrate/create 'app\migrations\CreatePostTable'.
             // migrationPath must be null, or the files in @app/migrations are found a second
             // time as migrations without a namespace (Yii matches their names case-insensitively).
             'migrationPath' => null,
@@ -36,6 +34,8 @@ if (YII_ENV_TEST) {
     // The tables the tests' own models use (tests/Support/Migrations).
     $config['aliases']['@tests'] = __DIR__ . '/../tests';
     $config['controllerMap']['migrate']['migrationNamespaces'][] = 'tests\\Support\\Migrations';
+}
+
 if (YII_ENV_DEV) {
     // ./yii ide-helper writes _ide_helper.php: @property types of the components, for the IDE.
     // A dev package, so production (no dev packages) never loads it.
@@ -47,8 +47,6 @@ if (YII_ENV_DEV) {
             'config/console.php',
         ],
     ];
-}
-
 }
 
 return $config;

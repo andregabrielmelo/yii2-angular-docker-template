@@ -12,14 +12,10 @@ use yii\rest\UrlRule;
 return [
     'GET,HEAD api/health-check' => 'site/health-check',
 
-    // The API reference (Scalar) and its OpenAPI description: app\controllers\DocsController.
-    'GET,HEAD api/docs' => 'docs/index',
-    'GET,HEAD api/docs/openapi.json' => 'docs/spec',
+    'POST api/auth/<action:(register|confirm-email|resend-confirmation|login|refresh|logout|forgot-password|reset-password|change-password)>' => 'v1/auth/<action>',
 
-    'POST api/auth/<action:(register|confirm-email|resend-confirmation|login|refresh|logout|forgot-password|reset-password|change-password)>' => 'auth/auth/<action>',
-
-    'GET,HEAD api/users/me' => 'users/me/view',
-    'PATCH api/users/me' => 'users/me/update',
+    'GET,HEAD api/users/me' => 'v1/me/view',
+    'PATCH api/users/me' => 'v1/me/update',
     // GET/POST /api/users, GET/PUT/PATCH/DELETE /api/users/{id}, OPTIONS on both.
-    ['class' => UrlRule::class, 'prefix' => 'api', 'pluralize' => false, 'controller' => ['users' => 'users/users']],
+    ['class' => UrlRule::class, 'prefix' => 'api', 'pluralize' => false, 'controller' => ['users' => 'v1/users']],
 ];
