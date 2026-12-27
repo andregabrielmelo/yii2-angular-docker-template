@@ -94,7 +94,7 @@ After changing an endpoint, also update the frontend types that mirror it. Then 
 How AI assistants work here, on top of the rules above ([ADR 016](docs/adr/016-rules-for-coding-agents.md)). Claude Code gets this file through `CLAUDE.md` and short path-scoped rules from `.claude/rules/`; Copilot, Cursor and Codex read it directly or through a pointer.
 
 - Follow this repository over your defaults: copy the `users` feature and `backend/core`, not code from memory.
-- Check that a method, option or package exists (`backend/vendor`, `frontend/node_modules`) before using it. Add a dependency only when the user agrees or an ADR calls for it.
+- Check the official docs in [`docs/references.md`](docs/references.md) (the Yii 2 guide and API, the PHP manual, Angular, Spartan...), not memory, and check that a method, option or package exists in the installed version (`backend/vendor`, `frontend/node_modules`) before using it. Add a dependency only when the user agrees or an ADR calls for it.
 - Fix the code, not the checks: never lower PHPStan, add a baseline or `ignoreErrors`, disable a fixer, Rector or ESLint rule, or skip a test to get green. An inline ignore needs its identifier and a reason, and goes in your summary.
 - Regenerate generated files (lock files); never edit them.
 - Stay in scope: no drive-by refactors, reformatting or upgrades. If the task or an ADR is unclear, ask or state your assumption.

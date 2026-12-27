@@ -56,7 +56,7 @@ docker compose down --volumes
 
 ## Documentation
 
-[docs/](docs/README.md) indexes everything: getting started, the feature guide, the architecture decisions, the rules the code follows ([AGENTS.md](AGENTS.md)), and each side's README.
+[docs/](docs/README.md) indexes everything: getting started, the feature guide, the architecture decisions, the rules the code follows ([AGENTS.md](AGENTS.md)), each side's README, and [the stack](docs/references.md) with the version of each part and its official docs.
 
 ## Contributing
 

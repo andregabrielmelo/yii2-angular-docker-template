@@ -1,6 +1,6 @@
 # Frontend
 
-The Angular app: Angular 22 (standalone components, signals, Signal Forms), Tailwind 4 with [Spartan](https://www.spartan.ng) components, Vitest. It runs in Docker Compose with the rest of the stack (`docker compose up -d` at the repository root) at <http://localhost:4200>.
+The Angular app: Angular 22 (standalone components, signals, Signal Forms), Tailwind 4 with [Spartan](https://www.spartan.ng) components, Vitest. It runs in Docker Compose with the rest of the stack (`docker compose up -d` at the repository root) at <http://localhost:4200>. Each part's version and docs are in [Stack and references](../docs/references.md#frontend).
 
 ## Commands
 
