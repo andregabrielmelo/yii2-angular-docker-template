@@ -27,5 +27,8 @@ container=$(docker compose ps -q api 2>/dev/null)
 mounted=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/app"}}{{.Source}}{{end}}{{end}}' "$container" 2>/dev/null)
 [ "$mounted" = "$root/backend" ] || exit 0
 
-docker compose exec -T api vendor/bin/php-cs-fixer fix --quiet --path-mode=intersection "${file#"$root"/backend/}" >/dev/null 2>&1
+# Twice: the import rules settle over two runs (backend/.php-cs-fixer.dist.php).
+for _ in 1 2; do
+    docker compose exec -T api vendor/bin/php-cs-fixer fix --quiet --path-mode=intersection "${file#"$root"/backend/}" >/dev/null 2>&1
+done
 exit 0

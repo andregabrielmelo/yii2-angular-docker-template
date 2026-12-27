@@ -54,7 +54,10 @@
     },
     "scripts": {
         "cs": "php-cs-fixer fix --dry-run --diff",
-        "cs:fix": "php-cs-fixer fix",
+        "cs:fix": [
+            "php-cs-fixer fix",
+            "php-cs-fixer fix --quiet"
+        ],
         "phpstan": "phpstan analyse --memory-limit=1G",
         "rector": "rector process --dry-run",
         "rector:fix": "rector process",
@@ -77,6 +80,7 @@
         }
     ],
     "scripts-descriptions": {
+        "cs:fix": "PHP-CS-Fixer, twice: the import rules settle over two runs (.php-cs-fixer.dist.php).",
         "test": "Migrates the test database (tests/bin/yii), syncs its RBAC tables, then runs PHPUnit."
     }
 }
