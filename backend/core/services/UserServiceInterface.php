@@ -8,6 +8,7 @@ use app\core\exceptions\EmailNotConfirmedException;
 use app\core\exceptions\ValidationException;
 use app\core\models\User;
 use Random\RandomException;
+use SensitiveParameter;
 use yii\web\BadRequestHttpException;
 use yii\web\ForbiddenHttpException;
 use yii\web\UnauthorizedHttpException;
@@ -36,14 +37,14 @@ interface UserServiceInterface
      *
      * @throws ValidationException
      */
-    public function register(string $name, string $email, string $password): User;
+    public function register(string $name, string $email, #[SensitiveParameter] string $password): User;
 
     /**
      * Activates the user a confirmation link was sent to.
      *
      * @throws BadRequestHttpException the link is invalid or expired
      */
-    public function confirmEmail(string $token): User;
+    public function confirmEmail(#[SensitiveParameter] string $token): User;
 
     /**
      * Sends a new confirmation link, if the address belongs to a user who hasn't confirmed yet.
@@ -58,7 +59,7 @@ interface UserServiceInterface
      * @throws EmailNotConfirmedException
      * @throws ForbiddenHttpException the account is disabled
      */
-    public function authenticate(string $email, string $password): User;
+    public function authenticate(string $email, #[SensitiveParameter] string $password): User;
 
     /**
      * Emails a password reset link, if the address belongs to a user who can sign in. Says
@@ -73,7 +74,7 @@ interface UserServiceInterface
      * @throws BadRequestHttpException the link is invalid or expired
      * @throws ValidationException
      */
-    public function resetPassword(string $token, string $password): User;
+    public function resetPassword(#[SensitiveParameter] string $token, #[SensitiveParameter] string $password): User;
 
     /**
      * Changes the password of a signed-in user, after checking the current one. Tokens already
@@ -81,5 +82,5 @@ interface UserServiceInterface
      *
      * @throws ValidationException
      */
-    public function changePassword(User $user, string $currentPassword, string $password): void;
+    public function changePassword(User $user, #[SensitiveParameter] string $currentPassword, #[SensitiveParameter] string $password): void;
 }

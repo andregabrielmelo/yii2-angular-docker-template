@@ -12,6 +12,7 @@ use app\core\exceptions\ValidationException;
 use app\core\models\User;
 use DateTimeImmutable;
 use Override;
+use SensitiveParameter;
 use Yii;
 use yii\base\Security;
 use yii\mail\MailerInterface;
@@ -56,7 +57,7 @@ final readonly class UserService implements UserServiceInterface
     }
 
     #[Override]
-    public function register(string $name, string $email, string $password): User
+    public function register(string $name, string $email, #[SensitiveParameter] string $password): User
     {
         $user = new User(['scenario' => User::SCENARIO_REGISTER]);
         $user->setAttributes(['name' => $name, 'email' => $email, 'password' => $password]);
@@ -85,7 +86,7 @@ final readonly class UserService implements UserServiceInterface
         return new DateTimeImmutable("+$plusSeconds seconds")->format(DATE_ATOM);
     }
 
-    private function sendConfirmation(User $user, string $token): void
+    private function sendConfirmation(User $user, #[SensitiveParameter] string $token): void
     {
         $this->send($user, 'confirm-email', Yii::t('app', 'Confirm your email address'), [
             'url' => $this->appUrl . '/auth/confirm-email#token=' . urlencode($token),
@@ -109,7 +110,7 @@ final readonly class UserService implements UserServiceInterface
     }
 
     #[Override]
-    public function confirmEmail(string $token): User
+    public function confirmEmail(#[SensitiveParameter] string $token): User
     {
         $user = User::find()->notDeleted()->andWhere([
             'email_verification_token' => OpaqueToken::hash($token),
@@ -139,7 +140,7 @@ final readonly class UserService implements UserServiceInterface
     }
 
     #[Override]
-    public function authenticate(string $email, string $password): User
+    public function authenticate(string $email, #[SensitiveParameter] string $password): User
     {
         $user = User::findByEmail($email);
         if (!$user instanceof User) {
@@ -181,7 +182,7 @@ final readonly class UserService implements UserServiceInterface
     }
 
     #[Override]
-    public function resetPassword(string $token, string $password): User
+    public function resetPassword(#[SensitiveParameter] string $token, #[SensitiveParameter] string $password): User
     {
         $user = User::find()->notDeleted()
             ->andWhere(['password_reset_token' => OpaqueToken::hash($token)])
@@ -207,7 +208,7 @@ final readonly class UserService implements UserServiceInterface
     }
 
     #[Override]
-    public function changePassword(User $user, string $currentPassword, string $password): void
+    public function changePassword(User $user, #[SensitiveParameter] string $currentPassword, #[SensitiveParameter] string $password): void
     {
         if (!$user->validatePassword($currentPassword)) {
             throw new ValidationException(['current_password' => [Yii::t('app/error', 'The current password is incorrect.')]]);

@@ -17,6 +17,7 @@ use Lcobucci\JWT\Validation\Constraint\SignedWith;
 use Lcobucci\JWT\Validation\Constraint\StrictValidAt;
 use Psr\Clock\ClockInterface;
 use Random\RandomException;
+use SensitiveParameter;
 use yii\base\Component;
 use yii\base\InvalidConfigException;
 
@@ -120,7 +121,7 @@ final class Jwt extends Component
      * valid now (within the leeway); null otherwise. Never throws for a bad token: tokens come
      * from clients, and a bad one is a 401, not a server error.
      */
-    public function loadToken(string $jwt): ?UnencryptedToken
+    public function loadToken(#[SensitiveParameter] string $jwt): ?UnencryptedToken
     {
         if ($jwt === '') {
             return null;

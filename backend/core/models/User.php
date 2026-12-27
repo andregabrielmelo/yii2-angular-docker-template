@@ -12,6 +12,7 @@ use Lcobucci\JWT\Token\RegisteredClaims;
 use Lcobucci\JWT\UnencryptedToken;
 use LogicException;
 use Override;
+use SensitiveParameter;
 use Yii;
 use yii\base\NotSupportedException;
 use yii\base\Security;
@@ -214,7 +215,7 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
         return $this->status === UserStatus::Active->value && $this->deleted_at === null;
     }
 
-    public function validatePassword(string $password): bool
+    public function validatePassword(#[SensitiveParameter] string $password): bool
     {
         return self::security()->validatePassword($password, $this->password_hash);
     }
@@ -277,7 +278,7 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
      *
      * @param UnencryptedToken|mixed $token
      */
-    public static function findIdentityByAccessToken($token, $type = null): ?static
+    public static function findIdentityByAccessToken(#[SensitiveParameter] $token, $type = null): ?static
     {
         if (!$token instanceof UnencryptedToken) {
             return null;
