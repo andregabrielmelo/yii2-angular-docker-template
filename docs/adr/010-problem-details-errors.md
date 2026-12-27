@@ -1,6 +1,6 @@
 # 010. Errors as RFC 9457 problem details; a code of its own only when a client needs one
 
-Status: Accepted (2026-12-26)
+Status: Superseded by [017](017-yii-error-format.md) (2026-12-27)
 
 ## Context
 

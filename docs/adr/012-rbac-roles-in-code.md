@@ -10,7 +10,7 @@ The API needs to know who may read or change each resource. The roles and permis
 
 - **Roles and permissions are defined in code**, as the `Role` and `Permission` enums in `app\core\enums`. Permissions are named `<resource>:<action>` (`users:read`); a role is a set of permissions, `Role::permissions()`.
 - **The manager is Yii's `yii\rbac\DbManager`**, its tables from a migration. **`./yii rbac/sync`** writes the enums to the item tables, removing what they no longer have. It is safe to repeat, and runs on every start of the development `api` container, in the production `migrate` job, and before the tests.
-- **A user has one or more roles**, assignments in `auth_assignment`, and the permissions of all of them. `User`'s `roles` (validated by its rules, assigned in `afterSave()`; a new user without roles gets `user`) and `permissions` read and write them through the `authManager`. Saving a user is transactional.
+- **A user has one or more roles**, assignments in `auth_assignment`, and the permissions of all of them. `UserService` sets them (`register()`, `createUser()`, `updateUser()`: validated with the user's other fields, saved with the user in one transaction; a new user without roles gets `user`), and `User`'s read-only `roles` and `permissions` read them from the `authManager`.
 - **Access is checked by permission, never by role**, with Yii's `AccessControl` (`'permissions' => ['users:read']`). `ActiveController` builds its rules from `$resource` and `permissionActions()` (`read` for index and view, `write` for the rest); without a `$resource` every action but `options` is forbidden. `checkAccess()` is for rules about one record (an admin can't delete their own account).
 
 ## Consequences

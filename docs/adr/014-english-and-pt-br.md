@@ -12,5 +12,5 @@ English is the source language; pt-BR is the translation, in `core/messages/pt-B
 
 ## Consequences
 
-- Clients decide on status and `code`, never on the message ([010](010-problem-details-errors.md)).
+- Clients decide on status and `code`, never on the message ([017](017-yii-error-format.md)).
 - Adding a language is a folder of translations and an entry in `params['languages']`.

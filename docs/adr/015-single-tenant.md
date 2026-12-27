@@ -8,9 +8,9 @@ One of the template's sources scopes every query to the request's company. Most 
 
 ## Decision
 
-The template is single-tenant. `ActiveRecord::find()` (which already starts every list, single item and relation with `ActiveQuery::notDeleted()`) and `SearchModel` are where a tenant filter would plug in, so adding tenancy later changes those places rather than every feature.
+The template is single-tenant. `ActiveRecord::find()` and `SearchModel` are where a tenant filter would plug in, so adding tenancy later changes those places rather than every feature.
 
 ## Consequences
 
 - No `company_id` columns or tenant checks to carry around.
-- A project that needs tenancy adds the column, a tenant scope in `ActiveQuery` applied in `find()` next to `notDeleted()`, and the user's tenant.
+- A project that needs tenancy adds the column, a tenant scope in `ActiveQuery` applied in `find()` (unlike `notDeleted()`, which is opt-in: [020](020-opt-in-soft-delete-scopes.md)), and the user's tenant.
