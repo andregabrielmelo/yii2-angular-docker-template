@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace app\migrations;
 
-use app\core\behaviors\AuditLogBehavior;
 use app\core\db\Migration;
+use app\core\models\AuditLog;
 
 /**
- * The audit log written by AuditLogBehavior: one row per change of an audited model.
+ * The audit log (AuditLog), written by AuditLogBehavior: one row per change of an audited model.
  */
 final class M261214130000CreateAuditLogTable extends Migration
 {
     public function safeUp(): void
     {
-        $this->createTable(AuditLogBehavior::TABLE, [
+        $this->createTable(AuditLog::tableName(), [
             'id' => $this->bigPrimaryKey(),
             'action' => $this->string(16)->notNull(),
             'table_name' => $this->string(128)->notNull(),
@@ -25,13 +25,13 @@ final class M261214130000CreateAuditLogTable extends Migration
             'request_id' => $this->string(128),
             'created_at' => $this->timestamptz()->notNull()->defaultExpression('now()'),
         ]);
-        $this->createIndex('audit_log_record_idx', AuditLogBehavior::TABLE, ['table_name', 'record_id']);
-        $this->createIndex('audit_log_user_idx', AuditLogBehavior::TABLE, ['user_id']);
-        $this->createIndex('audit_log_created_at_idx', AuditLogBehavior::TABLE, ['created_at']);
+        $this->createIndex('audit_log_record_idx', AuditLog::tableName(), ['table_name', 'record_id']);
+        $this->createIndex('audit_log_user_idx', AuditLog::tableName(), ['user_id']);
+        $this->createIndex('audit_log_created_at_idx', AuditLog::tableName(), ['created_at']);
     }
 
     public function safeDown(): void
     {
-        $this->dropTable(AuditLogBehavior::TABLE);
+        $this->dropTable(AuditLog::tableName());
     }
 }

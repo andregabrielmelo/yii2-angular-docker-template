@@ -11,6 +11,8 @@ namespace app\core\enums;
  */
 enum Permission: string
 {
+    use Values;
+
     case UsersRead = 'users:read';
     case UsersWrite = 'users:write';
 

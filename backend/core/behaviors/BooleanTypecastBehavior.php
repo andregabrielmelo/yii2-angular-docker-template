@@ -16,10 +16,6 @@ final class BooleanTypecastBehavior extends AttributeTypecastBehavior
 {
     #[Override]
     public $typecastAfterFind = true;
-    #[Override]
-    public $typecastAfterValidate = true;
-    #[Override]
-    public $typecastBeforeSave = false;
 
     /**
      * @return array<string, string>
@@ -27,9 +23,9 @@ final class BooleanTypecastBehavior extends AttributeTypecastBehavior
     protected function detectAttributeTypes(): array
     {
         $types = [];
-        foreach ($this->owner?->getValidators() ?? [] as $validator) {
+        foreach ($this->owner->validators as $validator) {
             if ($validator instanceof BooleanValidator) {
-                $types += array_fill_keys($validator->getAttributeNames(), self::TYPE_BOOLEAN);
+                $types += array_fill_keys($validator->attributeNames, self::TYPE_BOOLEAN);
             }
         }
 
