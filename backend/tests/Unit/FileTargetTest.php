@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace tests\Unit;
 
 use app\core\log\FileTarget;
-use Codeception\Test\Unit;
+use tests\Support\TestCase;
 use Yii;
 
-final class FileTargetTest extends Unit
+final class FileTargetTest extends TestCase
 {
     public function testResolvesTheAlias(): void
     {

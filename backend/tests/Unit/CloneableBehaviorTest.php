@@ -6,20 +6,17 @@ namespace tests\Unit;
 
 use app\core\behaviors\CloneableBehavior;
 use app\core\exceptions\ValidationException;
-use Codeception\Test\Unit;
 use tests\Support\App\TestDetail;
 use tests\Support\App\TestItem;
 use tests\Support\App\TestNote;
 use tests\Support\App\TestStep;
 use tests\Support\App\TestTag;
-use tests\Support\UnitTester;
+use tests\Support\TestCase;
 use yii\base\InvalidConfigException;
 use yii\base\ModelEvent;
 
-final class CloneableBehaviorTest extends Unit
+final class CloneableBehaviorTest extends TestCase
 {
-    protected UnitTester $tester;
-
     public function testItCopiesTheColumnsButNotTheOnesTheBaseRecordFills(): void
     {
         $item = new TestItem(['name' => 'Checklist', 'active' => false, 'secret_token' => 'abc']);
@@ -54,7 +51,7 @@ final class CloneableBehaviorTest extends Unit
         $this->assertSame(['a', 'b'], array_column(TestNote::find()->where(['step_id' => $steps[1]->id])->orderBy('id')->asArray()->all(), 'body'));
 
         // The original is untouched, the soft-deleted step stayed behind.
-        $this->assertSame(3, (int) TestStep::find()->withDeleted()->where(['item_id' => $item->id])->count());
+        $this->assertSame(3, (int) TestStep::find()->where(['item_id' => $item->id])->count());
         $this->assertSame(2, (int) TestStep::find()->where(['item_id' => $copy->id])->count());
     }
 

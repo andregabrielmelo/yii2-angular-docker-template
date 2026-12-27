@@ -29,8 +29,6 @@ parameters:
         analyse:
             - runtime
             - web/assets
-            - tests/_output
-            - tests/Support/_generated
 
     bootstrapFiles:
         - phpstan-bootstrap.php

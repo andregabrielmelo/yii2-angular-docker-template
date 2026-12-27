@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace tests\Unit;
 
-use Codeception\Test\Unit;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
+use tests\Support\TestCase;
 
 /**
  * Every message the code translates (Yii::t('app', ...) and Yii::t('app/error', ...)) has its
  * pt-BR translation, and no translation is left over.
  */
-final class MessagesTest extends Unit
+final class MessagesTest extends TestCase
 {
     private const array FILES = ['app' => 'app.php', 'app/error' => 'error.php'];
 

@@ -3,12 +3,13 @@
 declare(strict_types=1);
 
 /*
- * The application the Unit and Functional suites run: config/test.php, plus test-only endpoints
- * (tests/Support/App).
+ * The application the tests run (tests/Support/TestCase): config/test.php, plus test-only
+ * endpoints (tests/Support/App) and a mailer that keeps what it sends (TestMailer).
  */
 
 use tests\Support\App\TestErrorsController;
 use tests\Support\App\TestItemsController;
+use tests\Support\TestMailer;
 use yii\helpers\ArrayHelper;
 use yii\rest\UrlRule;
 
@@ -20,6 +21,9 @@ return ArrayHelper::merge(
             'test-errors' => TestErrorsController::class,
         ],
         'components' => [
+            'mailer' => [
+                'class' => TestMailer::class,
+            ],
             'urlManager' => [
                 'rules' => [
                     [

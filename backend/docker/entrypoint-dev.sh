@@ -1,7 +1,7 @@
 #!/bin/sh
 # Development entrypoint. Starting the API (the default `php-fpm` command) first installs the
 # dependencies when vendor/ is missing, applies pending migrations and syncs the roles and
-# permissions, so `docker compose up` works on a fresh clone. Any other command (composer, ./yii, codecept) runs as given.
+# permissions, so `docker compose up` works on a fresh clone. Any other command (composer, ./yii, phpunit) runs as given.
 set -eu
 
 if [ "${1:-}" = "php-fpm" ]; then

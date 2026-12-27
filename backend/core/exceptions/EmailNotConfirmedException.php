@@ -8,18 +8,14 @@ use Throwable;
 use yii\web\ForbiddenHttpException;
 
 /**
- * Signing in before confirming the email address: a 403 whose code is email_not_confirmed, so
- * the client can tell it from a disabled account (also a 403) and offer to send the link again.
+ * Signing in before confirming the email address: a 403 whose code is
+ * ErrorCode::EmailNotConfirmed, so the client can tell it from a disabled account (also a 403)
+ * and offer to send the link again.
  */
-final class EmailNotConfirmedException extends ForbiddenHttpException implements HasErrorCode
+final class EmailNotConfirmedException extends ForbiddenHttpException
 {
     public function __construct(?string $message = null, ?Throwable $previous = null)
     {
-        parent::__construct($message ?? ErrorCode::EmailNotConfirmed->message(), 0, $previous);
-    }
-
-    public function getErrorCode(): ErrorCode
-    {
-        return ErrorCode::EmailNotConfirmed;
+        parent::__construct($message ?? ErrorCode::EmailNotConfirmed->message(), ErrorCode::EmailNotConfirmed->value, $previous);
     }
 }

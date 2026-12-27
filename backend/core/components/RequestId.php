@@ -10,9 +10,12 @@ use yii\base\Component;
 use yii\web\Request;
 
 /**
- * The id that ties together a request's log lines and its response (the X-Request-ID header,
- * the `requestId` of a problem). An id sent by the client or a proxy is kept when it looks like
- * one, so a request can be followed across services; otherwise one is generated.
+ * The id that ties together a request's log lines, its audit rows and its response (the
+ * X-Request-ID header). An id sent by the client or a proxy is kept when it looks like one, so a
+ * request can be followed across services; otherwise one is generated.
+ *
+ * Read it as `Yii::$app->requestId->id`. Component's magic getter calls getId() on every read, so
+ * getId() keeps the id it found or made: one request, one id.
  *
  * @property-read string $id
  */

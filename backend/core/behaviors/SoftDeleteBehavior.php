@@ -19,8 +19,8 @@ use yii\db\AfterSaveEvent;
  * Soft delete: instead of removing a row, delete() sets some of its columns ("deleted" values),
  * and restore() sets them back. ActiveRecord attaches it to every model as SoftDeleteBehavior::NAME,
  * with `deleted_at` set to the current time; a model whose table has no such column unsets it or
- * replaces it. ActiveQuery's scopes (notDeleted(), deleted(), withDeleted()) select rows by the
- * values the behavior is configured with.
+ * replaces it. Which rows count as deleted is the model's: ActiveRecord::notDeletedCondition() and
+ * deletedCondition(), which ActiveQuery's notDeleted() and deleted() add.
  *
  * Each change raises a before event (cancellable through ModelEvent::$isValid) and an after event
  * (an AfterSaveEvent with the changed attributes), which the audit log and PositionBehavior use.
@@ -29,7 +29,7 @@ use yii\db\AfterSaveEvent;
  * optimistic lock change with it, and a stale version throws.
  *
  * Another column, replacing ActiveRecord's after `...parent::behaviors()` (add `touchAttributes`
- * for the columns other behaviors set on update):
+ * for the columns other behaviors set on update), with the model's conditions to match:
  *
  * ```php
  * SoftDeleteBehavior::NAME => [
@@ -37,26 +37,21 @@ use yii\db\AfterSaveEvent;
  *     'softDeleteAttributeValues' => ['is_deleted' => true],
  *     'restoreAttributeValues' => ['is_deleted' => false],
  * ],
- * ```
  *
- * Or a status. By default notDeleted() would match only `active` and deleted() only `deleted`,
- * leaving `archived` rows in neither; here archived rows still count as not deleted:
+ * public static function notDeletedCondition(string $alias): array
+ * {
+ *     return ["$alias.is_deleted" => false];
+ * }
  *
- * ```php
- * SoftDeleteBehavior::NAME => [
- *     'class' => SoftDeleteBehavior::class,
- *     'softDeleteAttributeValues' => ['status' => Status::Deleted],
- *     'restoreAttributeValues' => ['status' => Status::Active],
- *     'notDeletedCondition' => ['not', ['status' => Status::Deleted->value]],
- * ],
+ * public static function deletedCondition(string $alias): array
+ * {
+ *     return ["$alias.is_deleted" => true];
+ * }
  * ```
  *
  * Both value lists are required, there are no defaults. Values may be scalars, null, backed enums
  * (stored as their value) or closures taking the model; other callables are values, not
- * computed: wrap one in a closure, `strtotime(...)`. The scopes derive their conditions from
- * them: notDeleted() matches the restore values; deleted() matches the soft-delete values, and a
- * closure's attribute as not null (its restore value must be null). Set deletedCondition or
- * notDeletedCondition when that isn't the right predicate.
+ * computed: wrap one in a closure, `strtotime(...)`.
  *
  * Deciding whether to remove a row instead is the model's: ActiveRecord::hardDelete() and
  * safeDelete().
@@ -111,19 +106,6 @@ final class SoftDeleteBehavior extends Behavior
      * update (`updated_at`, `updated_by`).
      */
     public array $touchAttributes = [];
-
-    /**
-     * @var array<mixed>|null The condition ActiveQuery::deleted() selects, a Yii condition whose
-     * hash columns (also inside `and`, `or`, `not`) it qualifies; null derives it from
-     * $softDeleteAttributeValues.
-     */
-    public ?array $deletedCondition = null;
-
-    /**
-     * @var array<mixed>|null The condition ActiveQuery::notDeleted() selects; null derives it from
-     * $restoreAttributeValues.
-     */
-    public ?array $notDeletedCondition = null;
 
     /**
      * @throws InvalidConfigException
@@ -192,6 +174,11 @@ final class SoftDeleteBehavior extends Behavior
         return array_any($this->restoreAttributeValues, fn(int|float|string|bool|BackedEnum|Closure|null $value, $name): bool => !self::same($this->record()->getAttribute($name), $this->resolve($value)));
     }
 
+    private function record(): ActiveRecord
+    {
+        return $this->owner ?? throw new InvalidCallException(self::class . ' is not attached to a record.');
+    }
+
     /**
      * Compares an attribute with a configured value; an attribute set from a request may be a
      * string ("0") where the configured value is an int or a bool.
@@ -206,11 +193,6 @@ final class SoftDeleteBehavior extends Behavior
         }
 
         return (string) $actual === (string) $expected;
-    }
-
-    private function record(): ActiveRecord
-    {
-        return $this->owner ?? throw new InvalidCallException(self::class . ' is not attached to a record.');
     }
 
     /**
@@ -254,7 +236,12 @@ final class SoftDeleteBehavior extends Behavior
             if (!$record->save(false, $attributes)) {
                 return false;
             }
-            $after(array_intersect_key($old, $values));
+            // As Yii's own after-update event: an attribute the model never loaded was null.
+            $changed = [];
+            foreach (array_keys($values) as $name) {
+                $changed[$name] = $old[$name] ?? null;
+            }
+            $after($changed);
 
             return 1;
         });

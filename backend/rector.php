@@ -10,8 +10,6 @@ return RectorConfig::configure()
     ->withSkip([
         __DIR__ . '/runtime',
         __DIR__ . '/web/assets',
-        __DIR__ . '/tests/_output',
-        __DIR__ . '/tests/Support/_generated',
     ])
     ->withCache(__DIR__ . '/runtime/rector')
     // The PHP version from composer.json's "require": "php".

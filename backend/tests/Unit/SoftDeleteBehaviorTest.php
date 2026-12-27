@@ -6,20 +6,17 @@ namespace tests\Unit;
 
 use app\core\behaviors\SoftDeleteBehavior;
 use app\core\models\AuditLog;
-use Codeception\Test\Unit;
 use tests\Support\App\TestFlag;
 use tests\Support\App\TestFlagStatus;
 use tests\Support\App\TestItem;
-use tests\Support\UnitTester;
+use tests\Support\TestCase;
 use yii\base\InvalidConfigException;
 use yii\base\ModelEvent;
 use yii\db\AfterSaveEvent;
 use yii\db\Query;
 
-final class SoftDeleteBehaviorTest extends Unit
+final class SoftDeleteBehaviorTest extends TestCase
 {
-    protected UnitTester $tester;
-
     public function testAFlagIsSetAndClearedAndTheScopesFollowIt(): void
     {
         $flag = $this->flag('Caqui');
@@ -27,16 +24,16 @@ final class SoftDeleteBehaviorTest extends Unit
 
         $this->assertSame(1, $flag->delete());
         $this->assertTrue($flag->is_deleted);
-        $this->assertTrue($flag->isSoftDeleted);
+        $this->assertTrue($flag->isDeleted());
         $this->assertSame($version + 1, $flag->version);
         $this->assertNull(TestFlag::find()->notDeleted()->andWhere(['id' => $flag->id])->one());
         $this->assertNotNull(TestFlag::find()->deleted()->andWhere(['id' => $flag->id])->one());
 
         $this->assertSame(1, $flag->restore());
         $this->assertFalse($flag->is_deleted);
-        $this->assertFalse($flag->isSoftDeleted);
+        $this->assertFalse($flag->isDeleted());
         $this->assertNotNull(TestFlag::find()->notDeleted()->andWhere(['id' => $flag->id])->one());
-        $this->assertSame(['deleted', 'restored'], $this->auditActions('test_flag', $flag->id));
+        $this->assertSame(['soft_deleted', 'restored'], $this->auditActions('test_flag', $flag->id));
     }
 
     public function testDeletingTwiceOrRestoringAVisibleRowChangesNothing(): void
@@ -64,12 +61,27 @@ final class SoftDeleteBehaviorTest extends Unit
         $this->assertSame(['is_deleted' => false], $changed);
     }
 
+    public function testTheAfterEventCarriesAnAttributeTheModelNeverLoaded(): void
+    {
+        // A new model doesn't load its column defaults, so `deleted_at` isn't among its old values.
+        $item = new TestItem(['name' => 'Cajá']);
+        $item->save();
+        $changed = null;
+        $item->on(SoftDeleteBehavior::EVENT_AFTER_SOFT_DELETE, static function (AfterSaveEvent $event) use (&$changed): void {
+            $changed = $event->changedAttributes;
+        });
+
+        $item->delete();
+
+        $this->assertSame(['deleted_at' => null], $changed);
+    }
+
     public function testSafeDeleteRemovesTheRowWhenNothingPointsAtIt(): void
     {
         $flag = $this->flag('Acerola');
 
         $this->assertSame(1, $flag->safeDelete());
-        $this->assertNull(TestFlag::find()->withDeleted()->andWhere(['id' => $flag->id])->one());
+        $this->assertNull(TestFlag::find()->andWhere(['id' => $flag->id])->one());
     }
 
     public function testSafeDeleteFallsBackToSoftDeleteOnAForeignKey(): void
@@ -78,7 +90,7 @@ final class SoftDeleteBehaviorTest extends Unit
         TestFlag::getDb()->createCommand()->insert('{{%test_flag_child}}', ['flag_id' => $flag->id])->execute();
 
         $this->assertSame(1, $flag->safeDelete());
-        $this->assertTrue(TestFlag::find()->withDeleted()->andWhere(['id' => $flag->id])->one()?->is_deleted);
+        $this->assertTrue(TestFlag::find()->andWhere(['id' => $flag->id])->one()?->is_deleted);
     }
 
     public function testHooksRunAroundTheChangeAndCanCancelIt(): void
@@ -90,7 +102,7 @@ final class SoftDeleteBehaviorTest extends Unit
 
         $locked = $this->flag('locked');
         $this->assertFalse($locked->delete());
-        $this->assertFalse(TestFlag::find()->withDeleted()->andWhere(['id' => $locked->id])->one()?->is_deleted);
+        $this->assertFalse(TestFlag::find()->andWhere(['id' => $locked->id])->one()?->is_deleted);
     }
 
     public function testABeforeEventCanCancelARestore(): void
@@ -102,7 +114,7 @@ final class SoftDeleteBehaviorTest extends Unit
         });
 
         $this->assertFalse($flag->restore());
-        $this->assertTrue(TestFlag::find()->withDeleted()->andWhere(['id' => $flag->id])->one()?->is_deleted);
+        $this->assertTrue(TestFlag::find()->andWhere(['id' => $flag->id])->one()?->is_deleted);
     }
 
     public function testEnumsAreStoredAsTheirValueAndCallableStringsAsThemselves(): void

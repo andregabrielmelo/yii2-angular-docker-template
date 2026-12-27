@@ -8,8 +8,8 @@ use app\core\behaviors\SoftDeleteBehavior;
 use app\core\db\ActiveRecord;
 
 /**
- * A test_flag row soft-deleted through two attributes at once, `is_deleted` and `status`, so the
- * scopes combine them; a row whose status is neither `active` nor `deleted` (archived) is in
+ * A test_flag row soft-deleted through two attributes at once, `is_deleted` and `status`. Its
+ * conditions combine them: a row whose status is neither `active` nor `deleted` (archived) is in
  * neither scope.
  *
  * @property int $id
@@ -51,5 +51,21 @@ final class TestFlagByStatus extends ActiveRecord
         unset($behaviors['blameable']); // no created_by / updated_by
 
         return $behaviors;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public static function notDeletedCondition(string $alias): array
+    {
+        return ['and', ["$alias.is_deleted" => false], ["$alias.status" => TestFlagStatus::Active->value]];
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    public static function deletedCondition(string $alias): array
+    {
+        return ['and', ["$alias.is_deleted" => true], ["$alias.status" => TestFlagStatus::Deleted->value]];
     }
 }

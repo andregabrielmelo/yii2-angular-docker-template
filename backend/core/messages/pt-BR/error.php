@@ -13,6 +13,7 @@ return [
     'The data is invalid.' => 'Os dados são inválidos.',
     'This account is disabled.' => 'Esta conta está desativada.',
     'This email address is already in use.' => 'Este endereço de email já está em uso.',
+    'This item doesn\'t exist.' => 'Este item não existe.',
     'This link is invalid or has expired.' => 'Este link é inválido ou expirou.',
     'Unknown name in {attribute}: {name}.' => 'Nome desconhecido em {attribute}: {name}.',
     'You are not allowed to do this.' => 'Você não tem permissão para fazer isso.',

@@ -7,8 +7,9 @@ use Dotenv\Repository\Adapter\EnvConstAdapter;
 use Dotenv\Repository\Adapter\PutenvAdapter;
 use Dotenv\Repository\RepositoryBuilder;
 
-// Loaded once before the suites: what the entry points do, as the test environment.
-// YII_DEBUG stays off, so the tests see what production clients see (no exception details).
+// Loaded once before the tests (phpunit.xml.dist): what the entry points do, as the test
+// environment. YII_DEBUG stays off, so the tests see what production clients see (no exception
+// details).
 
 require_once __DIR__ . '/../vendor/autoload.php';
 
@@ -26,5 +27,7 @@ $_ENV['DB_DSN'] = $testDsn;
 
 define('YII_ENV', 'test');
 define('YII_DEBUG', false);
+// PHPUnit handles errors: ApiTestCase hands HTTP exceptions to the error handler itself.
+define('YII_ENABLE_ERROR_HANDLER', false);
 
 require_once __DIR__ . '/../vendor/yiisoft/yii2/Yii.php';

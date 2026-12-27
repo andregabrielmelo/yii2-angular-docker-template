@@ -15,7 +15,8 @@ use yii\web\UnauthorizedHttpException;
 
 /**
  * The account flows: registration and email confirmation, signing in, password reset and change,
- * and the access token a sign-in returns (a JWT whose sub is the user id). Tokens sent by email
+ * the users admin (creating and changing users, their passwords and roles), and the access token a
+ * sign-in returns (a JWT whose sub is the user id). Tokens sent by email
  * are random, single-use, expire, and are stored hashed. There are no refresh tokens or sessions
  * for now (ADR 011): a client trades a still-valid token for a new one at /api/auth/refresh.
  *
@@ -83,4 +84,27 @@ interface UserServiceInterface
      * @throws ValidationException
      */
     public function changePassword(User $user, #[SensitiveParameter] string $currentPassword, #[SensitiveParameter] string $password): void;
+
+    /**
+     * Creates a user for the users admin: the attributes the admin-create scenario allows, a
+     * password, and the roles (Role::User when null). Every field's errors come at once.
+     *
+     * @param array<string, mixed> $attributes
+     * @param mixed $roles a list of Role values, as the client sent it; null for Role::User
+     *
+     * @throws ValidationException
+     */
+    public function createUser(array $attributes, #[SensitiveParameter] ?string $password, mixed $roles): User;
+
+    /**
+     * Changes a user for the users admin: the attributes the admin-update scenario allows, a new
+     * password (null keeps it) and the roles (null keeps them). The acting user can't disable
+     * their own account or drop their own admin role.
+     *
+     * @param array<string, mixed> $attributes
+     * @param mixed $roles a list of Role values, as the client sent it; null keeps them
+     *
+     * @throws ValidationException
+     */
+    public function updateUser(User $user, array $attributes, #[SensitiveParameter] ?string $password, mixed $roles, int $actingUserId): User;
 }

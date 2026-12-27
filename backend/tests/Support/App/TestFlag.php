@@ -42,7 +42,25 @@ final class TestFlag extends ActiveRecord
         return [
             [['name'], 'required'],
             [['name'], 'string', 'max' => 100],
+            // The column's default: a new record doesn't load it, and the lock needs a number.
+            [['version'], 'default', 'value' => 0],
         ];
+    }
+
+    /**
+     * @return array<string, bool>
+     */
+    public static function notDeletedCondition(string $alias): array
+    {
+        return ["$alias.is_deleted" => false];
+    }
+
+    /**
+     * @return array<string, bool>
+     */
+    public static function deletedCondition(string $alias): array
+    {
+        return ["$alias.is_deleted" => true];
     }
 
     public function behaviors(): array

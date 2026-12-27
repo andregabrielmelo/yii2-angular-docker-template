@@ -8,10 +8,10 @@ use Throwable;
 use yii\web\UnprocessableEntityHttpException;
 
 /**
- * Invalid input: a 422 problem whose `errors` map each field to its messages, the shape the
- * frontend shows under each form field.
+ * Invalid input: a 422 whose `errors` map each field to its messages, the shape the frontend
+ * shows under each form field.
  */
-final class ValidationException extends UnprocessableEntityHttpException implements HasErrorCode
+final class ValidationException extends UnprocessableEntityHttpException
 {
     /** @var array<string, list<string>> messages by field name */
     public readonly array $errors;
@@ -22,11 +22,6 @@ final class ValidationException extends UnprocessableEntityHttpException impleme
     public function __construct(array $errors, ?string $message = null, ?Throwable $previous = null)
     {
         $this->errors = array_map(array_values(...), $errors);
-        parent::__construct($message ?? ErrorCode::ValidationFailed->message(), 0, $previous);
-    }
-
-    public function getErrorCode(): ErrorCode
-    {
-        return ErrorCode::ValidationFailed;
+        parent::__construct($message ?? ErrorCode::ValidationFailed->message(), ErrorCode::ValidationFailed->value, $previous);
     }
 }

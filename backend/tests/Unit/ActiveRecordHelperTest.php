@@ -6,11 +6,11 @@ namespace tests\Unit;
 
 use app\core\helpers\ActiveRecordHelper;
 use app\core\models\User;
-use Codeception\Test\Unit;
 use tests\Support\App\TestItem;
 use tests\Support\App\TestTag;
+use tests\Support\TestCase;
 
-final class ActiveRecordHelperTest extends Unit
+final class ActiveRecordHelperTest extends TestCase
 {
     public function testFieldNamesListPlainAndKeyedFields(): void
     {

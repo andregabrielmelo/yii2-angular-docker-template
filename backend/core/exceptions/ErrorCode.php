@@ -7,18 +7,15 @@ namespace app\core\exceptions;
 use Yii;
 
 /**
- * The core's error codes: the `code` member of a problem details response. Clients branch on
- * the code (or the HTTP status), never on the message, which is translated.
- *
- * HTTP errors that need no code of their own get one from their status
- * (404 → not_found, 403 → forbidden), see app\core\web\ErrorHandler. A case is added only when
- * a client must tell two errors with the same status apart; an exception implementing
- * HasErrorCode gives it.
+ * The error codes a client must tell apart from other errors with the same status: the `code`
+ * of an error response (the exception's code; 0 for every other error). Clients branch on the
+ * code or the HTTP status, never on the message, which is translated. The frontend mirrors these
+ * numbers (core/types/problem.ts).
  */
-enum ErrorCode: string
+enum ErrorCode: int
 {
-    case ValidationFailed = 'validation_failed';
-    case EmailNotConfirmed = 'email_not_confirmed';
+    case EmailNotConfirmed = 1;
+    case ValidationFailed = 2;
 
     /**
      * The default message, in the request's language.

@@ -6,15 +6,23 @@ namespace tests\Unit;
 
 use app\core\enums\Role;
 use app\core\enums\UserStatus;
+use app\core\exceptions\ValidationException;
 use app\core\models\User;
-use Codeception\Test\Unit;
+use app\core\services\UserServiceInterface;
+use Override;
+use tests\Support\TestCase;
 use Yii;
 
 /**
- * A user's roles and permissions: RBAC assignments, read and written through the authManager.
+ * A user's roles and permissions: RBAC assignments, set through UserService and read from User.
  */
-final class UserRolesTest extends Unit
+final class UserRolesTest extends TestCase
 {
+    /** Someone other than the user being changed, so the own-account rules don't apply. */
+    private const int ANOTHER_ADMIN = 0;
+
+    private UserServiceInterface $users;
+
     public function testANewUserIsAUser(): void
     {
         $user = $this->user();
@@ -28,9 +36,7 @@ final class UserRolesTest extends Unit
         $user = $this->user([Role::Admin->value, Role::User->value, Role::Admin->value]);
         $this->assertSame([Role::Admin->value, Role::User->value], $user->roles, 'in the enum order, without duplicates');
 
-        $user->setScenario(User::SCENARIO_ADMIN_UPDATE);
-        $user->roles = [Role::User->value];
-        $this->assertTrue($user->save());
+        $this->users->updateUser($user, [], null, [Role::User->value], self::ANOTHER_ADMIN);
 
         $this->assertSame([Role::User->value], $user->roles);
         $this->assertSame([Role::User->value], array_keys(Yii::$app->authManager->getRolesByUser($user->id)));
@@ -40,21 +46,23 @@ final class UserRolesTest extends Unit
     {
         $user = $this->user([Role::Admin->value]);
 
-        $user->setScenario(User::SCENARIO_ADMIN_UPDATE);
-        $user->name = 'Another name';
-        $this->assertTrue($user->save());
+        $this->users->updateUser($user, ['name' => 'Another name'], null, null, self::ANOTHER_ADMIN);
+
         $this->assertSame([Role::Admin->value], $user->roles);
     }
 
     public function testRolesMustBeAListOfKnownRoles(): void
     {
         $user = $this->user();
-        $user->setScenario(User::SCENARIO_ADMIN_UPDATE);
         foreach ([[], ['owner'], ['user', 'owner'], 'admin'] as $roles) {
-            $user->roles = $roles;
-            $this->assertFalse($user->validate(), json_encode($roles, JSON_THROW_ON_ERROR));
-            $this->assertSame(['roles'], array_keys($user->getErrors()));
+            try {
+                $this->users->updateUser($user, [], null, $roles, self::ANOTHER_ADMIN);
+                $this->fail('Expected a ValidationException for ' . json_encode($roles, JSON_THROW_ON_ERROR));
+            } catch (ValidationException $e) {
+                $this->assertSame(['roles'], array_keys($e->errors), json_encode($roles, JSON_THROW_ON_ERROR));
+            }
         }
+        $this->assertSame([Role::User->value], $user->roles, 'nothing changed');
     }
 
     public function testPermissionsComeSortedFromEveryRole(): void
@@ -73,13 +81,18 @@ final class UserRolesTest extends Unit
     {
         static $count = 0;
         ++$count;
-        $user = new User(['scenario' => User::SCENARIO_ADMIN_CREATE]);
-        $user->setAttributes(['name' => "User $count", 'email' => "roles$count@example.com", 'password' => 'long-enough-password', 'status' => UserStatus::Active->value]);
-        if ($roles !== null) {
-            $user->roles = $roles;
-        }
-        $this->assertTrue($user->save(), json_encode($user->getErrors(), JSON_THROW_ON_ERROR));
 
-        return $user;
+        return $this->users->createUser(
+            ['name' => "User $count", 'email' => "roles$count@example.com", 'status' => UserStatus::Active->value],
+            'long-enough-password',
+            $roles,
+        );
+    }
+
+    #[Override]
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->users = Yii::$container->get(UserServiceInterface::class);
     }
 }

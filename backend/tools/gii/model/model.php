@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 /**
  * The model `./yii gii/model` writes (config/common.php selects it): a final class on
- * app\core\db\ActiveRecord with its rules, labels and relations, optimisticLock() when the table
- * has a `version` column, behaviors() adjusted for the bookkeeping columns the table lacks, and
+ * app\core\db\ActiveRecord with its rules, labels and relations, optimisticLock() and a default-0
+ * rule when the table has a `version` column, behaviors() adjusted for the bookkeeping columns the table lacks, and
  * fields() listing the columns clients see, timestamps through DateHelper. Columns that look secret (passwords, tokens, keys) and `deleted_at` are left out of
  * fields(): add back what clients need, and narrow rules() to what they may set.
  *
@@ -123,6 +123,12 @@ final class <?= $className ?> extends <?= basename(str_replace('\\', '/', $gener
      */
     public function rules(): array
     {
+<?php
+// A new record doesn't load the column's default, and the optimistic lock needs a number.
+if (isset($tableSchema->columns['version'])) {
+    $rules[] = "[['version'], 'default', 'value' => 0]";
+}
+?>
         return [<?= $rules === [] ? '' : ("\n            " . implode(",\n            ", $rules) . ",\n        ") ?>];
     }
 

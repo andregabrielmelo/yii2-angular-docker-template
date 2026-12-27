@@ -8,14 +8,15 @@ use app\core\auth\Jwt;
 use app\core\enums\UserStatus;
 use app\core\models\User;
 use app\core\services\UserServiceInterface;
-use Codeception\Test\Unit;
 use Lcobucci\JWT\UnencryptedToken;
+use Override;
+use tests\Support\TestCase;
 use Yii;
 
 /**
  * The access token's subject: UserService writes it, User reads it (active users only).
  */
-final class UserAccessTokenTest extends Unit
+final class UserAccessTokenTest extends TestCase
 {
     private User $user;
     private Jwt $jwt;
@@ -61,12 +62,13 @@ final class UserAccessTokenTest extends Unit
         $this->assertNull(User::findIdentityByAccessToken($this->users->generateAccessToken($this->user)['access_token']));
     }
 
-    protected function _before(): void
+    #[Override]
+    protected function setUp(): void
     {
-        $this->user = new User(['name' => 'Ana', 'email' => 'ana@example.com', 'password' => 'long-enough-password', 'status' => UserStatus::Active->value]);
-        $this->user->save(false);
-        $this->user->refresh();
+        parent::setUp();
         $this->jwt = Yii::$app->jwt;
         $this->users = Yii::$container->get(UserServiceInterface::class);
+        $this->user = $this->users->createUser(['name' => 'Ana', 'email' => 'ana@example.com', 'status' => UserStatus::Active->value], 'long-enough-password', null);
+        $this->user->refresh();
     }
 }

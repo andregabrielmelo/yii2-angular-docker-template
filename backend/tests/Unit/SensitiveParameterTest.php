@@ -7,8 +7,9 @@ namespace tests\Unit;
 use app\core\enums\UserStatus;
 use app\core\models\User;
 use app\core\services\UserServiceInterface;
-use Codeception\Test\Unit;
+use Override;
 use SensitiveParameter;
+use tests\Support\TestCase;
 use Throwable;
 use Yii;
 
@@ -16,7 +17,7 @@ use Yii;
  * Passwords and tokens never reach an exception's trace, which the error log writes, even where
  * PHP records the arguments (the development image does; production's php.ini doesn't).
  */
-final class SensitiveParameterTest extends Unit
+final class SensitiveParameterTest extends TestCase
 {
     private UserServiceInterface $users;
     private string|false $ignoreArgs;
@@ -35,7 +36,7 @@ final class SensitiveParameterTest extends Unit
 
     public function testAWrongCurrentPasswordIsHidden(): void
     {
-        $user = User::findByEmail('ana@example.com');
+        $user = User::find()->byEmail('ana@example.com')->one();
         $this->assertInstanceOf(User::class, $user);
 
         $this->assertTraceHides('wrong-password-123', fn() => $this->users->changePassword($user, 'wrong-password-123', 'new-password-123'));
@@ -56,18 +57,22 @@ final class SensitiveParameterTest extends Unit
         $this->fail('The call was expected to throw.');
     }
 
-    protected function _before(): void
+    #[Override]
+    protected function setUp(): void
     {
+        parent::setUp();
         // Record arguments in traces, as the development image does, so the test means something.
         $this->ignoreArgs = ini_set('zend.exception_ignore_args', '0');
-        new User(['name' => 'Ana', 'email' => 'ana@example.com', 'password' => 'long-enough-password', 'status' => UserStatus::Active->value])->save(false);
         $this->users = Yii::$container->get(UserServiceInterface::class);
+        $this->users->createUser(['name' => 'Ana', 'email' => 'ana@example.com', 'status' => UserStatus::Active->value], 'long-enough-password', null);
     }
 
-    protected function _after(): void
+    #[Override]
+    protected function tearDown(): void
     {
         if ($this->ignoreArgs !== false) {
             ini_set('zend.exception_ignore_args', $this->ignoreArgs);
         }
+        parent::tearDown();
     }
 }

@@ -42,13 +42,15 @@ use yii\db\IntegrityException;
  * }
  * ```
  *
- * find() leaves soft-deleted rows out (ActiveQuery::notDeleted(); withDeleted() and deleted()
- * change it). A model with a `version` column returns it from optimisticLock(), and a stale update
- * throws StaleObjectException (a 409). fields() is the model's own: what clients see, dates
- * through DateHelper. Gii's template writes both.
+ * find() returns every row, as Yii's does. ActiveQuery's notDeleted() and deleted() select by the
+ * conditions notDeletedCondition() and deletedCondition() give: `deleted_at` is null or not, when
+ * the model has soft delete. A model that soft-deletes through other columns overrides both.
+ * ActiveController and SearchModel add notDeleted(), so the API never shows a deleted row.
  *
- * @property-read SoftDeleteBehavior|null $softDeleteBehavior
- * @property-read bool $isSoftDeleted
+ * A model with a `version` column returns it from optimisticLock() and defaults it to 0 in its
+ * rules (a new record doesn't load the column's default); a stale update throws
+ * StaleObjectException (a 409). fields() is the model's own: what clients see, dates through
+ * DateHelper. Gii's template writes all three.
  */
 abstract class ActiveRecord extends YiiActiveRecord
 {
@@ -58,10 +60,40 @@ abstract class ActiveRecord extends YiiActiveRecord
      */
     public static function find(): ActiveQuery
     {
-        /** @var ActiveQuery<static> $query */
-        $query = Yii::createObject(ActiveQuery::class, [static::class]);
+        /** @var ActiveQuery<static> */
+        return Yii::createObject(ActiveQuery::class, [static::class]);
+    }
 
-        return $query->notDeleted();
+    /**
+     * The condition ActiveQuery::notDeleted() adds, its columns qualified with $alias; null when
+     * every row counts (no soft delete).
+     *
+     * @return array<mixed>|null
+     */
+    public static function notDeletedCondition(string $alias): ?array
+    {
+        return self::hasSoftDelete() ? ["$alias.deleted_at" => null] : null;
+    }
+
+    /**
+     * The condition ActiveQuery::deleted() adds, its columns qualified with $alias; null when no
+     * row is deleted (no soft delete).
+     *
+     * @return array<mixed>|null
+     */
+    public static function deletedCondition(string $alias): ?array
+    {
+        return self::hasSoftDelete() ? ['not', ["$alias.deleted_at" => null]] : null;
+    }
+
+    private static function hasSoftDelete(): bool
+    {
+        return static::instance()->getBehavior(SoftDeleteBehavior::NAME) instanceof SoftDeleteBehavior;
+    }
+
+    private static function now(): string
+    {
+        return new DateTimeImmutable()->format('Y-m-d H:i:s.uP');
     }
 
     /**
@@ -94,19 +126,13 @@ abstract class ActiveRecord extends YiiActiveRecord
     }
 
     /**
-     * A new record starts at version 0, so its first update matches the row: the column's
-     * default isn't loaded into the model.
+     * Deletes the row, even when the model supports soft delete.
      *
-     * @param bool $insert
+     * @throws Throwable
      */
-    public function beforeSave($insert): bool
+    public function hardDelete(): false|int
     {
-        $lock = $this->optimisticLock();
-        if ($insert && $lock !== null && $this->getAttribute($lock) === null) {
-            $this->setAttribute($lock, 0);
-        }
-
-        return parent::beforeSave($insert);
+        return parent::delete();
     }
 
     /**
@@ -116,7 +142,9 @@ abstract class ActiveRecord extends YiiActiveRecord
      */
     public function delete(): false|int
     {
-        return $this->softDeleteBehavior?->softDelete() ?? parent::delete();
+        $behavior = $this->getBehavior(SoftDeleteBehavior::NAME);
+
+        return $behavior instanceof SoftDeleteBehavior ? $behavior->softDelete() : parent::delete();
     }
 
     /**
@@ -127,19 +155,12 @@ abstract class ActiveRecord extends YiiActiveRecord
      */
     public function softDelete(): false|int
     {
-        $behavior = $this->softDeleteBehavior ?? throw new InvalidCallException(static::class . ' has no soft delete.');
+        $behavior = $this->getBehavior(SoftDeleteBehavior::NAME);
+        if (!$behavior instanceof SoftDeleteBehavior) {
+            throw new InvalidCallException(static::class . ' has no soft delete.');
+        }
 
         return $behavior->softDelete();
-    }
-
-    /**
-     * Deletes the row, even when the model supports soft delete.
-     *
-     * @throws Throwable
-     */
-    public function hardDelete(): false|int
-    {
-        return parent::delete();
     }
 
     /**
@@ -151,7 +172,7 @@ abstract class ActiveRecord extends YiiActiveRecord
      */
     public function safeDelete(): false|int
     {
-        $softDelete = $this->softDeleteBehavior;
+        $softDelete = $this->getBehavior(SoftDeleteBehavior::NAME);
         if (!$softDelete instanceof SoftDeleteBehavior) {
             return parent::delete();
         }
@@ -161,42 +182,5 @@ abstract class ActiveRecord extends YiiActiveRecord
         } catch (IntegrityException) {
             return $softDelete->softDelete();
         }
-    }
-
-    /**
-     * Reloads the row, soft-deleted or not.
-     */
-    public function refresh(): bool
-    {
-        $query = static::find()->withDeleted();
-        $table = key($query->getTablesUsedInFrom());
-        $condition = [];
-        foreach ($this->getPrimaryKey(true) as $name => $value) {
-            $condition["$table.$name"] = $value;
-        }
-
-        $record = $query->andWhere($condition)->one();
-
-        return $record !== null && $this->refreshInternal($record);
-    }
-
-    /**
-     * The soft-delete behavior, or null on a model without soft delete.
-     */
-    public function getSoftDeleteBehavior(): ?SoftDeleteBehavior
-    {
-        $behavior = $this->getBehavior(SoftDeleteBehavior::NAME);
-
-        return $behavior instanceof SoftDeleteBehavior ? $behavior : null;
-    }
-
-    public function getIsSoftDeleted(): bool
-    {
-        return $this->softDeleteBehavior?->isDeleted() ?? false;
-    }
-
-    private static function now(): string
-    {
-        return new DateTimeImmutable()->format('Y-m-d H:i:s.uP');
     }
 }

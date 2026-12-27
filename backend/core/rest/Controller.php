@@ -86,7 +86,7 @@ class Controller extends YiiController
 
     /**
      * A model returned with validation errors (CreateAction, UpdateAction) throws a
-     * ValidationException, so every 422 answers the same problem.
+     * ValidationException, so every 422 answers the same shape.
      *
      * @param Action<static> $action
      * @param mixed $result
@@ -104,7 +104,7 @@ class Controller extends YiiController
     }
 
     /**
-     * Loads request data into a model and validates it; invalid data answers a 422 problem with
+     * Loads request data into a model and validates it; invalid data answers a 422 with
      * each field's errors.
      *
      * @template T of Model

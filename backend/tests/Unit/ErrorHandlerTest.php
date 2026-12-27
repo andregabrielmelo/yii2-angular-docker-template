@@ -4,28 +4,30 @@ declare(strict_types=1);
 
 namespace tests\Unit;
 
+use app\core\exceptions\EmailNotConfirmedException;
+use app\core\exceptions\ErrorCode;
+use app\core\exceptions\ValidationException;
 use app\core\web\ErrorHandler;
-use Codeception\Test\Unit;
 use Exception;
 use ReflectionMethod;
 use RuntimeException;
+use tests\Support\TestCase;
 use Yii;
 use yii\db\StaleObjectException;
 use yii\web\NotFoundHttpException;
 
 /**
- * The problem details of exceptions the functional tests can't render: the test connector
- * rethrows an exception that isn't a UserException instead of rendering it.
+ * The error bodies of exceptions the functional tests can't render: the test connector rethrows
+ * an exception that isn't a UserException instead of rendering it.
  */
-final class ErrorHandlerTest extends Unit
+final class ErrorHandlerTest extends TestCase
 {
-    public function testAnUnexpectedExceptionIsA500WithItsMessage(): void
+    public function testAnUnexpectedExceptionIsA500WithoutItsMessage(): void
     {
-        $problem = $this->problem(new RuntimeException('SQLSTATE[42P01]: no table'));
+        // YII_DEBUG is off in the tests, as in production: the detail stays in the error log.
+        $error = $this->error(new RuntimeException('SQLSTATE[42P01]: no table'));
 
-        $this->assertSame(500, $problem['status']);
-        $this->assertSame('internal_server_error', $problem['code']);
-        $this->assertSame('SQLSTATE[42P01]: no table', $problem['detail']);
+        $this->assertSame(['name' => 'Internal Server Error', 'message' => 'An internal server error occurred.', 'code' => 0, 'status' => 500], $error);
     }
 
     public function testAStaleRecordIsAConflict(): void
@@ -41,22 +43,35 @@ final class ErrorHandlerTest extends Unit
         $response = Yii::$app->response;
         $this->assertSame(409, $response->statusCode);
         $this->assertIsArray($response->data);
-        $this->assertSame('conflict', $response->data['code']);
-        $this->assertSame('Someone else changed this item. Reload it and try again.', $response->data['detail']);
+        $this->assertSame(['name' => 'Conflict', 'message' => 'Someone else changed this item. Reload it and try again.', 'code' => 0, 'status' => 409], $response->data);
     }
 
-    public function testAnHttpExceptionKeepsItsMessageAndGetsItsStatusAsCode(): void
+    public function testAnHttpExceptionKeepsItsMessage(): void
     {
-        $problem = $this->problem(new NotFoundHttpException('No such project.'));
+        $error = $this->error(new NotFoundHttpException('No such project.'));
 
-        $this->assertSame(['type' => 'about:blank', 'title' => 'Not Found', 'status' => 404, 'detail' => 'No such project.', 'code' => 'not_found'], array_diff_key($problem, ['requestId' => true]));
-        $this->assertIsString($problem['requestId']);
+        $this->assertSame(['name' => 'Not Found', 'message' => 'No such project.', 'code' => 0, 'status' => 404], $error);
+    }
+
+    public function testAValidationErrorListsEachFieldsErrors(): void
+    {
+        $error = $this->error(new ValidationException(['name' => ['Name cannot be blank.']]));
+
+        $this->assertSame(['name' => 'Unprocessable entity', 'message' => 'The data is invalid.', 'code' => ErrorCode::ValidationFailed->value, 'status' => 422, 'errors' => ['name' => ['Name cannot be blank.']]], $error);
+    }
+
+    public function testAnErrorCodeIsTheExceptionsCode(): void
+    {
+        $error = $this->error(new EmailNotConfirmedException());
+
+        $this->assertSame(ErrorCode::EmailNotConfirmed->value, $error['code']);
+        $this->assertSame(403, $error['status']);
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function problem(Exception $exception): array
+    private function error(Exception $exception): array
     {
         $method = new ReflectionMethod(ErrorHandler::class, 'convertExceptionToArray');
 

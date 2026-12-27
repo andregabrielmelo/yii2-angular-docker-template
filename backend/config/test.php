@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * The API's configuration for the tests: common.php and web.php, with a cache and RBAC data
- * that never outlive a test, and emails written to files. The database is DB_DSN, which
+ * that never outlive a test. The database is DB_DSN, which
  * tests/_bootstrap.php points at the test database.
  */
 
@@ -26,9 +26,6 @@ $config = ArrayHelper::merge($web, [
         ],
         'authManager' => [
             'cache' => null,
-        ],
-        'mailer' => [
-            'useFileTransport' => true,
         ],
     ],
 ]);

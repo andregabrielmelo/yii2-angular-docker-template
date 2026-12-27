@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace tests\Unit;
 
-use Codeception\Test\Unit;
 use PhpCsFixer\Tokenizer\Tokens;
 use SplFileInfo;
+use tests\Support\TestCase;
 use tools\CodeStyle\NoGlobalFunctionImportsFixer;
 
-final class NoGlobalFunctionImportsFixerTest extends Unit
+final class NoGlobalFunctionImportsFixerTest extends TestCase
 {
     private const string HEAD = "<?php\nnamespace App;\n\nuse Foo\\Bar;\n";
 

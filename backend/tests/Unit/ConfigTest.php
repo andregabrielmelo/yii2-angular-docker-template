@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace tests\Unit;
 
-use Codeception\Test\Unit;
+use tests\Support\TestCase;
 use Yii;
 use yii\log\Target;
 
@@ -12,7 +12,7 @@ use yii\log\Target;
  * Settings whose loss once went unnoticed: the suites' database, and the request variables the
  * log files may record.
  */
-final class ConfigTest extends Unit
+final class ConfigTest extends TestCase
 {
     public function testTheTestsRunOnTheTestDatabase(): void
     {

@@ -41,6 +41,8 @@ final class TestItem extends ActiveRecord
             [['active'], 'boolean'],
             [['secret_token'], 'string', 'max' => 100],
             [['version'], 'integer'],
+            // The column's default: a new record doesn't load it, and the lock needs a number.
+            [['version'], 'default', 'value' => 0],
         ];
     }
 

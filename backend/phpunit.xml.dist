@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Run with `composer test` (migrates the test database first), or vendor/bin/phpunit when it is
+    already migrated, with a filter or a suite to run part of it (USAGE.md). Both inside the api
+    container.
+-->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="tests/_bootstrap.php"
+         cacheDirectory="runtime/phpunit"
+         colors="true"
+         failOnDeprecation="true"
+         failOnNotice="true"
+         failOnRisky="true"
+         failOnWarning="true"
+         beStrictAboutOutputDuringTests="true">
+    <testsuites>
+        <!-- Classes on their own: tests/Support/TestCase. -->
+        <testsuite name="Unit">
+            <directory>tests/Unit</directory>
+        </testsuite>
+        <!-- HTTP through the whole app, in-process: tests/Support/ApiTestCase. -->
+        <testsuite name="Functional">
+            <directory>tests/Functional</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>core</directory>
+            <directory>modules</directory>
+            <directory>controllers</directory>
+            <directory>commands</directory>
+        </include>
+    </source>
+</phpunit>

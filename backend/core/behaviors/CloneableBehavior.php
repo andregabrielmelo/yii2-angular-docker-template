@@ -133,7 +133,8 @@ final class CloneableBehavior extends Behavior
                     $source::class . "::$name can't be cloned: its records must point at this record's primary key, without via().",
                 );
             }
-            // find() leaves soft-deleted records behind: the copy starts with what is visible.
+            // Soft-deleted records stay behind: the copy starts with what is visible.
+            $query->notDeleted();
             $records = $query->multiple ? $query->all() : [$query->one()];
 
             foreach (array_values($records) as $index => $record) {

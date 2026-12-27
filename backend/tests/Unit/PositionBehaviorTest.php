@@ -4,23 +4,23 @@ declare(strict_types=1);
 
 namespace tests\Unit;
 
-use Codeception\Test\Unit;
+use Override;
 use RuntimeException;
 use tests\Support\App\TestItem;
 use tests\Support\App\TestStep;
-use tests\Support\UnitTester;
+use tests\Support\TestCase;
 use yii\db\ActiveRecord as YiiActiveRecord;
 use yii\db\IntegrityException;
 use yii\db\Query;
 
-final class PositionBehaviorTest extends Unit
+final class PositionBehaviorTest extends TestCase
 {
-    protected UnitTester $tester;
-
     private int $itemId;
 
-    protected function _before(): void
+    #[Override]
+    protected function setUp(): void
     {
+        parent::setUp();
         $this->itemId = $this->newItem();
     }
 
@@ -238,7 +238,7 @@ final class PositionBehaviorTest extends Unit
 
     private function reload(TestStep $step): TestStep
     {
-        return TestStep::find()->withDeleted()->andWhere(['id' => $step->id])->one() ?? throw new RuntimeException("Step $step->id is gone.");
+        return TestStep::find()->andWhere(['id' => $step->id])->one() ?? throw new RuntimeException("Step $step->id is gone.");
     }
 
     /**

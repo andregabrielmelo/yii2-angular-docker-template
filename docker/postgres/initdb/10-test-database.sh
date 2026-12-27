@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs once, on an empty data volume (docker-entrypoint-initdb.d). Creates the database the
-# Codeception suites use, and the extensions in both databases: unaccent lets searches ignore
+# tests use, and the extensions in both databases: unaccent lets searches ignore
 # accents. The migrations create the extensions too, with IF NOT EXISTS, for servers that
 # don't run this script.
 set -eu

@@ -4,17 +4,20 @@ declare(strict_types=1);
 
 namespace tests\Unit;
 
-use Codeception\Test\Unit;
+use Override;
+use tests\Support\TestCase;
 use yii\base\InvalidConfigException;
 
-final class GlobalFunctionsTest extends Unit
+final class GlobalFunctionsTest extends TestCase
 {
     private const string NAME = 'TEST_ENV_VALUE';
 
-    protected function _after(): void
+    #[Override]
+    protected function tearDown(): void
     {
         putenv(self::NAME);
         unset($_ENV[self::NAME]);
+        parent::tearDown();
     }
 
     public function testReturnsTheVariable(): void

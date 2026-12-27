@@ -15,14 +15,11 @@
         "yiisoft/yii2-symfonymailer": "^5.0"
     },
     "require-dev": {
-        "codeception/codeception": "^5.4",
-        "codeception/module-asserts": "^3.3",
-        "codeception/module-rest": "^3.4",
-        "codeception/module-yii2": "^2.0",
         "friendsofphp/php-cs-fixer": "^3.95",
         "mis/yii2-ide-helper": "^1.0",
         "phpstan/phpstan": "^2.4",
         "phpstan/phpstan-strict-rules": "^2.1",
+        "phpunit/phpunit": "^13.5",
         "rector/rector": "^2.9",
         "spaze/phpstan-disallowed-calls": "^4.15",
         "yiisoft/yii2-debug": "^2.1.28",
@@ -59,10 +56,7 @@
     "scripts": {
         "cs": "php-cs-fixer fix --dry-run --diff",
         "cs:fix": "php-cs-fixer fix",
-        "phpstan": [
-            "codecept build --quiet",
-            "phpstan analyse --memory-limit=1G"
-        ],
+        "phpstan": "phpstan analyse --memory-limit=1G",
         "rector": "rector process --dry-run",
         "rector:fix": "rector process",
         "check": [
@@ -74,8 +68,7 @@
         "test": [
             "@php tests/bin/yii migrate --interactive=0",
             "@php tests/bin/yii rbac/sync",
-            "codecept build --quiet",
-            "codecept run"
+            "phpunit"
         ]
     },
     "repositories": [
@@ -85,6 +78,6 @@
         }
     ],
     "scripts-descriptions": {
-        "phpstan": "PHPStan, after generating the Codeception tester classes it reads (tests/Support/_generated, not committed)."
+        "test": "Migrates the test database (tests/bin/yii), syncs its RBAC tables, then runs PHPUnit."
     }
 }

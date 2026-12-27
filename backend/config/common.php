@@ -53,6 +53,7 @@ $config = [
                 jwt: Yii::$app->jwt,
                 mailer: Yii::$app->mailer,
                 security: Yii::$app->security,
+                authManager: Yii::$app->authManager,
                 appUrl: $appUrl,
                 senderEmail: $mailerFrom,
                 senderName: $appName,
@@ -81,8 +82,6 @@ $config = [
             'username' => env('DB_USER'),
             'password' => env('DB_PASSWORD'),
             'enableSchemaCache' => YII_ENV_PROD,
-            'schemaCacheDuration' => 3600,
-            'schemaCache' => 'cache',
         ],
         'i18n' => [
             'translations' => [

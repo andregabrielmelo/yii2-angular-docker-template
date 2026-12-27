@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace tests\Unit;
 
-use Codeception\Test\Unit;
 use PhpCsFixer\Tokenizer\Tokens;
 use SplFileInfo;
+use tests\Support\TestCase;
 use tools\CodeStyle\NoUnneededStringBracesFixer;
 
-final class NoUnneededStringBracesFixerTest extends Unit
+final class NoUnneededStringBracesFixerTest extends TestCase
 {
     /** @return iterable<string, array{string, string}> */
     private static function fixed(): iterable

@@ -5,16 +5,16 @@ declare(strict_types=1);
 namespace tests\Unit;
 
 use app\core\auth\Jwt;
-use Codeception\Test\Unit;
 use DateTimeImmutable;
 use Lcobucci\JWT\Configuration;
 use Lcobucci\JWT\Signer\Hmac\Sha256;
 use Lcobucci\JWT\Signer\Key\InMemory;
 use Lcobucci\JWT\Token\RegisteredClaims;
 use tests\Support\FrozenClock;
+use tests\Support\TestCase;
 use yii\base\InvalidConfigException;
 
-final class JwtTest extends Unit
+final class JwtTest extends TestCase
 {
     private const string SECRET = 'a-test-secret-that-is-long-enough-for-hs256'; // gitleaks:allow (a test key)
 

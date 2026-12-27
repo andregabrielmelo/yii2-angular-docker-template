@@ -9,10 +9,13 @@ use app\core\db\ActiveQuery;
 use app\core\enums\Role;
 use app\core\enums\UserStatus;
 use app\core\models\User;
+use Override;
+use yii\data\ActiveDataProvider;
 use yii\db\Query;
 
 /**
- * The users list: `q` searches name and email; filters `status`, and `role` (users who have that role, among others).
+ * The users list: `q` searches name and email (ignoring case); filters `status`, and `role`
+ * (users who have that role, among others).
  *
  * @extends SearchModel<User>
  */
@@ -37,20 +40,28 @@ final class UserSearch extends SearchModel
         ];
     }
 
-    protected function applySearch(ActiveQuery $query, string $term): void
+    #[Override]
+    public function search(array $params): ActiveDataProvider
     {
-        $query->andWhere($this->unaccentLike(['name', 'email'], $term));
-    }
+        $dataProvider = parent::search($params);
+        /** @var ActiveQuery<User> $query parent::search() built it from User::find()->notDeleted() */
+        $query = $dataProvider->query;
+        $tableName = User::tableName();
 
-    protected function applyFilters(ActiveQuery $query): void
-    {
-        $query->andFilterWhere(['status' => $this->status]);
+        $query->andFilterWhere(["$tableName.status" => $this->status]);
         if (is_string($this->role) && $this->role !== '') {
             // auth_assignment.user_id is text (Yii's schema).
-            $query->andWhere(['in', 'CAST(id AS varchar)', new Query()
+            $query->andWhere(['in', "CAST($tableName.id AS varchar)", new Query()
                 ->select('user_id')
                 ->from('{{%auth_assignment}}')
                 ->where(['item_name' => $this->role])]);
         }
+
+        return $dataProvider;
+    }
+
+    protected function searchColumns(): array
+    {
+        return ['name', 'email'];
     }
 }

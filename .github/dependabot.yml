@@ -12,8 +12,8 @@ updates:
     groups: # packages released together are bumped in one PR (first matching group wins)
       yii:
         patterns: ["yiisoft/*"]
-      codeception:
-        patterns: ["codeception/*"]
+      phpunit:
+        patterns: ["phpunit/*"]
       static-analysis:
         patterns: ["phpstan/*", "rector/*", "friendsofphp/php-cs-fixer"]
 
