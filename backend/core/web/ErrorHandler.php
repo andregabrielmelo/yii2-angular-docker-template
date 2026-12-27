@@ -14,7 +14,6 @@ use Override;
 use Yii;
 use yii\base\InvalidConfigException;
 use yii\base\UserException;
-use yii\di\Instance;
 use yii\web\HttpException;
 use yii\web\JsonResponseFormatter;
 use yii\web\Response;
@@ -47,19 +46,17 @@ final class ErrorHandler extends \yii\web\ErrorHandler
     #[Override]
     protected function renderException($exception): void
     {
-        if (Yii::$app?->has('response') === true) {
-            $response = Instance::ensure('response', Response::class);
-            $response->formatters[Response::FORMAT_JSON] = [
-                'class' => JsonResponseFormatter::class,
-                'contentType' => 'application/problem+json; charset=UTF-8',
-                'encodeOptions' => JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
-            ];
-            $response->formatters[Response::FORMAT_XML] = [
-                'class' => XmlResponseFormatter::class,
-                'contentType' => 'application/problem+xml',
-                'rootTag' => 'problem',
-            ];
-        }
+        $response = Yii::$app->response;
+        $response->formatters[Response::FORMAT_JSON] = [
+            'class' => JsonResponseFormatter::class,
+            'contentType' => 'application/problem+json; charset=UTF-8',
+            'encodeOptions' => JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+        ];
+        $response->formatters[Response::FORMAT_XML] = [
+            'class' => XmlResponseFormatter::class,
+            'contentType' => 'application/problem+xml',
+            'rootTag' => 'problem',
+        ];
 
         parent::renderException($exception);
     }
@@ -88,7 +85,7 @@ final class ErrorHandler extends \yii\web\ErrorHandler
             'detail' => $this->detail($exception, $errorCode),
             // "Not Found" → not_found, "Too Many Requests" → too_many_requests
             'code' => $errorCode->value ?? trim((string) preg_replace('/[^a-z0-9]+/', '_', strtolower(Response::$httpStatuses[$status] ?? 'error')), '_'),
-            'requestId' => Instance::ensure('requestId', RequestId::class)->getId(),
+            'requestId' => Yii::$app->requestId->id,
         ];
         if ($exception instanceof ValidationException) {
             $problem['errors'] = $exception->errors;

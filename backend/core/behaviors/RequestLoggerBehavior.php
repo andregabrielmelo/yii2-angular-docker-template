@@ -4,15 +4,11 @@ declare(strict_types=1);
 
 namespace app\core\behaviors;
 
-use app\core\components\RequestId;
 use Yii;
 use yii\base\Controller;
 use yii\base\Event;
 use yii\base\InvalidConfigException;
-use yii\di\Instance;
-use yii\web\Request;
 use yii\web\Response;
-use yii\web\User as WebUser;
 
 class RequestLoggerBehavior
 {
@@ -38,10 +34,10 @@ class RequestLoggerBehavior
             return;
         }
 
-        $request = Instance::ensure('request', Request::class);
-        $requestIdComponent = Instance::ensure('requestId', RequestId::class);
+        $request = Yii::$app->request;
+        $requestIdComponent = Yii::$app->requestId;
         $requestId = $requestIdComponent->getId();
-        $user = Instance::ensure('user', WebUser::class);
+        $user = Yii::$app->user;
 
         $message = [
             'request_id' => $requestId,
@@ -63,6 +59,6 @@ class RequestLoggerBehavior
      */
     public function beforeAction(): string
     {
-        return Instance::ensure('requestId', RequestId::class)->getId();
+        return Yii::$app->requestId->id;
     }
 }

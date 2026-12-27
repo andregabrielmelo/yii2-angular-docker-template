@@ -6,8 +6,7 @@ namespace app\core\auth;
 
 use Lcobucci\JWT\UnencryptedToken;
 use Override;
-use yii\base\InvalidConfigException;
-use yii\di\Instance;
+use Yii;
 use yii\filters\auth\HttpBearerAuth;
 use yii\web\IdentityInterface;
 use yii\web\Request;
@@ -26,21 +25,6 @@ use yii\web\User;
  */
 final class JwtHttpBearerAuth extends HttpBearerAuth
 {
-    /** @var Jwt|string|array<string, mixed> the `jwt` component, its id or its configuration */
-    public Jwt|string|array $jwt = 'jwt';
-
-    private Jwt $component;
-
-    /**
-     * @throws InvalidConfigException
-     */
-    #[Override]
-    public function init(): void
-    {
-        parent::init();
-        $this->component = Instance::ensure($this->jwt, Jwt::class);
-    }
-
     /**
      * @param User<IdentityInterface> $user
      * @param Request $request
@@ -56,7 +40,7 @@ final class JwtHttpBearerAuth extends HttpBearerAuth
             return null;
         }
 
-        $token = $this->component->loadToken($matches[1]);
+        $token = Yii::$app->jwt->loadToken($matches[1]);
         $identity = $token instanceof UnencryptedToken ? $user->loginByAccessToken($token, self::class) : null;
         if ($identity === null) {
             $this->challenge($response);

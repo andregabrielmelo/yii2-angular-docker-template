@@ -8,7 +8,6 @@ declare(strict_types=1);
  * fails when one isn't set; there are no *-local.php files to copy.
  */
 
-use app\core\auth\Jwt;
 use app\core\base\EventBootstrap;
 use app\core\components\RequestId;
 use app\core\db\ActiveQuery;
@@ -16,14 +15,11 @@ use app\core\db\ActiveRecord;
 use app\core\log\FileTarget;
 use app\core\services\UserService;
 use app\core\services\UserServiceInterface;
-use yii\base\Security;
 use yii\caching\FileCache;
 use yii\db\Connection;
-use yii\di\Instance;
 use yii\gii\generators\model\Generator as ModelGenerator;
 use yii\gii\Module as GiiModule;
 use yii\i18n\PhpMessageSource;
-use yii\mail\MailerInterface;
 use yii\rbac\DbManager;
 use yii\rbac\ManagerInterface;
 use yii\symfonymailer\Mailer;
@@ -46,7 +42,7 @@ $config = [
     ],
     'container' => [
         'definitions' => [
-            ManagerInterface::class => static fn(): ManagerInterface => Instance::ensure('authManager', ManagerInterface::class),
+            ManagerInterface::class => static fn(): ManagerInterface => Yii::$app->authManager,
         ],
         // Services: one instance per application, built by a factory that hands the constructor
         // its components and settings (ADR 003). A factory, not autowiring: Yii builds the jwt and
@@ -54,9 +50,9 @@ $config = [
         'singletons' => [
             // jwt is a web component (web.php): the console can't build this one.
             UserServiceInterface::class => static fn(): UserServiceInterface => new UserService(
-                jwt: Instance::ensure('jwt', Jwt::class),
-                mailer: Instance::ensure('mailer', MailerInterface::class),
-                security: Instance::ensure('security', Security::class),
+                jwt: Yii::$app->jwt,
+                mailer: Yii::$app->mailer,
+                security: Yii::$app->security,
                 appUrl: $appUrl,
                 senderEmail: $mailerFrom,
                 senderName: $appName,

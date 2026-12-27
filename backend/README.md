@@ -31,6 +31,7 @@ docker compose exec api ./yii rbac/sync         # write the Role and Permission 
 | `runtime/` | Logs, caches and the debug panel's data (not committed) |
 | `tests/` | Codeception: `Unit/`, `Functional/`, `Support/` (testers, test-only models and endpoints in `App/`, their tables in `Migrations/`), and `bin/yii`, the console on the test database |
 | `tools/` | Development tools that aren't part of the app: `CodeStyle/`, the template's own PHP-CS-Fixer rules (not in the production image) |
+| `stubs/` | For PHPStan only: `Application.php`, the type of `Yii::$app` with the app's components |
 | `docker/` | The PHP image (`Dockerfile`: targets `dev`, and `prod` for production), PHP and FPM settings, the dev entrypoint, the production `migrate.sh`, the dev nginx config |
 
 One application, two entry points: `web/index.php` merges `config/common.php` with `config/web.php`, and `yii` merges it with `config/console.php` ([ADR 002](../docs/adr/002-one-yii-application.md)). Everything is in the `app\` namespace, autoloaded through Composer's PSR-4 map (`tests\` in development); `@app` is the backend folder. Code the console runs (`core/`) never uses web-only classes such as `Yii::$app->request`.
@@ -154,4 +155,4 @@ The test app (`tests/_config/test.php`) is `config/test.php` plus the test-only 
 
 ## Static analysis
 
-PHPStan runs at level 8 (`phpstan.neon`). `Yii::$app` is typed as nullable, so code that needs a component asks for it with its type, `Instance::ensure('db', Connection::class)`, instead of reading `Yii::$app->db`.
+PHPStan runs at level 8 (`phpstan.neon`). Code reads components as `Yii::$app->db`: `phpstan-bootstrap.php` types `Yii::$app` as `stubs/Application.php`, the web application with the components `config/` adds (`jwt`, `requestId`...). Add a `@property-read` line there for a new component.

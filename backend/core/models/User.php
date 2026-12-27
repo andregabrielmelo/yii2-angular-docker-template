@@ -15,11 +15,7 @@ use Override;
 use SensitiveParameter;
 use Yii;
 use yii\base\NotSupportedException;
-use yii\base\Security;
-use yii\caching\CacheInterface;
-use yii\di\Instance;
 use yii\filters\RateLimitInterface;
-use yii\rbac\ManagerInterface;
 use yii\web\IdentityInterface;
 use yii\web\User as WebUser;
 
@@ -204,7 +200,7 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
         if ($this->getIsNewRecord()) {
             return [];
         }
-        $names = array_map(strval(...), array_keys(self::authManager()->getPermissionsByUser($this->id)));
+        $names = array_map(strval(...), array_keys(Yii::$app->authManager->getPermissionsByUser($this->id)));
         sort($names);
 
         return $names;
@@ -217,7 +213,7 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
 
     public function validatePassword(#[SensitiveParameter] string $password): bool
     {
-        return self::security()->validatePassword($password, $this->password_hash);
+        return Yii::$app->security->validatePassword($password, $this->password_hash);
     }
 
     #[Override]
@@ -227,7 +223,7 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
             return false;
         }
         if ($this->password !== null && $this->password !== '') {
-            $this->password_hash = self::security()->generatePasswordHash($this->password);
+            $this->password_hash = Yii::$app->security->generatePasswordHash($this->password);
         }
 
         return true;
@@ -322,7 +318,7 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
      */
     public function loadAllowance($request, $action): array
     {
-        $allowance = self::cache()->get($this->rateLimitKey());
+        $allowance = Yii::$app->cache->get($this->rateLimitKey());
 
         return is_array($allowance) && count($allowance) === 2 && is_int($allowance[0]) && is_int($allowance[1])
             ? [$allowance[0], $allowance[1]]
@@ -335,7 +331,7 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
      */
     public function saveAllowance($request, $action, $allowance, $timestamp): void
     {
-        self::cache()->set($this->rateLimitKey(), [$allowance, $timestamp], self::RATE_WINDOW);
+        Yii::$app->cache->set($this->rateLimitKey(), [$allowance, $timestamp], self::RATE_WINDOW);
     }
 
     /**
@@ -348,7 +344,7 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
         if ($this->getIsNewRecord()) {
             return [];
         }
-        $assigned = self::authManager()->getRolesByUser($this->id);
+        $assigned = Yii::$app->authManager->getRolesByUser($this->id);
 
         return array_values(array_filter(Role::values(), static fn(string $name): bool => isset($assigned[$name])));
     }
@@ -360,7 +356,7 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
      */
     private function assignRoles(array $names): void
     {
-        $manager = self::authManager();
+        $manager = Yii::$app->authManager;
         $current = $manager->getRolesByUser($this->id);
         foreach (array_diff_key($current, array_flip($names)) as $role) {
             $manager->revoke($role, $this->id);
@@ -384,24 +380,9 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
      */
     private static function signedInId(): ?int
     {
-        $user = Yii::$app?->get('user', false);
+        $user = Yii::$app->get('user', false);
         $id = $user instanceof WebUser ? $user->getId() : null;
 
         return is_numeric($id) ? (int) $id : null;
-    }
-
-    private static function authManager(): ManagerInterface
-    {
-        return Instance::ensure('authManager', ManagerInterface::class);
-    }
-
-    private static function security(): Security
-    {
-        return Instance::ensure('security', Security::class);
-    }
-
-    private static function cache(): CacheInterface
-    {
-        return Instance::ensure('cache', CacheInterface::class);
     }
 }

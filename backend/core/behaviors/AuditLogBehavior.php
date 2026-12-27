@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace app\core\behaviors;
 
-use app\core\components\RequestId;
 use app\core\db\ActiveRecord;
 use app\core\models\AuditLog;
 use Throwable;
@@ -71,9 +70,8 @@ final class AuditLogBehavior extends Behavior
     {
         $record = $this->record();
         $primaryKey = $record->getPrimaryKey(true);
-        $requestId = Yii::$app?->has('requestId') === true ? Yii::$app->get('requestId') : null;
         // The console has no `user` component, so changes made there have no user id.
-        $user = Yii::$app?->has('user') === true ? Yii::$app->get('user') : null;
+        $user = Yii::$app->get('user', false);
         $userId = $user instanceof WebUser ? $user->getId() : null;
 
         $db = $record::getDb();
@@ -88,7 +86,7 @@ final class AuditLogBehavior extends Behavior
             $log->old_values = $old;
             $log->new_values = $new;
             $log->user_id = $userId === null ? null : (int) $userId;
-            $log->request_id = $requestId instanceof RequestId ? $requestId->getId() : null;
+            $log->request_id = Yii::$app->requestId->id;
             $log->insert(false);
 
             $transaction->commit();

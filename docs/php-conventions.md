@@ -1,6 +1,6 @@
 # PHP and Yii 2 conventions
 
-How the backend's PHP is written, on top of the rules in [`AGENTS.md`](../AGENTS.md) (strict types, `final`, enums, `Instance::ensure`, exceptions, `Yii::t`). The sources are [PHP: The Right Way](https://phptherightway.com/), the [Yii 2.0 guide](https://www.yiiframework.com/doc/guide/2.0/en) and [Php Inspections (EA Extended)](https://github.com/kalessil/phpinspectionsea/tree/master/docs). [ADR 005](adr/005-php-strict-types-enums-and-conventions.md) records why.
+How the backend's PHP is written, on top of the rules in [`AGENTS.md`](../AGENTS.md) (strict types, `final`, enums, `Yii::$app->db`, exceptions, `Yii::t`). The sources are [PHP: The Right Way](https://phptherightway.com/), the [Yii 2.0 guide](https://www.yiiframework.com/doc/guide/2.0/en) and [Php Inspections (EA Extended)](https://github.com/kalessil/phpinspectionsea/tree/master/docs). [ADR 005](adr/005-php-strict-types-enums-and-conventions.md) records why.
 
 **(tool)** marks a rule that `composer check` enforces: PHP-CS-Fixer fixes it (`composer cs:fix`) or PHPStan reports it. The other rules are up to the author and the review.
 
@@ -11,9 +11,9 @@ How the backend's PHP is written, on top of the rules in [`AGENTS.md`](../AGENTS
 Import every class with `use` and write its short name. Call global functions and constants plainly: no `use function`, no `use const`, no leading `\`. PHP finds them without help. Code has no namespace paths.
 
 ```php
-use yii\db\Connection;
+use yii\db\Query;
 
-$db = Instance::ensure('db', Connection::class);   // not \yii\db\Connection::class
+$query = new Query();                              // not new \yii\db\Query()
 if (is_string($value)) {                           // not \is_string($value), nor `use function is_string;`
 ```
 
@@ -79,7 +79,7 @@ Never write `"${name}"` (deprecated since PHP 8.2). `App/no_unneeded_string_brac
 
 ### Dependencies
 
-- **B27.** A service is a plain `final readonly` class, not a `Component`, and implements a `<Name>ServiceInterface`. It gets every component and setting it needs through its constructor, never from `Instance::ensure()`, `Yii::$app->...` or `Yii::$container->get()` halfway through a method. Hidden dependencies are hard to test ([ADR 003](adr/003-services-behind-interfaces.md)).
+- **B27.** A service is a plain `final readonly` class, not a `Component`, and implements a `<Name>ServiceInterface`. It gets every component and setting it needs through its constructor, never from `Yii::$app->...` or `Yii::$container->get()` halfway through a method. Hidden dependencies are hard to test ([ADR 003](adr/003-services-behind-interfaces.md)).
 
 ## C. Yii 2
 
@@ -109,7 +109,7 @@ Never write `"${name}"` (deprecated since PHP 8.2). `App/no_unneeded_string_brac
 ### Components and logging
 
 - **C12.** Log with a category: `Yii::info($message, __METHOD__)`. Never log request data or secrets ([`AGENTS.md`](../AGENTS.md#5-security)).
-- **C13.** Bind each service's interface once, in `container.singletons` in `config/common.php`, with a factory closure that passes the constructor its components (`Instance::ensure()`) and its `env()` settings (read when the file loads, outside the closure). `UserServiceInterface` is the example. Inject the interface; don't `new` a service inside an action ([ADR 003](adr/003-services-behind-interfaces.md)).
+- **C13.** Bind each service's interface once, in `container.singletons` in `config/common.php`, with a factory closure that passes the constructor its components (`Yii::$app->jwt`) and its `env()` settings (read when the file loads, outside the closure). `UserServiceInterface` is the example. Inject the interface; don't `new` a service inside an action ([ADR 003](adr/003-services-behind-interfaces.md)).
 - **C14.** Use Yii's helpers instead of writing your own: `ArrayHelper`, `Json` and `Html::encode`. `Json::encode()` and `Json::decode()` throw on bad input, where `json_encode()` and `json_decode()` without flags fail silently.
 
 ## The tools

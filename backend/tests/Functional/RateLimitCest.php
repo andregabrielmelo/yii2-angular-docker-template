@@ -6,8 +6,7 @@ namespace tests\Functional;
 
 use app\core\models\User;
 use tests\Support\FunctionalTester;
-use yii\caching\CacheInterface;
-use yii\di\Instance;
+use Yii;
 
 /**
  * Yii's RateLimiter: signed-in users get User::RATE_LIMIT requests per User::RATE_WINDOW
@@ -34,7 +33,7 @@ final class RateLimitCest
     public function pastTheLimitIsA429(FunctionalTester $I): void
     {
         $user = $I->amSignedInAs();
-        Instance::ensure('cache', CacheInterface::class)->set([User::class, 'rate-limit', $user->id], [0, time()]);
+        Yii::$app->cache->set([User::class, 'rate-limit', $user->id], [0, time()]);
 
         $I->sendGet('/api/users/me');
 

@@ -35,6 +35,10 @@ parameters:
     bootstrapFiles:
         - phpstan-bootstrap.php
 
+    # The type phpstan-bootstrap.php gives Yii::$app: the app with its components.
+    scanFiles:
+        - stubs/Application.php
+
     # Set from the environment at runtime (web/index.php, yii): either branch can run.
     dynamicConstantNames:
         - YII_DEBUG

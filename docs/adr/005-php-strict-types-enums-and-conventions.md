@@ -16,7 +16,7 @@ Yii 2 runs on old and new PHP alike, and code written for it often relies on loo
 
 ## Consequences
 
-- PHPStan types `Yii::$app` as nullable, so code asks for components with their type (`Instance::ensure('db', Connection::class)`).
+- Code reads components from the app (`Yii::$app->db`), which always has them; `phpstan-bootstrap.php` types `Yii::$app` as `stubs/Application.php`, which lists the app's components with their types.
 - `composer cs:fix` writes the imports, unqualifies the functions and drops the braces, so none of it needs remembering.
 - A genuinely needed banned call or strict-rule exception is a `@phpstan-ignore <identifier> (reason)` on its line. Review those; never lower the level or add a baseline.
 - New PHP versions wait for Yii's support; Dependabot doesn't propose PHP 8.6 yet.

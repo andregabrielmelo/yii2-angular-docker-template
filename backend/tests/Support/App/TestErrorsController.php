@@ -6,9 +6,8 @@ namespace tests\Support\App;
 
 use app\core\rest\Controller;
 use Override;
+use Yii;
 use yii\base\DynamicModel;
-use yii\di\Instance;
-use yii\web\Request;
 
 /**
  * Endpoints that fail on purpose, to test the problem details responses. (An unexpected
@@ -26,7 +25,7 @@ final class TestErrorsController extends Controller
     {
         $model = new DynamicModel(['email', 'age']);
         $model->addRule(['email', 'age'], 'required')->addRule(['email'], 'email')->addRule(['age'], 'integer', ['min' => 18]);
-        $this->validate($model, (array) Instance::ensure('request', Request::class)->getBodyParams());
+        $this->validate($model, (array) Yii::$app->request->getBodyParams());
 
         return $model->getAttributes();
     }

@@ -7,11 +7,9 @@ namespace app\modules\v1\users\controllers;
 use app\core\exceptions\ValidationException;
 use app\core\models\User;
 use app\core\rest\Controller;
+use Yii;
 use yii\db\Exception;
-use yii\di\Instance;
-use yii\web\Request;
 use yii\web\UnauthorizedHttpException;
-use yii\web\User as WebUser;
 
 /**
  * The signed-in user's own account: GET /api/users/me (profile, roles and permissions, what the
@@ -27,7 +25,7 @@ final class MeController extends Controller
     public function actionView(): array
     {
         /** @var User $user */
-        $user = Instance::ensure('user', WebUser::class)->identity;
+        $user = Yii::$app->user->identity;
         return $user->toArray([], ['roles', 'permissions']);
     }
 
@@ -39,10 +37,10 @@ final class MeController extends Controller
     public function actionUpdate(): array
     {
         /** @var User $user */
-        $user = Instance::ensure('user', WebUser::class)->identity;
+        $user = Yii::$app->user->identity;
         // The profile scenario: the name (and the version), never the email, status or roles.
         $user->setScenario(User::SCENARIO_PROFILE);
-        $body = Instance::ensure('request', Request::class)->getBodyParams();
+        $body = Yii::$app->request->getBodyParams();
         $this->validate($user, is_array($body) ? $body : []);
         $user->save(false);
 

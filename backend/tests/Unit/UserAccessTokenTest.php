@@ -11,7 +11,6 @@ use app\core\services\UserServiceInterface;
 use Codeception\Test\Unit;
 use Lcobucci\JWT\UnencryptedToken;
 use Yii;
-use yii\di\Instance;
 
 /**
  * The access token's subject: UserService writes it, User reads it (active users only).
@@ -67,7 +66,7 @@ final class UserAccessTokenTest extends Unit
         $this->user = new User(['name' => 'Ana', 'email' => 'ana@example.com', 'password' => 'long-enough-password', 'status' => UserStatus::Active->value]);
         $this->user->save(false);
         $this->user->refresh();
-        $this->jwt = Instance::ensure('jwt', Jwt::class);
+        $this->jwt = Yii::$app->jwt;
         $this->users = Yii::$container->get(UserServiceInterface::class);
     }
 }

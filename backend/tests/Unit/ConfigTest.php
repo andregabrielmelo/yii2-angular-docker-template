@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace tests\Unit;
 
 use Codeception\Test\Unit;
-use yii\db\Connection;
-use yii\di\Instance;
-use yii\log\Dispatcher;
+use Yii;
 use yii\log\Target;
 
 /**
@@ -18,14 +16,14 @@ final class ConfigTest extends Unit
 {
     public function testTheTestsRunOnTheTestDatabase(): void
     {
-        $dsn = Instance::ensure('db', Connection::class)->dsn;
+        $dsn = Yii::$app->db->dsn;
         $this->assertSame(env('DB_TEST_DSN'), $dsn);
         $this->assertStringEndsWith('_test', $dsn);
     }
 
     public function testTheLogFilesRecordTheQueryStringAndNoOtherRequestVariable(): void
     {
-        $targets = Instance::ensure('log', Dispatcher::class)->targets;
+        $targets = Yii::$app->log->targets;
         $this->assertNotEmpty($targets);
         foreach ($targets as $name => $target) {
             $this->assertInstanceOf(Target::class, $target);

@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace tests\Functional;
 
-use app\core\auth\Jwt;
 use app\core\enums\UserStatus;
 use app\core\models\User;
 use tests\Support\FunctionalTester;
-use yii\di\Instance;
+use Yii;
 
 /**
  * /api/auth/*: registration, sign-in, refresh and the password flows.
@@ -44,7 +43,7 @@ final class AuthCest
         $I->seeResponseCodeIs(200);
         $body = $I->grabJson();
         $I->assertSame('Bearer', $body['token_type']);
-        $I->assertSame(Instance::ensure('jwt', Jwt::class)->ttl, $body['expires_in']);
+        $I->assertSame(Yii::$app->jwt->ttl, $body['expires_in']);
         $I->assertSame(['access_token', 'token_type', 'expires_in'], array_keys($body), 'one token, nothing else');
 
         $I->amAuthenticatedAs($body['access_token']);

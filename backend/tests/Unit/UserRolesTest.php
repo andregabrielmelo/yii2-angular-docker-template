@@ -8,8 +8,7 @@ use app\core\enums\Role;
 use app\core\enums\UserStatus;
 use app\core\models\User;
 use Codeception\Test\Unit;
-use yii\di\Instance;
-use yii\rbac\ManagerInterface;
+use Yii;
 
 /**
  * A user's roles and permissions: RBAC assignments, read and written through the authManager.
@@ -34,7 +33,7 @@ final class UserRolesTest extends Unit
         $this->assertTrue($user->save());
 
         $this->assertSame([Role::User->value], $user->roles);
-        $this->assertSame([Role::User->value], array_keys(Instance::ensure('authManager', ManagerInterface::class)->getRolesByUser($user->id)));
+        $this->assertSame([Role::User->value], array_keys(Yii::$app->authManager->getRolesByUser($user->id)));
     }
 
     public function testRolesLeftOutStayAsTheyAre(): void
