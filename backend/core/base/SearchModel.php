@@ -4,44 +4,52 @@ declare(strict_types=1);
 
 namespace app\core\base;
 
-use app\core\db\ActiveQuery;
 use app\core\db\ActiveRecord;
 use app\core\exceptions\ValidationException;
+use app\core\helpers\ActiveRecordHelper;
 use Yii;
 use yii\base\InvalidConfigException;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
-use yii\db\Expression;
 
 /**
  * The query behind a list endpoint, built from the request's query parameters:
  *
- * - `q`: free-text search, defined by applySearch() (unaccentLike() searches ignoring case and
- *   accents);
- * - filters: the subclass's own attributes and rules, applied in applyFilters();
- * - `fields` and `expand`: checked against the model's fields() and extraFields() (an unknown
- *   name is a 422, not silently ignored), and `expand`ed relations are eager-loaded. The
- *   serializer picks the fields; the query always selects every column.
+ * - `q`: free-text search, ignoring case, over the columns searchColumns() names;
+ * - `fields` and `expand`: comma lists (`fields=id,name&expand=roles`), checked against the
+ *   model's fields() and extraFields() (an unknown name is a 422, not silently ignored). The
+ *   query selects the requested columns, and always the primary key (relations and getters need
+ *   it); `expand`ed relations are eager-loaded. The serializer picks the fields to show.
  *
+ * Filters are the subclass's: declare their attributes and rules, override search(), and add
+ * their conditions to parent::search()'s query, with columns qualified by the table name.
  * Soft-deleted rows are left out. Pagination and sorting are the controller's (ActiveController).
  *
  * @template T of ActiveRecord
+ *
+ * @property-read T $model
  */
 abstract class SearchModel extends Model
 {
     public ?string $q = null;
-    public ?string $fields = null;
-    public ?string $expand = null;
+
+    /** @var list<string>|string|null A comma list in the query string; the names once validated. */
+    public array|string|null $fields = null;
+
+    /** @var list<string>|string|null A comma list in the query string; the names once validated. */
+    public array|string|null $expand = null;
 
     /**
      * @return class-string<T>
      */
     abstract public function modelClass(): string;
 
-    public function formName(): string
-    {
-        return '';
-    }
+    /**
+     * The columns `q` searches.
+     *
+     * @return list<string>
+     */
+    abstract protected function searchColumns(): array;
 
     /**
      * @return array<int, mixed>
@@ -52,8 +60,9 @@ abstract class SearchModel extends Model
             [['q'], 'trim'],
             [['q'], 'string', 'max' => 200],
             [['fields', 'expand'], 'string', 'max' => 1000],
-            [['fields'], 'validateNames', 'params' => ['allowed' => 'fieldNames']],
-            [['expand'], 'validateNames', 'params' => ['allowed' => 'expandNames']],
+            [['fields', 'expand'], 'filter', 'filter' => $this->splitNames(...)],
+            [['fields'], 'validateFields'],
+            [['expand'], 'validateExpand'],
         ];
     }
 
@@ -65,71 +74,68 @@ abstract class SearchModel extends Model
      */
     public function search(array $params): ActiveDataProvider
     {
-        $this->load($params);
+        $model = $this->model;
+        $this->load($params, '');
         if (!$this->validate()) {
             throw new ValidationException($this->errors);
         }
 
         $query = $this->modelClass()::find();
-        foreach ($this->expandRoots() as $relation) {
-            $query->with($relation);
+        $tableName = $model->tableName();
+
+        if ($this->fields !== null) {
+            $query->select(array_map(static fn(string $column): string => "$tableName.$column", $this->columns($model)));
         }
+
+        if ($this->expand !== null) {
+            $query->with($this->relations($model));
+        }
+
         if ($this->q !== null && $this->q !== '') {
-            $this->applySearch($query, $this->q);
+            $condition = ['or'];
+            foreach ($this->searchColumns() as $column) {
+                $condition[] = ['ilike', "$tableName.$column", $this->q];
+            }
+            $query->andWhere($condition);
         }
-        $this->applyFilters($query);
 
         return new ActiveDataProvider(['query' => $query]);
     }
 
     /**
-     * Narrows the query to rows matching the search text `q`. Does nothing by default.
-     *
-     * @param ActiveQuery<T> $query
-     */
-    protected function applySearch(ActiveQuery $query, string $term): void {}
-
-    /**
-     * Applies the subclass's filter attributes. Does nothing by default.
-     *
-     * @param ActiveQuery<T> $query
-     */
-    protected function applyFilters(ActiveQuery $query): void {}
-
-    /**
-     * A condition matching rows where any of the columns contains $term, ignoring case and
-     * accents ("acai" finds "Açaí"). Needs the unaccent extension.
-     *
-     * @param list<string> $columns
-     *
-     * @return array<int, mixed>
-     */
-    protected function unaccentLike(array $columns, string $term): array
-    {
-        $pattern = '%' . strtr($term, ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']) . '%';
-        $condition = ['or'];
-        foreach ($columns as $column) {
-            $condition[] = new Expression(
-                sprintf('unaccent(%s) ILIKE unaccent(:search)', $this->modelClass()::getDb()->quoteColumnName($column)),
-                [':search' => $pattern],
-            );
-        }
-
-        return $condition;
-    }
-
-    /**
-     * @param array{allowed: 'fieldNames'|'expandNames'} $params
+     * @return T
      *
      * @throws InvalidConfigException
      */
-    public function validateNames(string $attribute, array $params): void
+    public function getModel(): ActiveRecord
     {
-        $allowed = $params['allowed'] === 'fieldNames' ? $this->fieldNames() : $this->expandNames();
-        // @phpstan-ignore property.dynamicName (a validator reads the attribute it's given)
-        foreach ($this->names((string) $this->$attribute) as $name) {
-            $root = explode('.', $name, 2)[0];
-            if (!in_array($root, $allowed, true)) {
+        $class = $this->modelClass();
+        // @phpstan-ignore function.alreadyNarrowedType (a check of the subclass, at runtime)
+        if (!is_a($class, ActiveRecord::class, true)) {
+            throw new InvalidConfigException(static::class . '::modelClass() must return an ActiveRecord class.');
+        }
+
+        return new $class();
+    }
+
+    public function validateFields(): void
+    {
+        $this->validateNames('fields', $this->fields, ActiveRecordHelper::fieldNames($this->modelClass()));
+    }
+
+    public function validateExpand(): void
+    {
+        $this->validateNames('expand', $this->expand, ActiveRecordHelper::expandNames($this->modelClass()));
+    }
+
+    /**
+     * @param list<string>|string|null $names
+     * @param list<string> $allowed
+     */
+    private function validateNames(string $attribute, array|string|null $names, array $allowed): void
+    {
+        foreach ((array) $names as $name) {
+            if (!in_array($this->root($name), $allowed, true)) {
                 $this->addError($attribute, Yii::t('app/error', 'Unknown name in {attribute}: {name}.', [
                     'attribute' => $attribute,
                     'name' => $name,
@@ -139,84 +145,64 @@ abstract class SearchModel extends Model
     }
 
     /**
-     * @return list<string>
-     * @throws InvalidConfigException
+     * A comma list as its names, null when there are none. Split as yii\rest\Serializer splits it,
+     * so the names checked are the names it shows. Leaves anything that isn't a string alone (the
+     * string rule has already rejected it).
      */
-    private function fieldNames(): array
+    private function splitNames(mixed $value): mixed
     {
-        // An ActiveRecord's fields() lists the attributes it holds: give it all of them.
-        $model = $this->model();
-        foreach ($model->attributes() as $attribute) {
-            $model->setAttribute($attribute, null);
+        if (!is_string($value)) {
+            return $value;
         }
+        $names = preg_split('/\s*,\s*/', $value, -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
-        return $this->namesOf($model->fields());
+        return $names === [] ? null : $names;
     }
 
     /**
-     * @return list<string>
-     * @throws InvalidConfigException
-     */
-    private function expandNames(): array
-    {
-        return $this->namesOf($this->model()->extraFields());
-    }
-
-    /**
-     * The relations to eager-load: the root of each expanded name that is a relation.
+     * The columns to select: the primary key, and the requested fields that are columns.
+     *
+     * @param T $model
      *
      * @return list<string>
-     * @throws InvalidConfigException
      */
-    private function expandRoots(): array
+    private function columns(ActiveRecord $model): array
     {
-        $model = $this->model();
-        $roots = [];
-        foreach ($this->names((string) $this->expand) as $name) {
-            $root = explode('.', $name, 2)[0];
-            if ($model->getRelation($root, false) !== null) {
-                $roots[$root] = $name;
+        $columns = $model::primaryKey();
+        foreach ((array) $this->fields as $name) {
+            $root = $this->root($name);
+            if ($model->hasAttribute($root)) {
+                $columns[] = $root;
             }
         }
 
-        return array_values($roots);
+        return array_values(array_unique($columns));
     }
 
     /**
-     * @param array<int|string, mixed> $definitions fields() or extraFields()
+     * The relations to eager-load: the root of each expanded name that is a relation (an extra
+     * field may be a plain getter, which with() can't load).
+     *
+     * @param T $model
      *
      * @return list<string>
      */
-    private function namesOf(array $definitions): array
+    private function relations(ActiveRecord $model): array
     {
-        $names = [];
-        foreach ($definitions as $key => $value) {
-            $names[] = is_int($key) ? (string) $value : $key;
+        $relations = [];
+        foreach ((array) $this->expand as $name) {
+            $root = $this->root($name);
+            if ($model->getRelation($root, false) !== null) {
+                $relations[] = $root;
+            }
         }
 
-        return $names;
+        return array_values(array_unique($relations));
     }
 
-    /**
-     * @return list<string>
-     */
-    private function names(string $list): array
+    /** `tags` of `tags.name`: the name on the model itself. */
+    private function root(string $name): string
     {
-        return array_values(array_filter(array_map(trim(...), explode(',', $list)), static fn(string $name): bool => $name !== ''));
-    }
-
-    /**
-     * @return T
-     * @throws InvalidConfigException
-     */
-    private function model(): ActiveRecord
-    {
-        $class = $this->modelClass();
-        // @phpstan-ignore function.alreadyNarrowedType (a check of the subclass, at runtime)
-        if (!is_a($class, ActiveRecord::class, true)) {
-            throw new InvalidConfigException(static::class . '::modelClass() must return an ActiveRecord class.');
-        }
-
-        return new $class();
+        return explode('.', $name, 2)[0];
     }
 }
