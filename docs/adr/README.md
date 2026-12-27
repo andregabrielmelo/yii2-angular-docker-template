@@ -32,5 +32,6 @@ Each record is one decision: the situation, what was decided, and what follows f
 | [025](025-no-openapi-description-for-now.md) | No OpenAPI description for now; hand-written frontend types | Accepted |
 | [026](026-yii-rbac-and-access-control-directly.md) | Yii's RBAC and AccessControl directly | Accepted |
 | [027](027-one-jwt-in-local-storage.md) | One JWT, no refresh tokens, kept in localStorage | Accepted |
+| [028](028-services-behind-interfaces-in-the-container.md) | Services are plain classes behind an interface, built by the container | Accepted |
 
 A new record copies the shape of these (Status, Context, Decision, Consequences), takes the next number, and is added to this table.

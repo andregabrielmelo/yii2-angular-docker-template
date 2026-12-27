@@ -4,45 +4,67 @@ declare(strict_types=1);
 
 namespace app\core\services;
 
+use app\core\auth\Jwt;
 use app\core\auth\OpaqueToken;
 use app\core\enums\UserStatus;
 use app\core\exceptions\EmailNotConfirmedException;
 use app\core\exceptions\ValidationException;
 use app\core\models\User;
-use DateInterval;
 use DateTimeImmutable;
+use Override;
 use Yii;
-use yii\base\Component;
 use yii\base\Security;
-use yii\di\Instance;
 use yii\mail\MailerInterface;
 use yii\web\BadRequestHttpException;
 use yii\web\ForbiddenHttpException;
 use yii\web\UnauthorizedHttpException;
 
 /**
- * The account flows: registration and email confirmation, signing in, password reset and
- * change. Tokens sent by email are random, single-use, expire, and are stored hashed.
+ * The account flows (UserServiceInterface says what each does). A plain class: it gets the
+ * components it uses and its settings through the constructor, and config/common.php builds the
+ * one instance the container hands out (ADR 028).
  */
-final class UserService extends Component
+final readonly class UserService implements UserServiceInterface
 {
-    /** Where the frontend runs: email links point there (APP_URL). */
-    public string $appUrl = 'http://localhost:4200';
     /** Seconds a confirmation link stays valid (3 days). */
-    public int $confirmationTtl = 259_200;
+    private const int CONFIRMATION_TTL = 259_200;
     /** Seconds a password reset link stays valid (1 hour). */
-    public int $passwordResetTtl = 3_600;
+    private const int PASSWORD_RESET_TTL = 3_600;
 
     /**
-     * Creates an inactive user and emails the confirmation link.
+     * @param string $appUrl where the frontend runs: email links point there (APP_URL)
+     * @param string $senderEmail who emails come from (MAILER_FROM)
+     * @param string $senderName the name they come from (APP_NAME)
      */
+    public function __construct(
+        private Jwt             $jwt,
+        private MailerInterface $mailer,
+        private Security        $security,
+        private string          $appUrl,
+        private string          $senderEmail,
+        private string          $senderName,
+    )
+    {
+    }
+
+    #[Override]
+    public function generateAccessToken(User $user): array
+    {
+        return [
+            'access_token' => $this->jwt->issue((string)$user->id),
+            'token_type' => 'Bearer',
+            'expires_in' => $this->jwt->ttl,
+        ];
+    }
+
+    #[Override]
     public function register(string $name, string $email, string $password): User
     {
         $user = new User(['scenario' => User::SCENARIO_REGISTER]);
         $user->setAttributes(['name' => $name, 'email' => $email, 'password' => $password]);
         $user->status = UserStatus::Inactive->value;
         if (!$user->validate()) {
-            throw ValidationException::fromModel($user);
+            throw new ValidationException(array_map(array_values(...), $user->getErrors()));
         }
         $token = $this->newConfirmationToken($user);
         $user->save(false);
@@ -51,11 +73,44 @@ final class UserService extends Component
         return $user;
     }
 
+    private function newConfirmationToken(User $user): string
+    {
+        $token = OpaqueToken::generate();
+        $user->email_verification_token = OpaqueToken::hash($token);
+        $user->email_verification_expires_at = $this->now(self::CONFIRMATION_TTL);
+
+        return $token;
+    }
+
+    private function now(int $plusSeconds = 0): string
+    {
+        return new DateTimeImmutable("+$plusSeconds seconds")->format(DATE_ATOM);
+    }
+
+    private function sendConfirmation(User $user, string $token): void
+    {
+        $this->send($user, 'confirm-email', Yii::t('app', 'Confirm your email address'), [
+            'url' => $this->appUrl . '/auth/confirm-email#token=' . urlencode($token),
+        ]);
+    }
+
     /**
-     * Activates the user a confirmation link was sent to.
-     *
-     * @throws BadRequestHttpException the link is invalid or expired
+     * @param array<string, mixed> $params
      */
+    private function send(User $user, string $view, string $subject, array $params): void
+    {
+        $sent = $this->mailer
+            ->compose(['html' => "$view-html", 'text' => "$view-text"], ['user' => $user, ...$params])
+            ->setFrom([$this->senderEmail => $this->senderName])
+            ->setTo([$user->email => $user->name])
+            ->setSubject($subject)
+            ->send();
+        if (!$sent) {
+            Yii::error(['message' => 'Email not sent.', 'view' => $view, 'user_id' => $user->id], 'mail');
+        }
+    }
+
+    #[Override]
     public function confirmEmail(string $token): User
     {
         $user = User::find()->notDeleted()->andWhere([
@@ -73,10 +128,7 @@ final class UserService extends Component
         return $user;
     }
 
-    /**
-     * Sends a new confirmation link, if the address belongs to a user who hasn't confirmed yet.
-     * Says nothing either way, so it can't be used to find out who has an account.
-     */
+    #[Override]
     public function resendConfirmation(string $email): void
     {
         $user = User::findByEmail($email);
@@ -88,19 +140,13 @@ final class UserService extends Component
         $this->sendConfirmation($user, $token);
     }
 
-    /**
-     * The user with these credentials, allowed to sign in.
-     *
-     * @throws UnauthorizedHttpException wrong email or password
-     * @throws EmailNotConfirmedException
-     * @throws ForbiddenHttpException the account is disabled
-     */
+    #[Override]
     public function authenticate(string $email, string $password): User
     {
         $user = User::findByEmail($email);
         if (!$user instanceof User) {
             // Spend the time a password check takes, so response times don't tell who exists.
-            $this->security()->validatePassword($password, '$2y$13$' . str_repeat('a', 53));
+            $this->security->validatePassword($password, '$2y$13$' . str_repeat('a', 53));
 
             throw new UnauthorizedHttpException(Yii::t('app/error', 'Incorrect email or password.'));
         }
@@ -118,10 +164,7 @@ final class UserService extends Component
         return $user;
     }
 
-    /**
-     * Emails a password reset link, if the address belongs to a user who can sign in. Says
-     * nothing either way.
-     */
+    #[Override]
     public function requestPasswordReset(string $email): void
     {
         $user = User::findByEmail($email);
@@ -131,7 +174,7 @@ final class UserService extends Component
         $token = OpaqueToken::generate();
         $user->updateAttributes([
             'password_reset_token' => OpaqueToken::hash($token),
-            'password_reset_expires_at' => $this->now($this->passwordResetTtl),
+            'password_reset_expires_at' => $this->now(self::PASSWORD_RESET_TTL),
         ]);
         $this->send($user, 'reset-password', Yii::t('app', 'Reset your password'), [
             // In the fragment, which the browser never sends to a server: no access log keeps it.
@@ -139,13 +182,7 @@ final class UserService extends Component
         ]);
     }
 
-    /**
-     * Sets the password of the user a reset link was sent to, and signs them out everywhere.
-     * Following the link also proves the address, so an unconfirmed user becomes active.
-     *
-     * @throws BadRequestHttpException the link is invalid or expired
-     * @throws ValidationException
-     */
+    #[Override]
     public function resetPassword(string $token, string $password): User
     {
         $user = User::find()->notDeleted()
@@ -165,18 +202,13 @@ final class UserService extends Component
             $user->email_verification_expires_at = null;
         }
         if (!$user->save()) {
-            throw ValidationException::fromModel($user);
+            throw new ValidationException(array_map(array_values(...), $user->getErrors()));
         }
 
         return $user;
     }
 
-    /**
-     * Changes the password of a signed-in user, after checking the current one, and signs them
-     * out everywhere (the caller issues new tokens for this client).
-     *
-     * @throws ValidationException
-     */
+    #[Override]
     public function changePassword(User $user, string $currentPassword, string $password): void
     {
         if (!$user->validatePassword($currentPassword)) {
@@ -184,51 +216,7 @@ final class UserService extends Component
         }
         $user->password = $password;
         if (!$user->save()) {
-            throw ValidationException::fromModel($user);
+            throw new ValidationException(array_map(array_values(...), $user->getErrors()));
         }
-    }
-
-    private function newConfirmationToken(User $user): string
-    {
-        $token = OpaqueToken::generate();
-        $user->email_verification_token = OpaqueToken::hash($token);
-        $user->email_verification_expires_at = $this->now($this->confirmationTtl);
-
-        return $token;
-    }
-
-    private function sendConfirmation(User $user, string $token): void
-    {
-        $this->send($user, 'confirm-email', Yii::t('app', 'Confirm your email address'), [
-            'url' => $this->appUrl . '/auth/confirm-email#token=' . urlencode($token),
-        ]);
-    }
-
-    /**
-     * @param array<string, mixed> $params
-     */
-    private function send(User $user, string $view, string $subject, array $params): void
-    {
-        $sent = Instance::ensure('mailer', MailerInterface::class)
-            ->compose(['html' => "$view-html", 'text' => "$view-text"], ['user' => $user, ...$params])
-            ->setFrom(Yii::$app?->params['mailer.from'] ?? 'no-reply@example.com')
-            ->setTo([$user->email => $user->name])
-            ->setSubject($subject)
-            ->send();
-        if (!$sent) {
-            Yii::error(['message' => 'Email not sent.', 'view' => $view, 'user_id' => $user->id], 'mail');
-        }
-    }
-
-    private function now(int $plusSeconds = 0): string
-    {
-        $now = new DateTimeImmutable();
-
-        return ($plusSeconds > 0 ? $now->add(new DateInterval("PT{$plusSeconds}S")) : $now)->format(DATE_ATOM);
-    }
-
-    private function security(): Security
-    {
-        return Instance::ensure('security', Security::class);
     }
 }
