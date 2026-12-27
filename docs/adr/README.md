@@ -4,7 +4,7 @@ Each record is one decision: the situation, what was decided, and what follows f
 
 | # | Decision | Status |
 | --- | --- | --- |
-| [001](001-jwt-access-and-refresh-tokens.md) | JWT access tokens in memory, rotating refresh tokens in a cookie | Accepted |
+| [001](001-jwt-access-and-refresh-tokens.md) | JWT access tokens in memory, rotating refresh tokens in a cookie | Accepted; the refresh token, revocation and memory-only storage superseded by 027 |
 | [002](002-one-origin-no-cors.md) | One origin for the app and the API, no CORS | Accepted |
 | [003](003-problem-details-errors.md) | Errors as RFC 9457 problem details, validation as 422 | Accepted; codes narrowed by 019 |
 | [004](004-postgresql.md) | PostgreSQL | Accepted |
@@ -31,5 +31,6 @@ Each record is one decision: the situation, what was decided, and what follows f
 | [024](024-several-roles-per-user.md) | A user can have several roles | Accepted; the wrapper superseded by 026 |
 | [025](025-no-openapi-description-for-now.md) | No OpenAPI description for now; hand-written frontend types | Accepted |
 | [026](026-yii-rbac-and-access-control-directly.md) | Yii's RBAC and AccessControl directly | Accepted |
+| [027](027-one-jwt-in-local-storage.md) | One JWT, no refresh tokens, kept in localStorage | Accepted |
 
 A new record copies the shape of these (Status, Context, Decision, Consequences), takes the next number, and is added to this table.

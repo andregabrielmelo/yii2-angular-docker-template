@@ -14,6 +14,6 @@ The browser only ever talks to one origin. In development `ng serve` proxies `/a
 
 ## Consequences
 
-- No CORS configuration, no preflight requests, and the refresh cookie can be `SameSite=Strict` (ADR 001).
+- No CORS configuration, no preflight requests, and the refresh cookie can be `SameSite=Strict` (ADR 001; there has been no cookie since [027](027-one-jwt-in-local-storage.md)).
 - One nginx config decides the security headers for the app and the API together.
 - A mobile app or another site calling the API needs `CORS_ALLOWED_ORIGINS`, or a bearer-only flow (`client: cli`).

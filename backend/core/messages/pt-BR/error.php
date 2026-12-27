@@ -13,7 +13,6 @@ return [
     '{key} must be an object.' => '{key} deve ser um objeto.',
     'Confirm your email address before signing in. We can send the link again.' => 'Confirme seu endereço de email antes de entrar. Podemos enviar o link de novo.',
     'Incorrect email or password.' => 'Email ou senha incorretos.',
-    'Send the request body as JSON.' => 'Envie o corpo da requisição em JSON.',
     'Someone else changed this item. Reload it and try again.' => 'Outra pessoa alterou este item. Recarregue-o e tente novamente.',
     'Something went wrong on our side. Try again later.' => 'Algo deu errado do nosso lado. Tente novamente mais tarde.',
     'The current password is incorrect.' => 'A senha atual está incorreta.',
