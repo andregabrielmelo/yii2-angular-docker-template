@@ -1,6 +1,6 @@
 # 011. A committed OpenAPI description and generated frontend types
 
-Status: Accepted (2026-12-14)
+Status: Superseded by [025](025-no-openapi-description-for-now.md) (2026-12-26). Accepted 2026-12-14.
 
 ## Context
 

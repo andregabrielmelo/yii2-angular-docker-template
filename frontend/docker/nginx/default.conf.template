@@ -4,11 +4,9 @@
 # ${API_UPSTREAM} comes from the environment (the image's default: api:9000).
 
 # The app's CSP is the one the dev server sends (angular.json), without the websocket the dev
-# server's live reload needs. The API reference (/api/docs, app\controllers\DocsController) also
-# loads Scalar from jsDelivr, pinned by its hash, and styles itself inline.
+# server's live reload needs. A map is how a variable is set at the http level.
 map $uri $content_security_policy {
     default "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
-    /api/docs "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 }
 
 server {

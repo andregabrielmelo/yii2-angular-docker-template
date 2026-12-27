@@ -1,6 +1,6 @@
 # 020. A public API reference, served from the built description
 
-Status: Accepted (2026-12-25). Replaces [ADR 011](011-committed-openapi-and-generated-types.md)'s development-only `/api/docs`.
+Status: Superseded by [025](025-no-openapi-description-for-now.md) (2026-12-26). Accepted 2026-12-25. Replaces [ADR 011](011-committed-openapi-and-generated-types.md)'s development-only `/api/docs`.
 
 ## Context
 

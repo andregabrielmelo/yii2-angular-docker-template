@@ -1,6 +1,6 @@
 # 022. The API reference in production too
 
-Status: Accepted (2026-12-25). Amends [011](011-committed-openapi-and-generated-types.md): `/api/docs` was development only.
+Status: Superseded by [025](025-no-openapi-description-for-now.md) (2026-12-26). Accepted 2026-12-25. Amends [011](011-committed-openapi-and-generated-types.md): `/api/docs` was development only.
 
 ## Context
 
