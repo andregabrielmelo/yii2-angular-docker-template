@@ -1,5 +1,5 @@
 /**
- * API permissions, granted by the user's role. Mirrors the backend's
+ * API permissions, granted by the user's roles. Mirrors the backend's
  * common\domain\users\Permission. The UI uses these only to show or hide actions; the API
  * enforces every one of them itself.
  */

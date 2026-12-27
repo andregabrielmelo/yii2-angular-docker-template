@@ -79,13 +79,13 @@ final class RbacController extends Controller
         }
 
         // Remove what the enums no longer have. remove() also drops assignments and child links.
-        $permissionsToRemove = array_diff_key($this->authManager->getPermissions(), array_flip(array_column(Permission::cases(), 'value')));
+        $permissionsToRemove = array_diff_key($this->authManager->getPermissions(), array_flip(Permission::values()));
         foreach ($permissionsToRemove as $name => $permission) {
             $this->authManager->remove($permission);
             $this->stdout("removed permission $name\n");
         }
 
-        $rolesToRemove = array_diff_key($this->authManager->getRoles(), array_flip(array_column(Role::cases(), 'value')));
+        $rolesToRemove = array_diff_key($this->authManager->getRoles(), array_flip(Role::values()));
         foreach ($rolesToRemove as $name => $role) {
             $this->authManager->remove($role);
             $this->stdout("removed role $name\n");

@@ -18,6 +18,6 @@ return [
     'Name' => 'Nome',
     'Password' => 'Senha',
     'Reset your password' => 'Redefina sua senha',
-    'Role' => 'Papel',
+    'Roles' => 'Papéis',
     'Status' => 'Situação',
 ];

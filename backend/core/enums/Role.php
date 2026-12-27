@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace app\core\enums;
 
 /**
- * The roles, each a set of permissions. A user has exactly one role. Changing this enum and
- * running `./yii rbac/sync` updates the RBAC tables.
+ * The roles, each a set of permissions. A user has one or more roles, and the permissions of
+ * all of them. Changing this enum and running `./yii rbac/sync` updates the RBAC tables.
  */
 enum Role: string
 {
+    use Values;
+
     case Admin = 'admin';
     case User = 'user';
 
