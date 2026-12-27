@@ -80,7 +80,7 @@ docker compose exec api ./yii gii/model --tableName=project --modelClass=Project
 - **keep only the fields clients need** in `fields()`;
 - labels go through `Yii::t('app', ...)`, with their pt-BR translation in `core/messages/pt-BR/app.php` (`MessagesTest` fails on a missing one).
 
-Every model is audited (`audit_log`). One that shouldn't be unsets `AuditLogBehavior::NAME` in `behaviors()`, after `...parent::behaviors()`.
+Every model gets the base class's behaviors: timestamps, blame, soft delete and the audit log (`audit_log`). `project` has all their columns, so `Project` keeps them all; a table without some of them gets a `behaviors()` from Gii that unsets them, and a model that shouldn't be audited unsets `AuditLogBehavior::NAME` the same way.
 
 `core/models/Project.php`:
 

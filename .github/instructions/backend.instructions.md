@@ -36,7 +36,8 @@ Extend `app\core\rest\Controller`. Load and check the input with a request model
 - Generate with `./yii gii/model --tableName=<table> --modelClass=<Name> --ns='app\core\models'`, then: strict types, `final`, return types, rules only for client-settable fields, and labels through `Yii::t('app', ...)`.
 - List what clients see in `fields()` (the template does; dates through `DateHelper::datetimeToIso8601()`), never secrets or `deleted_at`; put relations in `extraFields()` for `?expand=`. A `version` column needs `optimisticLock()` returning `'version'`.
 - A model that shouldn't be audited does `unset($behaviors[AuditLogBehavior::NAME])` after `...parent::behaviors()`.
-- `find()` leaves soft-deleted rows out; `withDeleted()` keeps them. `delete()` soft-deletes when it can; `hardDelete()` deletes.
+- `find()` leaves soft-deleted rows out; `deleted()` and `withDeleted()` replace that scope. `delete()` soft-deletes when it can; `hardDelete()` deletes.
+- Every model gets timestamp, blameable, soft delete and audit: unset in `behaviors()` the ones the table has no columns for (Gii writes it).
 
 ## Errors
 

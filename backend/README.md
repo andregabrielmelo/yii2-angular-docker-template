@@ -46,7 +46,7 @@ The framework layer every feature builds on, and the features' models, enums and
 | `auth/` | `Jwt` (the `jwt` component: signs and verifies access tokens), `JwtHttpBearerAuth` (the bearer-token filter every `Controller` uses), `OpaqueToken` (random tokens, stored hashed), `SystemClock` |
 | `rest/` | `Controller`: JSON (or XML on request), bearer-token auth except for `$noAuthActions`, Yii's `RateLimiter` for signed-in users, `validate($model, $data)`, Yii's `Serializer` (lists as `{items, _links, _meta}`), and a model returned with errors as a 422. `ActiveController`: Yii's index/view/create/update/delete/options actions for one model, with `<resource>:read`/`:write` permissions (Yii's `AccessControl`; `checkAccess()` for rules about one record), pagination (`page`, `limit` ≤ 100), `sort=-name,id`, and a search model |
 | `base/` | `SearchModel`: `q` (text search, `unaccentLike()` ignores case and accents), `fields`/`expand` checked against the model, filters in `applyFilters()`; soft-deleted rows are left out. `EventBootstrap`: attaches the request logging |
-| `db/` | `ActiveRecord`: behaviors chosen by column (below), `softDelete()`, `hardDelete()`, `safeDelete()`. `ActiveQuery`: soft-deleted rows left out unless `withDeleted()` or `onlyDeleted()`. `Migration`: `timestampColumns()`, `blameColumns()`, `softDeleteColumns()`, `versionColumns()`, `positionColumn()`, `addPositionConstraint()` |
+| `db/` | `ActiveRecord`: the same behaviors for every model (below), `softDelete()`, `hardDelete()`, `safeDelete()`. `ActiveQuery`: the soft-delete scopes `notDeleted()` (what `find()` starts with), `deleted()` and `withDeleted()`. `Migration`: `timestampColumns()`, `blameColumns()`, `softDeleteColumns()`, `versionColumns()`, `positionColumn()`, `addPositionConstraint()` |
 | `behaviors/` | `SoftDeleteBehavior`, `AuditLogBehavior` (writes `AuditLog` rows), `BooleanTypecastBehavior`, `CloneableBehavior` (copy a record and what it owns), `PositionBehavior` (a 1..n order per group), `RequestLoggerBehavior` (one log line per request, and the `X-Request-ID` header) |
 | `exceptions/` | `ErrorCode` (the few codes that aren't the status: `validation_failed`, `email_not_confirmed`), `HasErrorCode` (what the exceptions with a code implement), `ValidationException` (422), `EmailNotConfirmedException` (403). Everything else throws Yii's HTTP exceptions ([ADR 010](../docs/adr/010-problem-details-errors.md)) |
 | `web/` | `ErrorHandler`: every error as problem details, a `StaleObjectException` as a 409 |
@@ -56,21 +56,35 @@ The framework layer every feature builds on, and the features' models, enums and
 
 ### Models
 
-Generate a model with Gii, `./yii gii/model --tableName=project --modelClass=Project --ns='app\core\models'` (or the Model Generator at <http://localhost:8080/gii>). Its template, `tools/gii/model/model.php`, writes a final class on `app\core\db\ActiveRecord` with `fields()` (timestamps through `DateHelper`, secret-looking columns and `deleted_at` left out) and `optimisticLock()` when the table has a `version` column. Keep only the rules for what a client may set, and the fields clients need ([the feature guide](../docs/adding-a-feature.md), step 2). The base class looks at the table's columns, passing their names to its behaviors:
+Generate a model with Gii, `./yii gii/model --tableName=project --modelClass=Project --ns='app\core\models'` (or the Model Generator at <http://localhost:8080/gii>). Its template, `tools/gii/model/model.php`, writes a final class on `app\core\db\ActiveRecord` with `fields()` (timestamps through `DateHelper`, secret-looking columns and `deleted_at` left out) and `optimisticLock()` when the table has a `version` column. The template also writes a `behaviors()` that unsets what the table has no columns for. Keep only the rules for what a client may set, and the fields clients need ([the feature guide](../docs/adding-a-feature.md), step 2).
 
-| Column(s) | Behavior |
-| --- | --- |
-| `created_at`, `updated_at` (`timestamptz`) | Set on insert and update |
-| `created_by`, `updated_by` | The signed-in user's id |
-| `deleted_at` | `delete()` and `softDelete()` set it instead of deleting; `hardDelete()` deletes; `safeDelete()` deletes unless a foreign key points at the row, then soft-deletes; `find()` leaves the row out; `$model->softDeleteBehavior->restore()` clears it (below) |
-| `version` | Starts at 0. With `optimisticLock()` returning `'version'` (Gii writes it), an update with an old `version` throws `StaleObjectException`, and the API answers 409 |
-| (any) | Every insert, update and delete is written to `audit_log`; a model that isn't audited does `unset($behaviors[AuditLogBehavior::NAME])` after `parent::behaviors()` |
+`ActiveRecord::behaviors()` returns the same list for every model, for the columns the migration template gives every table (`Migration`'s column sets):
 
-Every core behavior has a `NAME` constant, its key in `behaviors()`. A new model doesn't load its columns' defaults: call `loadDefaultValues()`, or `refresh()` after saving, when you need them.
+| Key | Columns | Behavior |
+| --- | --- | --- |
+| `BooleanTypecastBehavior::NAME` | (`boolean` rules) | Booleans typecast after find |
+| `timestamp` | `created_at`, `updated_at` (`timestamptz`) | Set on insert and update |
+| `blameable` | `created_by`, `updated_by` | The signed-in user's id (null in the console) |
+| `SoftDeleteBehavior::NAME` | `deleted_at` | `delete()` and `softDelete()` set it instead of deleting; `hardDelete()` deletes; `safeDelete()` deletes unless a foreign key points at the row, then soft-deletes; `find()` leaves the row out; `$model->softDeleteBehavior->restore()` clears it (below) |
+| `AuditLogBehavior::NAME` | (any) | Every insert, update and delete is written to `audit_log` |
+
+A model whose table lacks a behavior's columns, or that isn't audited, unsets it; one left by mistake fails on the first save or query, naming the column:
+
+```php
+public function behaviors(): array
+{
+    $behaviors = parent::behaviors();
+    unset($behaviors['blameable'], $behaviors[AuditLogBehavior::NAME]);
+
+    return $behaviors;
+}
+```
+
+A `version` column starts at 0; with `optimisticLock()` returning `'version'` (Gii writes it), an update with an old `version` throws `StaleObjectException`, and the API answers 409. Every core behavior has a `NAME` constant, its key in `behaviors()`. A new model doesn't load its columns' defaults: call `loadDefaultValues()`, or `refresh()` after saving, when you need them (a soft-delete flag especially: a `null` flag isn't its restore value, so the record looks deleted until it's set).
 
 ### Soft delete
 
-A table with `deleted_at` gets `SoftDeleteBehavior` (`SoftDeleteBehavior::NAME`, read as `$model->softDeleteBehavior`): `delete()` sets the column, `restore()` clears it, and `find()` leaves soft-deleted rows out, in relations and `findOne()` too (`find()->withDeleted()` keeps them, `onlyDeleted()` keeps only them). The scope uses the query's alias, so it stays unambiguous in a join. Each change runs in a transaction, saves the behavior's attributes and its `touchAttributes` (`updated_at` and `updated_by`, so timestamps and blame change too; `version` too, when the model locks), and raises a cancellable before event and an after event (`AfterSaveEvent`). To use other columns, replace the behavior after `...parent::behaviors()`:
+`SoftDeleteBehavior` (`SoftDeleteBehavior::NAME`, read as `$model->softDeleteBehavior`) changes records: `delete()` sets `deleted_at`, `restore()` clears it. Each change runs in a transaction, saves the behavior's attributes and its `touchAttributes` (`updated_at` and `updated_by`, so timestamps and blame change too; `version` too, when the model locks), and raises a cancellable before event and an after event (`AfterSaveEvent`). To use other columns, replace the behavior after `...parent::behaviors()`:
 
 ```php
 SoftDeleteBehavior::NAME => [
@@ -80,9 +94,23 @@ SoftDeleteBehavior::NAME => [
 ],
 ```
 
-- **Values** are scalars, null, backed enums (stored as their value) or closures taking the model. Give both lists: the restore values are also what the default scope matches, so they are never guessed. A missing list, a missing restore value or an unknown attribute throws `InvalidConfigException` when the model is created.
+- **Values** are scalars, null, backed enums (stored as their value) or closures taking the model. Give both lists, there are no defaults: a missing list or restore value throws `InvalidConfigException` when the model is created, an unknown attribute when it's first used.
 - **Removing rows** is the model's or the service's choice, not the behavior's: `hardDelete()` always deletes, `softDelete()` always soft-deletes (and throws without soft delete), and `ActiveRecord::safeDelete()` deletes unless a foreign key still points at the row (`IntegrityException`), then soft-deletes. A model that must sometimes delete for real overrides `delete()` and calls `hardDelete()`.
 - **Events**: `SoftDeleteBehavior::EVENT_BEFORE_SOFT_DELETE` and `EVENT_BEFORE_RESTORE` (a `ModelEvent`: set `$isValid = false` to cancel), `EVENT_AFTER_SOFT_DELETE` and `EVENT_AFTER_RESTORE` (an `AfterSaveEvent` with the old values), raised on the model.
+
+`ActiveQuery` selects them. `find()` starts with `notDeleted()`, so relations (lazy and `with()`), `findOne()`, validators, `SearchModel` and the REST actions never see a soft-deleted row unless asked:
+
+```php
+Project::find()->all();                // rows that aren't deleted
+Project::find()->deleted()->all();     // only deleted rows
+Project::find()->withDeleted()->all(); // every row
+```
+
+- **Each scope replaces the previous one**, so `find()->deleted()` means deleted rows, not "deleted and not deleted". A clone keeps its scope.
+- **Conditions** come from the behavior: `notDeleted()` matches the restore values; `deleted()` matches the soft-delete values, and an attribute set by a closure (a time) as `IS NOT NULL`, which needs its restore value to be null. `NOT notDeleted` is never assumed: with a status, an `archived` row is in neither scope. Set `deletedCondition` or `notDeletedCondition` on the behavior when that isn't the right predicate (`'notDeletedCondition' => ['not', ['status' => 'deleted']]`). Several attributes combine.
+- **Joins**: the scope is a condition in the ON slot. A primary query adds it to WHERE, and `joinWith()` puts a soft-deletable relation's scope in the JOIN's ON, so a deleted related row doesn't join. Its columns are qualified with the query's alias, and `alias()` (also `joinWith('item i')`) re-qualifies them.
+- **Limits**: add ON conditions with `andOnCondition()` (`onCondition()` replaces the scope, `orOnCondition()` would OR it); rename the table with `alias()`, not `from()`; `updateAll()` and `deleteAll()` aren't scoped.
+- On a model without soft delete, `notDeleted()` and `withDeleted()` change nothing and `deleted()` matches nothing.
 
 ### Copying and ordering records
 
