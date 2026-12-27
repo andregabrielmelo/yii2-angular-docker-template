@@ -16,7 +16,6 @@
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.95",
-        "mis/yii2-ide-helper": "^1.0",
         "phpstan/phpstan": "^2.4",
         "phpstan/phpstan-strict-rules": "^2.1",
         "phpunit/phpunit": "^13.5",

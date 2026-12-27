@@ -2,10 +2,9 @@
 
 declare(strict_types=1);
 
-use Mis\IdeHelper\IdeHelper;
 use yii\console\controllers\MigrateController;
 
-$config = [
+return [
     'id' => 'app-console',
     'basePath' => dirname(__DIR__),
     'controllerNamespace' => 'app\commands',
@@ -29,18 +28,3 @@ $config = [
         ],
     ],
 ];
-
-if (YII_ENV_DEV) {
-    // ./yii ide-helper writes _ide_helper.php: @property types of the components, for the IDE.
-    // A dev package, so production (no dev packages) never loads it.
-    $config['bootstrap'][] = 'ideHelper';
-    $config['components']['ideHelper'] = [
-        'class' => IdeHelper::class,
-        'configFiles' => [
-            'config/common.php',
-            'config/console.php',
-        ],
-    ];
-}
-
-return $config;
