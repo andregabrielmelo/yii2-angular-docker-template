@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "5198d64f2a80a980d99275ba79b89cdf",
+    "content-hash": "e2bf9e286876ae1805b2b7b33b864b17",
     "packages": [
         {
             "name": "bower-asset/inputmask",
@@ -6357,6 +6357,7 @@
     "prefer-lowest": false,
     "platform": {
         "php": "^8.5",
+        "ext-apcu": "*",
         "ext-intl": "*",
         "ext-pdo_pgsql": "*"
     },

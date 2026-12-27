@@ -43,6 +43,8 @@ nginx or Traefik work the same way: pass everything to `127.0.0.1:8080`, send `X
 
 Set the new tags in `.env`, then `pull` and `up -d --wait` again. `migrate` runs first; `api` and `web` are replaced once it has succeeded. To roll back, put the previous tags back. A migration that already ran stays applied, so write migrations the previous release can live with, or roll them back by hand (`docker compose ... run --rm api ./yii migrate/down 1`).
 
+The cache (rate-limit counts, RBAC data, the schema) is APCu, in the `api` container's memory ([ADR 019](../docs/adr/019-apcu-cache.md)): each deploy starts it empty. After changing roles or permissions outside a deploy (`./yii rbac/sync`), restart `api` so it drops the old RBAC data. Run one `api` container: with more, each keeps its own cache and rate-limit counts, so switch the cache to Redis first.
+
 ## Day to day
 
 ```bash

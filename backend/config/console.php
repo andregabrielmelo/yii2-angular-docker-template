@@ -2,12 +2,23 @@
 
 declare(strict_types=1);
 
+use yii\caching\ArrayCache;
 use yii\console\controllers\MigrateController;
+use yii\helpers\ReplaceArrayValue;
 
 return [
     'id' => 'app-console',
     'basePath' => dirname(__DIR__),
     'controllerNamespace' => 'app\commands',
+    'components' => [
+        // APCu is off in the CLI, and a command's memory isn't the FPM pool's anyway: the console
+        // caches only for the command's run. After rbac/sync outside a deploy, restart api so its
+        // APCu cache drops the old RBAC data (ADR 019).
+        // Replaced, not merged: ApcCache's options don't apply to ArrayCache.
+        'cache' => new ReplaceArrayValue([
+            'class' => ArrayCache::class,
+        ]),
+    ],
     'controllerMap' => [
         'migrate' => [
             'class' => MigrateController::class,

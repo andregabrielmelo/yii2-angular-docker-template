@@ -11,7 +11,8 @@
 FROM php:8.5-fpm-alpine AS base
 
 COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
-RUN install-php-extensions intl opcache pdo_pgsql
+# apcu: the cache component (ApcCache, ADR 019), in the FPM pool's shared memory.
+RUN install-php-extensions apcu intl opcache pdo_pgsql
 
 # Workers see the container's environment (DB_*, MAILER_DSN, ...): FPM clears it by default.
 COPY docker/php/fpm-pool.conf /usr/local/etc/php-fpm.d/zz-app.conf
