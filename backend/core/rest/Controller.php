@@ -72,7 +72,7 @@ class Controller extends YiiController
                 'application/json' => Response::FORMAT_JSON,
                 'application/xml' => Response::FORMAT_XML,
             ],
-            'languages' => Yii::$app->params['languages'],
+            'languages' => Yii::$app?->params['languages'] ?? [],
         ];
 
         return $behaviors;

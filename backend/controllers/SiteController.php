@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace app\controllers;
 
+use app\core\components\RequestId;
 use app\core\rest\Controller;
 use Override;
 use Yii;
+use yii\di\Instance;
+use yii\web\ErrorHandler;
 
 /**
  * Endpoints that belong to no resource: the health check that Compose and the deployment probe.
@@ -17,13 +20,14 @@ final class SiteController extends Controller
     public array $noAuthActions = ['health-check'];
 
     /**
+     * @return array<string, mixed>
      */
     public function actionError(): array
     {
-        $exception = Yii::$app->errorHandler->exception;
+        $exception = Instance::ensure('errorHandler', ErrorHandler::class)->exception;
         if ($exception !== null) {
             Yii::error([
-                'request_id' => Yii::$app->requestId->id,
+                'request_id' => Instance::ensure('requestId', RequestId::class)->getId(),
                 'exception' => $exception->getMessage(),
                 'line' => $exception->getLine(),
                 'file' => $exception->getFile(),

@@ -11,6 +11,7 @@ use Yii;
 use yii\base\InvalidConfigException;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
+use yii\di\Instance;
 use yii\filters\AccessControl;
 use yii\rest\CreateAction;
 use yii\rest\DeleteAction;
@@ -19,6 +20,7 @@ use yii\rest\OptionsAction;
 use yii\rest\UpdateAction;
 use yii\rest\ViewAction;
 use yii\web\ForbiddenHttpException;
+use yii\web\Request;
 
 /**
  * CRUD endpoints for one model: index (paginated, sorted, searchable), view, create, update and
@@ -132,7 +134,7 @@ abstract class ActiveController extends Controller
     public function prepareDataProvider(IndexAction $action): ActiveDataProvider
     {
         if ($this->searchModelClass !== null) {
-            $dataProvider = Yii::createObject($this->searchModelClass)->search(Yii::$app->request->queryParams);
+            $dataProvider = Yii::createObject($this->searchModelClass)->search(Instance::ensure('request', Request::class)->getQueryParams());
         } else {
             $dataProvider = new ActiveDataProvider(['query' => $this->modelClass::find()]);
         }

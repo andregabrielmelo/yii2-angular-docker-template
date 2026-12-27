@@ -127,7 +127,8 @@ final class Jwt extends Component
             return null;
         }
 
-        return $this->configuration->validator()->validate($token, ...$this->configuration->validationConstraints())
+        return $token instanceof UnencryptedToken
+            && $this->configuration->validator()->validate($token, ...$this->configuration->validationConstraints())
             ? $token
             : null;
     }

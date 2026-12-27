@@ -23,9 +23,9 @@ final class BooleanTypecastBehavior extends AttributeTypecastBehavior
     protected function detectAttributeTypes(): array
     {
         $types = [];
-        foreach ($this->owner->validators as $validator) {
+        foreach ($this->owner?->getValidators() ?? [] as $validator) {
             if ($validator instanceof BooleanValidator) {
-                $types += array_fill_keys($validator->attributeNames, self::TYPE_BOOLEAN);
+                $types += array_fill_keys($validator->getAttributeNames(), self::TYPE_BOOLEAN);
             }
         }
 

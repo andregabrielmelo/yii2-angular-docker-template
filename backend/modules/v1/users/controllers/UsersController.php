@@ -9,7 +9,9 @@ use app\core\rest\ActiveController;
 use app\modules\v1\users\searches\UserSearch;
 use Override;
 use Yii;
+use yii\di\Instance;
 use yii\web\ForbiddenHttpException;
+use yii\web\User as WebUser;
 
 /**
  * The users admin: /api/users and /api/users/{id}, behind users:read and users:write.
@@ -39,7 +41,7 @@ final class UsersController extends ActiveController
     #[Override]
     public function checkAccess(string $action, ?object $model = null, array $params = []): void
     {
-        if ($action === 'delete' && $model instanceof User && $model->id === Yii::$app->user->id) {
+        if ($action === 'delete' && $model instanceof User && $model->id === Instance::ensure('user', WebUser::class)->id) {
             throw new ForbiddenHttpException(Yii::t('app/error', 'You can\'t do this to your own account.'));
         }
     }

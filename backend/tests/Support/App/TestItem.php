@@ -51,6 +51,9 @@ final class TestItem extends ActiveRecord
         ];
     }
 
+    /**
+     * @return array<int|string, mixed>
+     */
     public function fields(): array
     {
         $fields = parent::fields();

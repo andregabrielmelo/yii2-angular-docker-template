@@ -4,13 +4,21 @@ declare(strict_types=1);
 
 namespace app\core\behaviors;
 
+use app\core\components\RequestId;
 use Yii;
 use yii\base\Controller;
+use yii\base\Event;
 use yii\base\InvalidConfigException;
+use yii\di\Instance;
+use yii\web\Request;
 use yii\web\Response;
+use yii\web\User as WebUser;
 
 class RequestLoggerBehavior
 {
+    /**
+     * @return array<string, string>
+     */
     public function events(): array
     {
         return [
@@ -22,7 +30,7 @@ class RequestLoggerBehavior
     /**
      * @throws InvalidConfigException
      */
-    public function beforeSend(object $event): void
+    public function beforeSend(Event $event): void
     {
         /** @var Response $response */
         $response = $event->sender;
@@ -30,18 +38,19 @@ class RequestLoggerBehavior
             return;
         }
 
-        $request = Yii::$app->request;
-        $requestIdComponent = Yii::$app->get('requestId');
-        $requestId = $requestIdComponent->id;
+        $request = Instance::ensure('request', Request::class);
+        $requestIdComponent = Instance::ensure('requestId', RequestId::class);
+        $requestId = $requestIdComponent->getId();
+        $user = Instance::ensure('user', WebUser::class);
 
         $message = [
             'request_id' => $requestId,
-            'method' => $request->method,
-            'url' => $request->absoluteUrl,
+            'method' => $request->getMethod(),
+            'url' => $request->getAbsoluteUrl(),
             'status' => $response->statusCode,
-            'user_id' => Yii::$app->user->isGuest
+            'user_id' => $user->getIsGuest()
                 ? null
-                : Yii::$app->user->id,
+                : $user->getId(),
         ];
 
         $response->isSuccessful ? Yii::info($message, 'request') : Yii::error($message, 'request');
@@ -54,6 +63,6 @@ class RequestLoggerBehavior
      */
     public function beforeAction(): string
     {
-        return Yii::$app->get('requestId')->id;
+        return Instance::ensure('requestId', RequestId::class)->getId();
     }
 }
