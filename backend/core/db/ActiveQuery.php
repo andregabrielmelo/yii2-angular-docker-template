@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace app\core\db;
 
+use InvalidArgumentException;
+use Override;
 use yii\db\ActiveQuery as YiiActiveQuery;
 
 /**
@@ -27,17 +29,23 @@ use yii\db\ActiveQuery as YiiActiveQuery;
 class ActiveQuery extends YiiActiveQuery
 {
     /**
+     * Fails fast when the model isn't a core ActiveRecord: the scopes need its conditions.
+     */
+    #[Override]
+    public function init(): void
+    {
+        parent::init();
+        $this->recordClass();
+    }
+
+    /**
      * Only rows that are not soft-deleted; every row when the model has no soft delete.
      *
      * @return $this
      */
     public function notDeleted(): static
     {
-        $modelClass = $this->modelClass;
-        if (!is_a($modelClass, ActiveRecord::class, true)) {
-            return $this;
-        }
-        $condition = $modelClass::notDeletedCondition($this->tableAlias());
+        $condition = $this->recordClass()::notDeletedCondition($this->tableAlias());
 
         return $condition === null ? $this : $this->andWhere($condition);
     }
@@ -49,12 +57,20 @@ class ActiveQuery extends YiiActiveQuery
      */
     public function deleted(): static
     {
+        return $this->andWhere($this->recordClass()::deletedCondition($this->tableAlias()) ?? '1 = 0');
+    }
+
+    /**
+     * @return class-string<ActiveRecord>
+     */
+    private function recordClass(): string
+    {
         $modelClass = $this->modelClass;
         if (!is_a($modelClass, ActiveRecord::class, true)) {
-            return $this;
+            throw new InvalidArgumentException('The $modelClass must be a subclass of ' . ActiveRecord::class . '.');
         }
 
-        return $this->andWhere($modelClass::deletedCondition($this->tableAlias()) ?? '1 = 0');
+        return $modelClass;
     }
 
     private function tableAlias(): string
