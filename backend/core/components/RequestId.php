@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace app\core\components;
 
+use Random\RandomException;
 use Yii;
 use yii\base\Component;
-use yii\web\Application as WebApplication;
+use yii\web\Request;
 
 /**
  * The id that ties together a request's log lines and its response (the X-Request-ID header,
@@ -21,6 +22,9 @@ final class RequestId extends Component
 
     private ?string $id = null;
 
+    /**
+     * @throws RandomException
+     */
     public function getId(): string
     {
         return $this->id ??= $this->fromRequest() ?? bin2hex(random_bytes(16));
@@ -28,10 +32,12 @@ final class RequestId extends Component
 
     private function fromRequest(): ?string
     {
-        if (!Yii::$app instanceof WebApplication) {
+        // The console's request has no headers.
+        $request = Yii::$app->get('request');
+        if (!$request instanceof Request) {
             return null;
         }
-        $value = Yii::$app->getRequest()->getHeaders()->get($this->headerName);
+        $value = $request->getHeaders()->get($this->headerName);
 
         return is_string($value) && preg_match('/^[A-Za-z0-9._:-]{1,128}$/', $value) === 1 ? $value : null;
     }

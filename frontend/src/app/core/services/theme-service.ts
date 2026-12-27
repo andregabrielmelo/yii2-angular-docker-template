@@ -5,7 +5,7 @@ import { Theme, isTheme } from '../enums/theme';
 export const ThemeStorageKey = 'app.theme';
 
 /**
- * The app's light or dark theme (ADR 025): the system's (`prefers-color-scheme`), followed as it
+ * The app's light or dark theme: the system's (`prefers-color-scheme`), followed as it
  * changes, until the user toggles; from then on their choice, kept in localStorage. It sets the
  * `dark` class on `<html>`, which switches the theme's tokens (styles.css). Nothing else reads
  * the system theme or touches that class; public/theme-init.js applies it before Angular starts.

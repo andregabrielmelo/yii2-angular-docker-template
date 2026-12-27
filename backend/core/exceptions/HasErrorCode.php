@@ -9,5 +9,5 @@ namespace app\core\exceptions;
  */
 interface HasErrorCode
 {
-    public function getErrorCode(): ProblemCode;
+    public function getErrorCode(): ErrorCode;
 }

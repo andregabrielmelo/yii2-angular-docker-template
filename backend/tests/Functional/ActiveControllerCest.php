@@ -6,6 +6,7 @@ namespace tests\Functional;
 
 use tests\Support\App\TestItem;
 use tests\Support\FunctionalTester;
+use yii\db\StaleObjectException;
 
 /**
  * The CRUD endpoints of app\core\rest\ActiveController, on /api/test-items.
@@ -46,9 +47,8 @@ final class ActiveControllerCest
         $I->seeResponseCodeIs(200);
         $body = $I->grabJson();
         $I->assertSame(['Banana', 'Café'], array_column($body['items'], 'name'));
-        $I->assertSame(5, $body['total']);
         $I->assertSame(['totalCount' => 5, 'pageCount' => 3, 'currentPage' => 2, 'perPage' => 2], $body['_meta']);
-        $I->assertArrayNotHasKey('_links', $body);
+        $I->assertArrayHasKey('_links', $body);
     }
 
     public function aPagePastTheEndIsEmpty(FunctionalTester $I): void
@@ -138,10 +138,9 @@ final class ActiveControllerCest
         $id = $this->idOf($I, 'Banana');
         $I->amSignedInWith('test-items:read', 'test-items:write');
         $I->sendPatch("/api/test-items/$id", ['name' => 'First', 'version' => 0]);
-        $I->sendPatch("/api/test-items/$id", ['name' => 'Second', 'version' => 0]);
 
-        $I->seeResponseCodeIs(409);
-        $I->seeResponseContainsJson(['code' => 'stale_record']);
+        // The connector rethrows it; ErrorHandlerTest checks it answers a 409.
+        $I->expectThrowable(StaleObjectException::class, static fn() => $I->sendPatch("/api/test-items/$id", ['name' => 'Second', 'version' => 0]));
         $I->seeRecord(TestItem::class, ['id' => $id, 'name' => 'First']);
     }
 
@@ -154,12 +153,12 @@ final class ActiveControllerCest
 
         $I->sendGet("/api/test-items/$id");
         $I->seeResponseCodeIs(404);
-        $I->seeResponseContainsJson(['code' => 'not_found', 'detail' => 'The item was not found.']);
+        $I->seeResponseContainsJson(['code' => 'not_found']);
 
         $I->sendGet('/api/test-items', ['q' => 'cafe']);
-        $I->assertSame(0, $I->grabJson()['total']);
+        $I->assertSame(0, $I->grabJson()['_meta']['totalCount']);
 
-        $row = $I->grabRecord(TestItem::class, ['id' => $id]);
+        $row = TestItem::find()->withDeleted()->andWhere(['id' => $id])->one();
         $I->assertInstanceOf(TestItem::class, $row);
         $I->assertNotNull($row->deleted_at);
     }

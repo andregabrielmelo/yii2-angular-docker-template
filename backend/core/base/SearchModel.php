@@ -20,26 +20,18 @@ use yii\db\Expression;
  *   accents);
  * - filters: the subclass's own attributes and rules, applied in applyFilters();
  * - `fields` and `expand`: checked against the model's fields() and extraFields() (an unknown
- *   name is a 422, not silently ignored), and `expand`ed relations are eager-loaded.
+ *   name is a 422, not silently ignored), and `expand`ed relations are eager-loaded. The
+ *   serializer picks the fields; the query always selects every column.
  *
- * Soft-deleted rows are left out, unless the subclass sets $deletedFilter: then `deleted=only` lists
- * just them and `deleted=with` lists every row. Pagination and sorting are the controller's (ActiveController).
+ * Soft-deleted rows are left out. Pagination and sorting are the controller's (ActiveController).
  *
  * @template T of ActiveRecord
  */
 abstract class SearchModel extends Model
 {
     public ?string $q = null;
-    /** `only` lists soft-deleted rows, `with` lists every row; needs $deletedFilter. */
-    public ?string $deleted = null;
     public ?string $fields = null;
     public ?string $expand = null;
-
-    /**
-     * Whether the list accepts `deleted` (only/with). Off by default: soft-deleted rows stay
-     * hidden unless a subclass, typically an admin list, opts in.
-     */
-    protected bool $deletedFilter = false;
 
     /**
      * @return class-string<T>
@@ -62,29 +54,23 @@ abstract class SearchModel extends Model
             [['fields', 'expand'], 'string', 'max' => 1000],
             [['fields'], 'validateNames', 'params' => ['allowed' => 'fieldNames']],
             [['expand'], 'validateNames', 'params' => ['allowed' => 'expandNames']],
-            [['deleted'], 'in', 'range' => ['only', 'with'], 'when' => fn(): bool => $this->deletedFilter],
-            [['deleted'], 'validateDeletedFilter'],
         ];
     }
 
     /**
      * @param array<array-key, mixed> $params the request's query parameters
      *
-     *
      * @throws ValidationException
+     * @throws InvalidConfigException
      */
     public function search(array $params): ActiveDataProvider
     {
         $this->load($params);
         if (!$this->validate()) {
-            throw ValidationException::fromModel($this);
+            throw new ValidationException($this->errors);
         }
 
-        $query = $this->modelClass()::find()->filterDeleted(match ($this->deleted) {
-            'only' => true,
-            'with' => null,
-            default => false,
-        });
+        $query = $this->modelClass()::find();
         foreach ($this->expandRoots() as $relation) {
             $query->with($relation);
         }
@@ -132,17 +118,10 @@ abstract class SearchModel extends Model
         return $condition;
     }
 
-    public function validateDeletedFilter(string $attribute): void
-    {
-        // @phpstan-ignore property.dynamicName (a validator reads the attribute it's given)
-        $value = $this->$attribute;
-        if (!$this->deletedFilter && $value !== null && $value !== '') {
-            $this->addError($attribute, Yii::t('app/error', 'This list does not filter by {attribute}.', ['attribute' => $attribute]));
-        }
-    }
-
     /**
      * @param array{allowed: 'fieldNames'|'expandNames'} $params
+     *
+     * @throws InvalidConfigException
      */
     public function validateNames(string $attribute, array $params): void
     {
@@ -161,6 +140,7 @@ abstract class SearchModel extends Model
 
     /**
      * @return list<string>
+     * @throws InvalidConfigException
      */
     private function fieldNames(): array
     {
@@ -175,6 +155,7 @@ abstract class SearchModel extends Model
 
     /**
      * @return list<string>
+     * @throws InvalidConfigException
      */
     private function expandNames(): array
     {
@@ -185,6 +166,7 @@ abstract class SearchModel extends Model
      * The relations to eager-load: the root of each expanded name that is a relation.
      *
      * @return list<string>
+     * @throws InvalidConfigException
      */
     private function expandRoots(): array
     {
@@ -225,6 +207,7 @@ abstract class SearchModel extends Model
 
     /**
      * @return T
+     * @throws InvalidConfigException
      */
     private function model(): ActiveRecord
     {

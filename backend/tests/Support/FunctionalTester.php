@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace tests\Support;
 
-use app\core\auth\JwtIssuer;
 use app\core\enums\Role;
 use app\core\enums\UserStatus;
 use app\core\models\User;
+use app\core\services\UserServiceInterface;
 use Codeception\Actor;
 use Yii;
-use yii\di\Instance;
 use yii\rbac\ManagerInterface;
 use yii\symfonymailer\Message;
 
@@ -21,11 +20,23 @@ final class FunctionalTester extends Actor
     public const string PASSWORD = 'correct-horse-battery';
 
     /**
-     * An active user (password self::PASSWORD) with the given role.
+     * Signs in as a new user with the given roles (Role::User when none); requests then carry
+     * their access token.
+     */
+    public function amSignedInAs(Role ...$roles): User
+    {
+        $user = $this->haveUser([], ...$roles);
+        $this->amBearerOf($user);
+
+        return $user;
+    }
+
+    /**
+     * An active user (password self::PASSWORD) with the given roles (Role::User when none).
      *
      * @param array<string, mixed> $attributes
      */
-    public function haveUser(array $attributes = [], Role $role = Role::User): User
+    public function haveUser(array $attributes = [], Role ...$roles): User
     {
         static $count = 0;
         ++$count;
@@ -34,7 +45,7 @@ final class FunctionalTester extends Actor
             'email' => "user$count." . bin2hex(random_bytes(3)) . '@example.com',
             'password' => self::PASSWORD,
             'status' => UserStatus::Active->value,
-            'role' => $role->value,
+            'roles' => array_column($roles === [] ? [Role::User] : $roles, 'value'),
             ...$attributes,
         ]);
         $this->assertTrue($user->save(), json_encode($user->getErrors(), JSON_THROW_ON_ERROR));
@@ -44,14 +55,20 @@ final class FunctionalTester extends Actor
     }
 
     /**
-     * Signs in as a new user with the given role; requests then carry their access token.
+     * Sends a fresh access token of this user.
      */
-    public function amSignedInAs(Role $role = Role::User): User
+    public function amBearerOf(User $user): string
     {
-        $user = $this->haveUser(role: $role);
-        $this->amBearerOf($user);
+        $user->refresh();
+        $token = Yii::$container->get(UserServiceInterface::class)->generateAccessToken($user)['access_token'];
+        $this->amAuthenticatedAs($token);
 
-        return $user;
+        return $token;
+    }
+
+    public function amAuthenticatedAs(string $token): void
+    {
+        $this->haveHttpHeader('Authorization', 'Bearer ' . $token);
     }
 
     /**
@@ -73,23 +90,6 @@ final class FunctionalTester extends Actor
         $this->amBearerOf($user);
 
         return $user;
-    }
-
-    /**
-     * Sends a fresh access token of this user.
-     */
-    public function amBearerOf(User $user): string
-    {
-        $user->refresh();
-        $token = Instance::ensure('jwt', JwtIssuer::class)->issue($user->id, $user->token_version)->value;
-        $this->amAuthenticatedAs($token);
-
-        return $token;
-    }
-
-    public function amAuthenticatedAs(string $token): void
-    {
-        $this->haveHttpHeader('Authorization', 'Bearer ' . $token);
     }
 
     public function amAnonymous(): void

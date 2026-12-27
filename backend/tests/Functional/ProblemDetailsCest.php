@@ -7,7 +7,7 @@ namespace tests\Functional;
 use tests\Support\FunctionalTester;
 
 /**
- * Every error answers RFC 9457 problem details (app\core\web\ResponseHandler).
+ * Every error answers RFC 9457 problem details (app\core\web\ErrorHandler).
  */
 final class ProblemDetailsCest
 {
@@ -60,12 +60,15 @@ final class ProblemDetailsCest
         $I->seeResponseContainsJson(['detail' => 'Os dados são inválidos.']);
     }
 
-    public function aWrongMethodIsAMethodNotAllowedProblem(FunctionalTester $I): void
+    public function aWrongMethodIsAMethodNotAllowedWithTheAllowedOnes(FunctionalTester $I): void
     {
         $I->amSignedInWith('test-items:read', 'test-items:write');
         $I->sendPatch('/api/test-items');
 
-        $I->seeResponseCodeIsClientError();
-        $I->seeHttpHeader('Content-Type', 'application/problem+json; charset=UTF-8');
+        // Yii's OptionsAction: the status and the Allow header, no body.
+        $I->seeResponseCodeIs(405);
+        $allow = $I->grabHttpHeader('Allow');
+        $I->assertIsString($allow);
+        $I->assertStringContainsString('POST', $allow);
     }
 }

@@ -18,6 +18,12 @@ Dotenv::create(
     dirname(__DIR__),
 )->safeLoad();
 
+// The tests use DB_DSN like the app, pointed at the test database: config/ never chooses, and
+// the suites can't reach the development one.
+$testDsn = env('DB_TEST_DSN');
+putenv("DB_DSN=$testDsn");
+$_ENV['DB_DSN'] = $testDsn;
+
 define('YII_ENV', 'test');
 define('YII_DEBUG', false);
 

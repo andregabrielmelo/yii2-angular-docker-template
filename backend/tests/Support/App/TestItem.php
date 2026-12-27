@@ -7,6 +7,7 @@ namespace tests\Support\App;
 use app\core\behaviors\CloneableBehavior;
 use app\core\db\ActiveQuery;
 use app\core\db\ActiveRecord;
+use app\core\helpers\DateHelper;
 
 /**
  * @property int $id
@@ -47,16 +48,33 @@ final class TestItem extends ActiveRecord
     {
         return [
             ...parent::behaviors(),
-            'cloneable' => ['class' => CloneableBehavior::class, 'relations' => ['tags', 'detail', 'steps']],
+            CloneableBehavior::NAME => ['class' => CloneableBehavior::class, 'relations' => ['tags', 'detail', 'steps']],
         ];
     }
 
+    public function optimisticLock(): string
+    {
+        return 'version';
+    }
+
+    /**
+     * Every column but `secret_token`, dates as ISO 8601.
+     *
+     * @return array<int|string, mixed>
+     */
     public function fields(): array
     {
-        $fields = parent::fields();
-        unset($fields['secret_token']);
-
-        return $fields;
+        return [
+            'id',
+            'name',
+            'active',
+            'version',
+            'created_at' => static fn(self $model): ?string => DateHelper::datetimeToIso8601($model->created_at),
+            'updated_at' => static fn(self $model): ?string => DateHelper::datetimeToIso8601($model->updated_at),
+            'created_by',
+            'updated_by',
+            'deleted_at' => static fn(self $model): ?string => DateHelper::datetimeToIso8601($model->deleted_at),
+        ];
     }
 
     /**

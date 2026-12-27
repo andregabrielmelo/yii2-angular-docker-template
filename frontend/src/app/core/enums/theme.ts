@@ -1,5 +1,5 @@
 /**
- * The app's color themes (ADR 025). A value is what's kept in `localStorage['app.theme']`,
+ * The app's color themes. A value is what's kept in `localStorage['app.theme']`,
  * which public/theme-init.js reads too, so the values never change.
  */
 export const Theme = {

@@ -35,7 +35,6 @@ docker compose up -d
 The first start installs the Composer and npm packages and creates the database, so it takes a few minutes. Then:
 
 - <http://localhost:4200>: the app. The database starts with no users: register an account from the sign-in page and confirm it from Mailpit. Nothing creates an admin for now.
-- <http://localhost:8080/api/docs>: the API reference.
 - <http://localhost:8025>: Mailpit, where the emails the API sends (confirm your address, reset your password) arrive.
 
 [USAGE.md](../USAGE.md) lists every command.

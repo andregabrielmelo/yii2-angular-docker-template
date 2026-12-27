@@ -4,83 +4,103 @@ declare(strict_types=1);
 
 namespace app\core\rest;
 
-use app\core\exceptions\StaleRecordException;
+use app\core\auth\JwtHttpBearerAuth;
 use app\core\exceptions\ValidationException;
 use app\core\helpers\CorsHelper;
 use Override;
 use Yii;
+use yii\base\Action;
+use yii\base\InvalidConfigException;
 use yii\base\Model;
-use yii\db\StaleObjectException;
-use yii\filters\auth\HttpBearerAuth;
 use yii\filters\ContentNegotiator;
 use yii\filters\Cors;
+use yii\filters\RateLimiter;
 use yii\rest\Controller as YiiController;
+use yii\rest\Serializer;
 use yii\web\Response;
 
 /**
- * Base class of the API's controllers: JSON only, bearer-token authentication for every action
- * except those in $noAuthActions, and validate() for request models.
+ * Base class of the API's controllers: JSON (or XML, when the client's Accept asks for it),
+ * bearer-token authentication for every action except those in $noAuthActions, and validate()
+ * for request models.
  */
 class Controller extends YiiController
 {
     /** @var list<string> Public actions: they skip authentication entirely. */
     public array $noAuthActions = [];
 
-    /** @var class-string|array<string, mixed> */
+    /**
+     * Lists as `{items, _links, _meta: {totalCount, pageCount, currentPage, perPage}}`.
+     *
+     * @var class-string|array<string, mixed>
+     */
     #[Override]
-    public $serializer = Serializer::class;
+    public $serializer = [
+        'class' => Serializer::class,
+        'collectionEnvelope' => 'items',
+    ];
 
     /**
      * @return array<string, mixed>
+     * @throws InvalidConfigException
      */
     public function behaviors(): array
     {
         $behaviors = parent::behaviors();
-        $behaviors['contentNegotiator'] = [
-            'class' => ContentNegotiator::class,
-            'formats' => ['application/json' => Response::FORMAT_JSON],
-            // Also negotiated as the app starts (config/web.php); again here so an app that
-            // serves several requests (the functional tests) answers each in its own language.
-            'languages' => Yii::$app?->params['languages'] ?? [],
+
+        // Added again below, after CORS: the rate limiter must run after the authenticator, or it
+        // never sees the signed-in user.
+        unset($behaviors['authenticator'], $behaviors['rateLimiter']);
+
+        $behaviors['corsFilter'] = [
+            'class' => Cors::class,
+            'cors' => [
+                'Origin' => CorsHelper::allowedOrigins(),
+                'Access-Control-Request-Method' => ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+                'Access-Control-Request-Headers' => ['Authorization', 'Content-Type', 'Accept-Language', 'X-Request-ID'],
+                'Access-Control-Allow-Credentials' => true,
+                'Access-Control-Max-Age' => 3600,
+                'Access-Control-Expose-Headers' => ['X-Request-ID', 'Content-Disposition'],
+            ],
         ];
         $behaviors['authenticator'] = [
-            'class' => HttpBearerAuth::class,
-            'except' => [...$this->noAuthActions, 'options'],
+            'class' => JwtHttpBearerAuth::class,
+            'optional' => [...$this->noAuthActions, 'options'],
         ];
-        // Rate limits are per endpoint (login, password reset), not a blanket per-user limit.
-        unset($behaviors['rateLimiter']);
-
-        $origins = CorsHelper::allowedOrigins();
-        if ($origins !== []) {
-            // First, so preflight requests are answered before authentication.
-            $behaviors = ['corsFilter' => [
-                'class' => Cors::class,
-                'cors' => [
-                    'Origin' => $origins,
-                    'Access-Control-Request-Method' => ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-                    'Access-Control-Request-Headers' => ['Authorization', 'Content-Type', 'Accept-Language', 'X-Request-ID'],
-                    'Access-Control-Allow-Credentials' => true,
-                    'Access-Control-Max-Age' => 3600,
-                    'Access-Control-Expose-Headers' => ['X-Request-ID', 'Content-Disposition'],
-                ],
-            ]] + $behaviors;
-        }
+        // Signed-in users get User::getRateLimit(); guests are skipped. Per-IP limits on the
+        // public endpoints belong in nginx (the TODO in frontend/docker/nginx/default.conf.template).
+        $behaviors['rateLimiter'] = [
+            'class' => RateLimiter::class,
+        ];
+        $behaviors['contentNegotiator'] = [
+            'class' => ContentNegotiator::class,
+            'formats' => [
+                'application/json' => Response::FORMAT_JSON,
+                'application/xml' => Response::FORMAT_XML,
+            ],
+            'languages' => Yii::$app?->params['languages'] ?? [],
+        ];
 
         return $behaviors;
     }
 
     /**
-     * Saving an outdated version of a record (optimistic locking) answers a 409.
+     * A model returned with validation errors (CreateAction, UpdateAction) throws a
+     * ValidationException, so every 422 answers the same problem.
      *
-     * @param array<string, mixed> $params
+     * @param Action<static> $action
+     * @param mixed $result
+     *
+     * @throws ValidationException
      */
-    public function runAction($id, $params = []): mixed
+    #[Override]
+    public function afterAction($action, $result): mixed
     {
-        try {
-            return parent::runAction($id, $params);
-        } catch (StaleObjectException $e) { // @phpstan-ignore catch.neverThrown (Yii declares no @throws)
-            throw new StaleRecordException(previous: $e);
+        if ($result instanceof Model && $result->hasErrors()) {
+            throw new ValidationException($result->errors);
         }
+
+        return parent::afterAction($action, $result);
     }
 
     /**
@@ -100,7 +120,7 @@ class Controller extends YiiController
     {
         $model->load($data, '');
         if (!$model->validate()) {
-            throw ValidationException::fromModel($model);
+            throw new ValidationException($model->errors);
         }
 
         return $model;

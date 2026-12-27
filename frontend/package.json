@@ -10,7 +10,6 @@
     "lint": "ng lint && npm run lint:tokens && npm run lint:structure",
     "format": "prettier --write \"src/**/*.{ts,html,css}\"",
     "format:check": "prettier --check \"src/**/*.{ts,html,css}\"",
-    "api:generate": "openapi-typescript ../backend/openapi/openapi.json --output src/app/core/types/api-types.ts && prettier --write src/app/core/types/api-types.ts",
     "lint:tokens": "node scripts/check-tokens.mjs",
     "lint:structure": "node scripts/check-structure.mjs"
   },
@@ -45,17 +44,11 @@
     "angular-eslint": "22.8.0",
     "eslint": "^10.17.0",
     "jsdom": "^31.3.0",
-    "openapi-typescript": "7.13.0",
     "postcss": "^8.5.35",
     "prettier": "^3.10.3",
     "tailwindcss": "^4.1.12",
     "typescript": "~6.0.3",
     "typescript-eslint": "8.77.0",
     "vitest": "^5.1.2"
-  },
-  "overrides": {
-    "openapi-typescript": {
-      "typescript": "$typescript"
-    }
   }
 }

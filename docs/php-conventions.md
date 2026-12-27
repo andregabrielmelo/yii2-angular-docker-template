@@ -1,6 +1,6 @@
 # PHP and Yii 2 conventions
 
-How the backend's PHP is written, on top of the rules in [`AGENTS.md`](../AGENTS.md) (strict types, `final`, enums, `Instance::ensure`, exceptions, `Yii::t`). The sources are [PHP: The Right Way](https://phptherightway.com/), the [Yii 2.0 guide](https://www.yiiframework.com/doc/guide/2.0/en) and [Php Inspections (EA Extended)](https://github.com/kalessil/phpinspectionsea/tree/master/docs). [ADR 016](adr/016-php-coding-conventions.md) records why.
+How the backend's PHP is written, on top of the rules in [`AGENTS.md`](../AGENTS.md) (strict types, `final`, enums, `Yii::$app->db`, exceptions, `Yii::t`). The sources are [PHP: The Right Way](https://phptherightway.com/), the [Yii 2.0 guide](https://www.yiiframework.com/doc/guide/2.0/en) and its [API reference](https://www.yiiframework.com/doc/api/2.0), the [PHP manual](https://www.php.net/manual/en/), [PER Coding Style](https://www.php-fig.org/per/coding-style/) and [Php Inspections (EA Extended)](https://github.com/kalessil/phpinspectionsea/tree/master/docs); [Stack and references](references.md) lists the rest of the stack's docs. [ADR 005](adr/005-php-strict-types-enums-and-conventions.md) records why.
 
 **(tool)** marks a rule that `composer check` enforces: PHP-CS-Fixer fixes it (`composer cs:fix`) or PHPStan reports it. The other rules are up to the author and the review.
 
@@ -11,13 +11,13 @@ How the backend's PHP is written, on top of the rules in [`AGENTS.md`](../AGENTS
 Import every class with `use` and write its short name. Call global functions and constants plainly: no `use function`, no `use const`, no leading `\`. PHP finds them without help. Code has no namespace paths.
 
 ```php
-use yii\db\Connection;
+use yii\db\Query;
 
-$db = Instance::ensure('db', Connection::class);   // not \yii\db\Connection::class
+$query = new Query();                              // not new \yii\db\Query()
 if (is_string($value)) {                           // not \is_string($value), nor `use function is_string;`
 ```
 
-When a short name clashes, import it with an alias instead of qualifying it. A base class you extend is `Yii<Name>` (`use yii\rest\Controller as YiiController;`), and other clashes get a name that says what they are (`use yii\web\User as WebUser;`). The one namespace alias is `use OpenApi\Spec as OAS;` for the spec attributes (`#[OAS\Property(...)]`), whose names (`Response`, `Schema`, `Parameter`) clash with Yii's.
+When a short name clashes, import it with an alias instead of qualifying it. A base class you extend is `Yii<Name>` (`use yii\rest\Controller as YiiController;`), and other clashes get a name that says what they are (`use yii\web\User as WebUser;`).
 
 ### A2. No unneeded braces in interpolated strings (tool)
 
@@ -66,7 +66,7 @@ Never write `"${name}"` (deprecated since PHP 8.2). `App/no_unneeded_string_brac
 
 ### Dates
 
-- **B20.** `DateTimeImmutable`. Times are stored as `timestamptz` and sent as ISO 8601 (the core `ActiveRecord` does both). Do date arithmetic with `modify()` or `DateInterval`, never by adding `86400` seconds, which breaks on DST changes.
+- **B20.** `DateTimeImmutable`. Times are stored as `timestamptz` and sent as ISO 8601 (each model's `fields()`, through `DateHelper::datetimeToIso8601()`). Do date arithmetic with `modify()` or `DateInterval`, never by adding `86400` seconds, which breaks on DST changes.
 
 ### Security
 
@@ -79,7 +79,7 @@ Never write `"${name}"` (deprecated since PHP 8.2). `App/no_unneeded_string_brac
 
 ### Dependencies
 
-- **B27.** A service gets what it needs through its constructor, or with `Instance::ensure()` in `init()` for a Yii component, never from `Yii::$app->...` or `Yii::$container->get()` halfway through a method. Hidden dependencies are hard to test.
+- **B27.** A service is a plain `final readonly` class, not a `Component`, and implements a `<Name>ServiceInterface`. It gets every component and setting it needs through its constructor, never from `Yii::$app->...` or `Yii::$container->get()` halfway through a method. Hidden dependencies are hard to test ([ADR 003](adr/003-services-behind-interfaces.md)).
 
 ## C. Yii 2
 
@@ -104,12 +104,12 @@ Never write `"${name}"` (deprecated since PHP 8.2). `App/no_unneeded_string_brac
 
 - **C9.** `fields()` lists exactly what a client sees and never includes hashes, tokens or keys (`User::fields()` drops `password_hash`). Optional relations go in `extraFields()` (`?expand=`).
 - **C10.** An attribute a client must never set (a role, a status, an owner) stays out of `rules()`, or is marked `!attribute` in `scenarios()`. The code assigns it.
-- **C11.** Use a scenario only for a real variation of the same input. When a model collects many, move the input to request models in `modules/<feature>/requests/`.
+- **C11.** Use a scenario only for a real variation of the same input. When a model collects many, move the input to request models in `modules/v1/<feature>/requests/`.
 
 ### Components and logging
 
-- **C12.** Log with a category: `Yii::info($message, __METHOD__)`, or use `PsrLogger` for libraries that take a PSR-3 logger. Never log request data or secrets ([`AGENTS.md`](../AGENTS.md#5-security)).
-- **C13.** Register shared services once, in `container` in `config/common.php` (`singletons` for stateless ones), and inject them. Don't `new` them inside actions.
+- **C12.** Log with a category: `Yii::info($message, __METHOD__)`. Never log request data or secrets ([`AGENTS.md`](../AGENTS.md#5-security)).
+- **C13.** Bind each service's interface once, in `container.singletons` in `config/common.php`, with a factory closure that passes the constructor its components (`Yii::$app->jwt`) and its `env()` settings (read when the file loads, outside the closure). `UserServiceInterface` is the example. Inject the interface; don't `new` a service inside an action ([ADR 003](adr/003-services-behind-interfaces.md)).
 - **C14.** Use Yii's helpers instead of writing your own: `ArrayHelper`, `Json` and `Html::encode`. `Json::encode()` and `Json::decode()` throw on bad input, where `json_encode()` and `json_decode()` without flags fail silently.
 
 ## The tools

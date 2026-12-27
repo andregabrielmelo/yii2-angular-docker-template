@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace tests\Unit;
 
 use app\core\behaviors\AuditLogBehavior;
+use app\core\models\AuditLog;
 use Codeception\Test\Unit;
 use tests\Support\App\TestItem;
 use tests\Support\App\TestTag;
@@ -22,7 +23,7 @@ final class AuditLogBehaviorTest extends Unit
         $item->name = 'Caju doce';
         $item->save();
         $item->delete();
-        $item->forceDelete();
+        $item->hardDelete();
 
         $rows = $this->rowsFor((string) $item->id);
         $this->assertSame(['created', 'updated', 'deleted', 'removed'], array_column($rows, 'action'));
@@ -55,8 +56,8 @@ final class AuditLogBehaviorTest extends Unit
         $tag = new TestTag(['label' => 'x']);
         $tag->save();
 
-        $this->assertFalse(TestTag::isAudited());
-        $this->assertSame(0, (int) new Query()->from(AuditLogBehavior::TABLE)->where(['table_name' => 'test_tag'])->count());
+        $this->assertNull($tag->getBehavior(AuditLogBehavior::NAME));
+        $this->assertSame(0, (int) new Query()->from(AuditLog::tableName())->where(['table_name' => 'test_tag'])->count());
     }
 
     /**
@@ -65,7 +66,7 @@ final class AuditLogBehaviorTest extends Unit
     private function rowsFor(string $id): array
     {
         /** @var list<array<string, mixed>> */
-        return new Query()->from(AuditLogBehavior::TABLE)
+        return new Query()->from(AuditLog::tableName())
             ->where(['table_name' => 'test_item', 'record_id' => $id])
             ->orderBy(['id' => SORT_ASC])
             ->all();

@@ -20,10 +20,12 @@ final class CorsHelper
      */
     public static function allowedOrigins(): array
     {
-        $origins = array_values(array_filter(
-            array_map(trim(...), explode(',', env('CORS_ALLOWED_ORIGINS'))),
-            static fn(string $origin): bool => $origin !== '',
-        ));
+        $origins = 'CORS_ALLOWED_ORIGINS'
+                |> env(...)
+                |> (static fn($x): array => explode(',', $x))
+                |> (static fn($x): array => array_map(trim(...), $x))
+                |> (static fn($x): array => array_filter($x, static fn(string $origin): bool => $origin !== ''))
+                |> array_values(...);
         foreach ($origins as $origin) {
             if (filter_var($origin, FILTER_VALIDATE_URL) === false) {
                 throw new InvalidConfigException(sprintf('CORS_ALLOWED_ORIGINS: "%s" is not a URL.', $origin));

@@ -79,7 +79,7 @@ export class UserListPage {
   private readonly rows = computed(() => (this.users.hasValue() ? this.users.value().items : []));
   /** How many users match, kept while the next page loads so the pager doesn't jump. */
   private readonly totalCount = linkedSignal<number | undefined, number>({
-    source: () => (this.users.hasValue() ? this.users.value().total : undefined),
+    source: () => (this.users.hasValue() ? this.users.value()._meta.totalCount : undefined),
     computation: (total, previous) => total ?? previous?.value ?? 0,
   });
   protected readonly loadError = computed(() => {

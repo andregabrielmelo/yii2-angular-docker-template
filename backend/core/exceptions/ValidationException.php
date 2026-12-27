@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace app\core\exceptions;
 
 use Throwable;
-use yii\base\Model;
 use yii\web\UnprocessableEntityHttpException;
 
 /**
@@ -14,36 +13,19 @@ use yii\web\UnprocessableEntityHttpException;
  */
 final class ValidationException extends UnprocessableEntityHttpException implements HasErrorCode
 {
+    /** @var array<string, list<string>> messages by field name */
+    public readonly array $errors;
+
     /**
-     * @param array<string, list<string>> $errors messages by field name
+     * @param array<string, array<string>> $errors messages by field name, as Model::getErrors() gives them
      */
-    public function __construct(
-        public readonly array $errors,
-        ?string $message = null,
-        ?Throwable $previous = null,
-    ) {
+    public function __construct(array $errors, ?string $message = null, ?Throwable $previous = null)
+    {
+        $this->errors = array_map(array_values(...), $errors);
         parent::__construct($message ?? ErrorCode::ValidationFailed->message(), 0, $previous);
     }
 
-    public static function fromModel(Model $model, ?string $message = null): self
-    {
-        return new self(self::errorsOf($model), $message);
-    }
-
-    /**
-     * @return array<string, list<string>>
-     */
-    public static function errorsOf(Model $model): array
-    {
-        $errors = [];
-        foreach ($model->getErrors() as $field => $messages) {
-            $errors[$field] = array_values(array_map(strval(...), $messages));
-        }
-
-        return $errors;
-    }
-
-    public function getErrorCode(): ProblemCode
+    public function getErrorCode(): ErrorCode
     {
         return ErrorCode::ValidationFailed;
     }

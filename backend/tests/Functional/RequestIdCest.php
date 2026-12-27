@@ -13,7 +13,7 @@ final class RequestIdCest
         $I->sendGet('/api/health-check');
 
         $I->seeResponseCodeIs(200);
-        $I->seeResponseContainsJson(['status' => 'ok', 'checks' => ['db' => 'ok']]);
+        $I->seeResponseEquals('"OK"');
         $I->assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $this->requestId($I));
     }
 

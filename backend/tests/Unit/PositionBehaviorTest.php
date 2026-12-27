@@ -72,8 +72,67 @@ final class PositionBehaviorTest extends Unit
         $this->assertOrder(['A', 'B', 'C']);
         $this->reload($a)->moveTo(2);
         $this->assertOrder(['B', 'A', 'C']);
-        $this->reload($b)->movePrevious();
+        $this->assertFalse($this->reload($b)->movePrevious());
+        $this->assertFalse($this->reload($b)->moveFirst());
+        $this->assertFalse($this->reload($c)->moveNext());
+        $this->assertFalse($this->reload($c)->moveLast());
         $this->assertOrder(['B', 'A', 'C']);
+    }
+
+    public function testMovingARowShiftsTheOthers(): void
+    {
+        [$a, $b, $c, $d] = $this->steps('A', 'B', 'C', 'D');
+
+        $this->assertTrue($b->moveLast());
+        $this->assertSame(4, $b->position);
+        $this->assertOrder(['A', 'C', 'D', 'B']);
+
+        $this->assertTrue($this->reload($d)->moveTo(1));
+        $this->assertOrder(['D', 'A', 'C', 'B']);
+
+        $this->assertTrue($this->reload($a)->moveNext());
+        $this->assertOrder(['D', 'C', 'A', 'B']);
+
+        $this->assertTrue($this->reload($c)->movePrevious());
+        $this->assertOrder(['C', 'D', 'A', 'B']);
+    }
+
+    public function testTheNeighbourHelpers(): void
+    {
+        [$a, $b, $c, $d] = $this->steps('A', 'B', 'C', 'D');
+        $other = $this->newItem();
+        $this->step('X', null, $other);
+        $this->step('Y', null, $other);
+        $d->delete();
+        $a = $this->reload($a);
+        $b = $this->reload($b);
+        $c = $this->reload($c);
+
+        $this->assertSame(1, $a->currentPosition);
+        $this->assertSame(3, $c->currentPosition);
+        $this->assertNull($this->reload($d)->currentPosition);
+        $this->assertSame(3, $c->countGroupRecords);
+        $this->assertSame(3, $this->reload($d)->countGroupRecords);
+        $this->assertSame(3, new TestStep(['item_id' => $this->itemId])->countGroupRecords);
+        $this->assertSame(2, new TestStep(['item_id' => $other])->countGroupRecords);
+
+        $this->assertTrue($a->isFirst);
+        $this->assertFalse($a->isLast);
+        $this->assertFalse($b->isFirst);
+        $this->assertFalse($b->isLast);
+        $this->assertTrue($c->isLast);
+        $this->assertFalse($this->reload($d)->isFirst);
+        $this->assertFalse($this->reload($d)->isLast);
+
+        $this->assertNull($a->findPrevious());
+        $this->assertSame($a->id, $b->findPrevious()?->getPrimaryKey());
+        $this->assertSame($c->id, $b->findNext()?->getPrimaryKey());
+        $this->assertNull($c->findNext());
+        $this->assertSame($a, $a->findFirst());
+        $this->assertSame($a->id, $c->findFirst()?->getPrimaryKey());
+        $this->assertSame($c->id, $a->findLast()?->getPrimaryKey());
+        $this->assertNull($this->reload($d)->findNext());
+        $this->assertNull($this->reload($d)->findPrevious());
     }
 
     public function testEachGroupHasItsOwnOrder(): void
@@ -112,12 +171,12 @@ final class PositionBehaviorTest extends Unit
     {
         [, $b, $c] = $this->steps('A', 'B', 'C', 'D');
 
-        $b->forceDelete();
+        $b->hardDelete();
         $this->assertOrder(['A', 'C', 'D']);
 
         $this->reload($c)->delete();
         $this->assertOrder(['A', 'D']);
-        $this->assertNull(TestStep::findOne($c->id)?->position);
+        $this->assertNull($this->reload($c)->position);
     }
 
     public function testARestoredRowRejoinsLast(): void
@@ -179,7 +238,7 @@ final class PositionBehaviorTest extends Unit
 
     private function reload(TestStep $step): TestStep
     {
-        return TestStep::findOne($step->id) ?? throw new RuntimeException("Step $step->id is gone.");
+        return TestStep::find()->withDeleted()->andWhere(['id' => $step->id])->one() ?? throw new RuntimeException("Step $step->id is gone.");
     }
 
     /**

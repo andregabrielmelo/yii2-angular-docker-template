@@ -23,7 +23,7 @@ On the server, with Docker and Compose v2:
    ```bash
    docker compose -f compose.prod.yaml --env-file .env pull
    docker compose -f compose.prod.yaml --env-file .env up -d --wait
-   curl http://127.0.0.1:8080/api/health-check   # {"status":"ok","checks":{"db":"ok"}}
+   curl http://127.0.0.1:8080/api/health-check   # "OK"
    ```
 
 ## TLS
@@ -39,8 +39,6 @@ app.example.com {
 
 nginx or Traefik work the same way: pass everything to `127.0.0.1:8080`, send `X-Forwarded-For`, and add HSTS. Then set `TRUSTED_PROXIES` to the proxy's address as `web` sees it (with Docker's port mapping, the bridge network's gateway, so `172.16.0.0/12` covers it): nginx then takes the client's address from `X-Forwarded-For`, which the API's logs and rate limits use. Leave it empty while nothing is in front, so a client can't choose its own address.
 
-The refresh cookie is `Secure` (`AUTH_COOKIE_SECURE=1`), so signing in only sticks over HTTPS.
-
 ## Updating
 
 Set the new tags in `.env`, then `pull` and `up -d --wait` again. `migrate` runs first; `api` and `web` are replaced once it has succeeded. To roll back, put the previous tags back. A migration that already ran stays applied, so write migrations the previous release can live with, or roll them back by hand (`docker compose ... run --rm api ./yii migrate/down 1`).
@@ -49,13 +47,9 @@ Set the new tags in `.env`, then `pull` and `up -d --wait` again. `migrate` runs
 
 ```bash
 docker compose -f compose.prod.yaml --env-file .env exec api sh -c 'tail -f runtime/logs/request/*_app.log'   # one line per request (error/, warning/ too; the logs volume)
-docker compose -f compose.prod.yaml --env-file .env run --rm api ./yii token/prune   # drop expired refresh tokens (a daily cron)
 docker compose -f compose.prod.yaml --env-file .env exec db pg_dump -U app app | gzip > app-$(date +%F).sql.gz   # a backup
 ```
 
 ## Checking the stack
 
-The API reference is public at `https://<host>/api/docs`, with the description the api image built from its code at `/api/docs/openapi.json` ([ADR 020](../docs/adr/020-public-api-reference-from-the-built-description.md)).
-
-
-`scripts/smoke-test.sh` (from the repository root) builds both images, starts this stack under the `app-smoke` project with throwaway secrets on port 18090, and checks the app, a deep link, the headers, the cache, the API reference, signing in (and the refresh cookie's attributes) and an authenticated request, then removes it. `--keep` leaves it running.
+`scripts/smoke-test.sh` (from the repository root) builds both images, starts this stack under the `app-smoke` project with throwaway secrets on port 18090, and checks the app, a deep link, the headers, the cache, signing in, refreshing the token and an authenticated request, then removes it. `--keep` leaves it running.

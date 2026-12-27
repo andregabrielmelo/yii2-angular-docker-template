@@ -2,8 +2,8 @@
 
 | Workflow | Runs on | Job (check name) | What it does |
 |---|---|---|---|
-| [`backend.yml`](backend.yml) | pushes to `main`/`develop` and PRs into them that touch the backend; manual | `Backend` | Composer validate and audit, code style, PHPStan, Rector, the OpenAPI drift check, and the Unit and Functional suites against PostgreSQL |
-| [`frontend.yml`](frontend.yml) | pushes to `main`/`develop` and PRs into them that touch the frontend or the OpenAPI description; manual | `Frontend` | API types check, format check, lint, tests and the production build |
+| [`backend.yml`](backend.yml) | pushes to `main`/`develop` and PRs into them that touch the backend; manual | `Backend` | Composer validate and audit, code style, PHPStan, Rector, and the Unit and Functional suites against PostgreSQL |
+| [`frontend.yml`](frontend.yml) | pushes to `main`/`develop` and PRs into them that touch the frontend; manual | `Frontend` | Format check, lint, tests and the production build |
 | [`images.yml`](images.yml) | pushes to `main`/`develop` and PRs into them that touch either app or `deploy/`; manual | `Images` | Builds the production images and smoke-tests the stack; on `main`, pushes them to ghcr.io tagged with the commit |
 | [`codeql.yml`](codeql.yml) | pushes to `main`/`develop`, PRs into them, weekly | `CodeQL (<language>)` | Security and quality scan of the TypeScript and the workflows |
 | [`pr-conventions.yml`](pr-conventions.yml) | every PR | `Gitflow branch`, `Conventional Commits` | Branch name and target, commit messages |
@@ -15,7 +15,7 @@ A feature PR into `develop` runs the workflows for the parts it touches, plus Co
 
 One job, **`Backend`**, in the same containers developers use: it builds `compose.yaml`'s `api` image (as the runner's user, so files it writes in `backend/` stay writable) and starts its PostgreSQL, whose init scripts create the test database. Then, each with `docker compose run --rm api`:
 1. `composer install`, with Composer's cache in `.composer-cache` (`COMPOSER_CACHE`), kept between runs by `actions/cache` keyed on `composer.lock`.
-2. `composer check`: `composer validate --strict`, PHP-CS-Fixer (with the template's rule in `backend/tools/`), PHPStan (level 8, strict rules, disallowed calls), Rector (dry run), and the OpenAPI check, which fails if `backend/openapi/openapi.json` doesn't match the attributes.
+2. `composer check`: `composer validate --strict`, PHP-CS-Fixer (with the template's rule in `backend/tools/`), PHPStan (level 8, strict rules, disallowed calls), and Rector (dry run).
 3. `composer audit --locked`: known vulnerabilities in the locked packages.
 4. `composer test`: migrates the test database, syncs RBAC, and runs the Unit and Functional suites.
 
@@ -25,17 +25,16 @@ It runs on pushes to `main`/`develop`, on PRs into them that touch `backend/**`,
 
 One job, **`Frontend`**, on Node 24 (as `frontend/Dockerfile`; `package-lock.json` is npm 12's, which Node 22's npm 10 rejects):
 1. `npm ci`, with the npm cache keyed on `frontend/package-lock.json`.
-2. Regenerates the API types from `backend/openapi/openapi.json` and fails if `src/app/core/types/api-types.ts` is stale.
-3. `npm run format:check` (Prettier).
-4. `npm run lint`: ESLint (strictTypeChecked), the theme token check and the folder structure check.
-5. `npm test` (Vitest, once).
-6. `npm run build`, the production build.
+2. `npm run format:check` (Prettier).
+3. `npm run lint`: ESLint (strictTypeChecked), the theme token check and the folder structure check.
+4. `npm test` (Vitest, once).
+5. `npm run build`, the production build.
 
-It runs on pushes to `main`/`develop`, on PRs into them that touch `frontend/**`, `backend/openapi/**` (the description the types come from) or the workflow itself, and on `workflow_dispatch`.
+It runs on pushes to `main`/`develop`, on PRs into them that touch `frontend/**` or the workflow itself, and on `workflow_dispatch`.
 
 ## `images.yml`
 
-One job, **`Images`**, runs [`scripts/smoke-test.sh`](../../scripts/smoke-test.sh): it builds the `api` (target `prod`) and `web` images, starts `deploy/compose.prod.yaml` with throwaway secrets, and checks the app, a deep link, a 404, the security headers, the cache headers, that the API reference is off, signing in (with the refresh cookie's attributes) and an authenticated request. A failed check prints the stack's logs.
+One job, **`Images`**, runs [`scripts/smoke-test.sh`](../../scripts/smoke-test.sh): it builds the `api` (target `prod`) and `web` images, starts `deploy/compose.prod.yaml` with throwaway secrets, and checks the app, a deep link, a 404, the security headers, the cache headers, signing in, refreshing the token and an authenticated request. A failed check prints the stack's logs.
 
 On a push to `main` only, it then tags the images it tested and pushes them as `ghcr.io/<owner>/<repo>/api:<commit SHA>` and `.../web:<commit SHA>`, logging in with the workflow's `GITHUB_TOKEN` (`packages: write`, asked for by this job alone), and writes the `API_IMAGE`/`WEB_IMAGE` lines for the server's `.env` to the run's summary. Rolling back is setting an older SHA. If the packages were first pushed by hand, give this repository write access in each package's settings (Manage Actions access), or the push is refused. New GHCR packages are private: make them public, or log the server in to ghcr.io with a token that can read packages.
 

@@ -7,203 +7,196 @@ namespace app\core\db;
 use app\core\behaviors\AuditLogBehavior;
 use app\core\behaviors\BooleanTypecastBehavior;
 use app\core\behaviors\SoftDeleteBehavior;
-use app\core\behaviors\TransactionalBehavior;
-use app\core\web\CurrentUser;
 use DateTimeImmutable;
-use DateTimeInterface;
+use Throwable;
 use Yii;
+use yii\base\InvalidCallException;
+use yii\base\InvalidConfigException;
 use yii\behaviors\BlameableBehavior;
 use yii\behaviors\TimestampBehavior;
 use yii\db\ActiveRecord as YiiActiveRecord;
-use yii\db\Expression;
+use yii\db\IntegrityException;
 
 /**
- * Base class of the app's models. Conventions switch features on by column, so a table gets
- * what its columns ask for and nothing else:
+ * Base class of the app's models. Every model gets the same behaviors, for the columns the
+ * migration template (`Migration`'s column sets) gives every table:
  *
- * | Column                      | Feature                                                          |
- * | --------------------------- | ---------------------------------------------------------------- |
- * | `created_at`, `updated_at`  | Set on insert / update (timestamptz)                             |
- * | `created_by`, `updated_by`  | The signed-in user's id                                          |
- * | `deleted_at`                | Soft delete: delete() sets it; forceDelete() removes the row     |
- * | `version`                   | Optimistic locking: a stale update throws, answered with a 409    |
+ * | Key                                | Behavior                                                         |
+ * | ---------------------------------- | ---------------------------------------------------------------- |
+ * | BooleanTypecastBehavior::NAME      | booleans typecast from their `boolean` rules                     |
+ * | `timestamp`                        | `created_at`, `updated_at` set on insert / update (timestamptz)  |
+ * | `blameable`                        | `created_by`, `updated_by`: the signed-in user's id, or null     |
+ * | SoftDeleteBehavior::NAME           | `deleted_at`: delete() sets it, hardDelete() removes the row     |
+ * | AuditLogBehavior::NAME             | each insert, update and delete written to `audit_log`            |
  *
- * Every model is audited (AuditLogBehavior) unless it sets `$audited = false`. Booleans are
- * typecast from their `boolean` rules. Timestamp columns are serialized as ISO 8601.
+ * A model whose table lacks a behavior's columns, or that isn't audited, unsets it (a forgotten
+ * one fails on the first save):
+ *
+ * ```php
+ * public function behaviors(): array
+ * {
+ *     $behaviors = parent::behaviors();
+ *     unset($behaviors['blameable'], $behaviors[AuditLogBehavior::NAME]);
+ *
+ *     return $behaviors;
+ * }
+ * ```
+ *
+ * find() leaves soft-deleted rows out (ActiveQuery::notDeleted(); withDeleted() and deleted()
+ * change it). A model with a `version` column returns it from optimisticLock(), and a stale update
+ * throws StaleObjectException (a 409). fields() is the model's own: what clients see, dates
+ * through DateHelper. Gii's template writes both.
+ *
+ * @property-read SoftDeleteBehavior|null $softDeleteBehavior
+ * @property-read bool $isSoftDeleted
  */
 abstract class ActiveRecord extends YiiActiveRecord
 {
-    public const string CREATED_AT = 'created_at';
-    public const string UPDATED_AT = 'updated_at';
-    public const string CREATED_BY = 'created_by';
-    public const string UPDATED_BY = 'updated_by';
-    public const string DELETED_AT = 'deleted_at';
-    public const string VERSION = 'version';
-
-    /** Whether changes to this model are written to the audit log. */
-    protected static bool $audited = true;
-
-    /**
-     * A new record starts with its columns' database defaults (`version` 0, `active` true...),
-     * so it serializes, and updates after insert, like the row it becomes. The defaults are
-     * typecast: PostgreSQL's schema reports an integer's default as a string ("0").
-     */
-    public function init(): void
-    {
-        parent::init();
-        if ($this->getIsNewRecord()) {
-            // Only the defaults: a value set through the constructor is left for validation.
-            $unset = array_keys(array_filter($this->getAttributes(), static fn(mixed $value): bool => $value === null));
-            $this->loadDefaultValues();
-            $columns = static::getTableSchema()->columns;
-            foreach ($unset as $name) {
-                $value = $this->getAttribute($name);
-                if ($value !== null && !$value instanceof Expression && isset($columns[$name])) {
-                    $this->setAttribute($name, $columns[$name]->phpTypecast($value));
-                }
-            }
-        }
-    }
-
     /**
      * @return ActiveQuery<static>
+     * @throws InvalidConfigException
      */
     public static function find(): ActiveQuery
     {
-        /** @var ActiveQuery<static> */
-        return Yii::createObject(ActiveQuery::class, [static::class]);
+        /** @var ActiveQuery<static> $query */
+        $query = Yii::createObject(ActiveQuery::class, [static::class]);
+
+        return $query->notDeleted();
     }
 
-    public static function hasColumn(string $name): bool
-    {
-        return static::getTableSchema()->getColumn($name) !== null;
-    }
-
-    public static function isAudited(): bool
-    {
-        return static::$audited;
-    }
-
+    /**
+     * @return array<int|string, mixed>
+     */
     public function behaviors(): array
     {
-        $behaviors = [
-            'booleanTypecast' => BooleanTypecastBehavior::class,
-        ];
-
-        $createdAt = static::hasColumn(self::CREATED_AT) ? self::CREATED_AT : false;
-        $updatedAt = static::hasColumn(self::UPDATED_AT) ? self::UPDATED_AT : false;
-        if ($createdAt !== false || $updatedAt !== false) {
-            $behaviors['timestamp'] = [
+        return [
+            BooleanTypecastBehavior::NAME => BooleanTypecastBehavior::class,
+            'timestamp' => [
                 'class' => TimestampBehavior::class,
-                'createdAtAttribute' => $createdAt,
-                'updatedAtAttribute' => $updatedAt,
-                'value' => static fn(): string => new DateTimeImmutable()->format('Y-m-d H:i:s.uP'),
-            ];
-        }
-
-        $createdBy = static::hasColumn(self::CREATED_BY) ? self::CREATED_BY : false;
-        $updatedBy = static::hasColumn(self::UPDATED_BY) ? self::UPDATED_BY : false;
-        if ($createdBy !== false || $updatedBy !== false) {
-            $behaviors['blameable'] = [
-                'class' => BlameableBehavior::class,
-                'createdByAttribute' => $createdBy,
-                'updatedByAttribute' => $updatedBy,
-                'value' => CurrentUser::id(...),
-            ];
-        }
-
-        if (static::hasColumn(self::DELETED_AT)) {
-            $behaviors['softDelete'] = SoftDeleteBehavior::class;
-        }
-        if (static::$audited) {
-            $behaviors['audit'] = AuditLogBehavior::class;
-        }
-
-        return $behaviors;
+                // The columns are timestamptz: a time string the model can send back at once, not
+                // TimestampBehavior's time() nor an Expression (which stays in the model until a
+                // refresh).
+                'value' => self::now(...),
+            ],
+            // Its default value is the signed-in user's id, and null without a `user` component.
+            'blameable' => ['class' => BlameableBehavior::class],
+            SoftDeleteBehavior::NAME => [
+                'class' => SoftDeleteBehavior::class,
+                'softDeleteAttributeValues' => ['deleted_at' => self::now(...)],
+                'restoreAttributeValues' => ['deleted_at' => null],
+                'touchAttributes' => ['updated_at', 'updated_by'],
+            ],
+            AuditLogBehavior::NAME => [
+                'class' => AuditLogBehavior::class,
+                'ignored' => ['created_at', 'updated_at', 'created_by', 'updated_by', 'version'],
+            ],
+        ];
     }
 
     /**
-     * Also true for every operation when a TransactionalBehavior is attached.
+     * A new record starts at version 0, so its first update matches the row: the column's
+     * default isn't loaded into the model.
      *
-     * @param int $operation one of the OP_ constants
+     * @param bool $insert
      */
-    public function isTransactional($operation): bool
+    public function beforeSave($insert): bool
     {
-        // @phpstan-ignore cast.useless (Yii documents bool but returns the bitmask's int)
-        if ((bool) parent::isTransactional($operation)) {
-            return true;
-        }
-        foreach ($this->getBehaviors() as $behavior) {
-            if ($behavior instanceof TransactionalBehavior) {
-                return true;
-            }
+        $lock = $this->optimisticLock();
+        if ($insert && $lock !== null && $this->getAttribute($lock) === null) {
+            $this->setAttribute($lock, 0);
         }
 
-        return false;
-    }
-
-    public function optimisticLock(): ?string
-    {
-        return static::hasColumn(self::VERSION) ? self::VERSION : null;
+        return parent::beforeSave($insert);
     }
 
     /**
-     * Soft-deletes when the table has `deleted_at`, deletes the row otherwise.
+     * Soft-deletes when the model has soft delete, deletes the row otherwise.
+     *
+     * @throws Throwable
      */
     public function delete(): false|int
     {
-        $softDelete = $this->getBehavior('softDelete');
-        if ($softDelete instanceof SoftDeleteBehavior) {
-            return $softDelete->softDelete();
-        }
+        return $this->softDeleteBehavior?->softDelete() ?? parent::delete();
+    }
 
-        return parent::delete();
+    /**
+     * Marks the row deleted.
+     *
+     * @throws InvalidCallException when the model has no soft delete
+     * @throws Throwable
+     */
+    public function softDelete(): false|int
+    {
+        $behavior = $this->softDeleteBehavior ?? throw new InvalidCallException(static::class . ' has no soft delete.');
+
+        return $behavior->softDelete();
     }
 
     /**
      * Deletes the row, even when the model supports soft delete.
+     *
+     * @throws Throwable
      */
-    public function forceDelete(): false|int
+    public function hardDelete(): false|int
     {
         return parent::delete();
     }
 
-    public function isSoftDeleted(): bool
+    /**
+     * Deletes the row when nothing points at it, and soft-deletes it when a foreign key keeps it
+     * in place. The attempt runs in a savepoint, so the failed delete doesn't abort the caller's
+     * transaction.
+     *
+     * @throws Throwable
+     */
+    public function safeDelete(): false|int
     {
-        return static::hasColumn(self::DELETED_AT) && $this->getAttribute(self::DELETED_AT) !== null;
+        $softDelete = $this->softDeleteBehavior;
+        if (!$softDelete instanceof SoftDeleteBehavior) {
+            return parent::delete();
+        }
+        try {
+            /** @var false|int */
+            return static::getDb()->transaction(fn(): false|int => parent::delete());
+        } catch (IntegrityException) {
+            return $softDelete->softDelete();
+        }
     }
 
     /**
-     * The attributes, with timestamp columns as ISO 8601 (2026-12-14T13:54:19+00:00) whether
-     * they were just set or read from the database.
-     *
-     * @return array<int|string, string|callable>
+     * Reloads the row, soft-deleted or not.
      */
-    public function fields(): array
+    public function refresh(): bool
     {
-        // Every column, in the table's order (parent::fields() follows the order the
-        // attributes were set in, which init()'s defaults would put first).
-        $columns = $this->attributes();
-        $fields = array_combine($columns, $columns);
-        foreach (static::getTableSchema()->columns as $name => $column) {
-            if ($column->type === 'timestamp' || $column->type === 'datetime') {
-                $fields[$name] = static fn(self $model): ?string => self::isoDate($model->getAttribute($name));
-            }
+        $query = static::find()->withDeleted();
+        $table = key($query->getTablesUsedInFrom());
+        $condition = [];
+        foreach ($this->getPrimaryKey(true) as $name => $value) {
+            $condition["$table.$name"] = $value;
         }
 
-        return $fields;
+        $record = $query->andWhere($condition)->one();
+
+        return $record !== null && $this->refreshInternal($record);
     }
 
-    private static function isoDate(mixed $value): ?string
+    /**
+     * The soft-delete behavior, or null on a model without soft delete.
+     */
+    public function getSoftDeleteBehavior(): ?SoftDeleteBehavior
     {
-        if ($value instanceof DateTimeInterface) {
-            return $value->format(DATE_ATOM);
-        }
-        // Null, or a database default not yet applied (now()) on an unsaved record.
-        if (!is_string($value) || $value === '') {
-            return null;
-        }
+        $behavior = $this->getBehavior(SoftDeleteBehavior::NAME);
 
-        return new DateTimeImmutable($value)->format(DATE_ATOM);
+        return $behavior instanceof SoftDeleteBehavior ? $behavior : null;
+    }
+
+    public function getIsSoftDeleted(): bool
+    {
+        return $this->softDeleteBehavior?->isDeleted() ?? false;
+    }
+
+    private static function now(): string
+    {
+        return new DateTimeImmutable()->format('Y-m-d H:i:s.uP');
     }
 }

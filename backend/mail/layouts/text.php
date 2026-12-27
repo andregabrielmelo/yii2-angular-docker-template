@@ -10,6 +10,6 @@ use yii\web\View;
 
 $this->beginPage();
 $this->beginBody();
-echo $content, "\n\n-- \n", Yii::$app->name ?? '', "\n";
+echo $content, "\n\n-- \n", Yii::$app->name, "\n";
 $this->endBody();
 $this->endPage();

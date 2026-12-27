@@ -80,8 +80,7 @@ replace README.md '# Yii2 + Angular Docker template' "# $name"
 replace frontend/src/app/core/services/theme-service.ts "'app.theme'" "'$slug.theme'"
 replace frontend/public/theme-init.js "'app.theme'" "'$slug.theme'"
 replace frontend/src/app/core/enums/theme.ts "localStorage['app.theme']" "localStorage['$slug.theme']"
-replace frontend/src/app/core/services/auth-service.ts "'app.auth.refresh'" "'$slug.auth.refresh'"
-replace frontend/src/app/core/services/auth-service.ts "'app.auth.session'" "'$slug.auth.session'"
+replace frontend/src/app/core/services/auth-service.ts "'app.auth.token'" "'$slug.auth.token'"
 
 # Package names.
 replace backend/composer.json '"name": "yii2-angular-docker-template/backend"' "\"name\": \"$slug/backend\""

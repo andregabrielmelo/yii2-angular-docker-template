@@ -44,7 +44,7 @@
   <section hlmCard aria-labelledby="password-heading">
     <div hlmCardHeader>
       <h2 id="password-heading" hlmCardTitle>Change your password</h2>
-      <p hlmCardDescription>Your other devices are signed out once it's changed.</p>
+      <p hlmCardDescription>Devices you're signed in on stay signed in.</p>
     </div>
     <div hlmCardContent>
       <form novalidate (submit)="changePassword($event)" class="space-y-4">
@@ -80,7 +80,7 @@
           <p class="text-destructive text-sm" role="alert">{{ message }}</p>
         }
         @if (passwordStatus() === 'saved') {
-          <p class="text-sm" role="status">Password changed. Your other devices are signed out.</p>
+          <p class="text-sm" role="status">Password changed.</p>
         }
 
         <button type="submit" [disabled]="passwordForm().submitting()" hlmBtn>

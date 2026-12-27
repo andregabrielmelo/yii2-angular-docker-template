@@ -3,7 +3,6 @@
 #   base: PHP with the extensions the app needs
 #   dev:  adds Composer and Xdebug, runs as the host user so files in the bind mount stay yours
 #   vendor:  the code and its production dependencies
-#   openapi: builds openapi/openapi.json from the code (swagger-php is a dev dependency)
 #   prod: the code and its production dependencies baked in, opcache without timestamp checks,
 #         run as www-data; also runs the migrations (app-migrate, deploy/compose.prod.yaml)
 
@@ -67,37 +66,9 @@ COPY core core
 COPY mail mail
 COPY migrations migrations
 COPY modules modules
-# The API reference serves it at /api/docs/openapi.json.
-COPY openapi openapi
 COPY web web
 # Every class is in the classmap: no filesystem lookups for classes at run time.
 RUN composer dump-autoload --no-dev --classmap-authoritative --no-interaction
-
-
-# The API reference's description (/api/docs, ADR 020), built from the code this image ships, so
-# the two always agree. Only the JSON leaves this stage: the dev dependencies never reach prod.
-FROM base AS openapi
-
-COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
-
-COPY composer.json composer.lock ./
-RUN composer install --no-interaction --no-progress --no-scripts --no-autoloader --prefer-dist
-
-COPY yii GlobalFunctions.php ./
-COPY commands commands
-COPY config config
-COPY controllers controllers
-COPY core core
-COPY mail mail
-COPY migrations migrations
-COPY modules modules
-COPY web web
-# The config needs these settings to load. The export signs nothing and never connects to the
-# database, and the placeholders exist only in this RUN.
-RUN composer dump-autoload --no-interaction \
-    && JWT_SECRET=openapi-build-stage-placeholder \
-       DB_HOST=none DB_NAME=none DB_USER=none DB_PASSWORD=none \
-       ./yii openapi/export
 
 
 FROM base AS prod
@@ -114,8 +85,7 @@ COPY docker/migrate.sh /usr/local/bin/app-migrate
 # Root owns the code, so the app can't change it; it writes only its runtime folders (the cache,
 # the logs: compose.prod.yaml mounts a volume there, which starts with this folder's owner).
 COPY --from=vendor /app /app
-COPY --from=openapi /app/openapi/openapi.json /app/openapi/openapi.json
-RUN mkdir -p runtime web/assets \
+RUN mkdir -p runtime/logs web/assets \
     && chown -R www-data:www-data runtime web/assets
 
 USER www-data

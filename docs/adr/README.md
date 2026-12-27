@@ -1,31 +1,26 @@
 # Architecture decision records
 
-Each record is one decision: the situation, what was decided, and what follows from it. A decision that changes gets a new record that supersedes the old one; the old one stays, marked *Superseded*, so the reasoning isn't lost.
+Each record is one decision: the situation, what was decided, and what follows from it. They describe the template as it is.
 
-| # | Decision | Status |
-| --- | --- | --- |
-| [001](001-jwt-access-and-refresh-tokens.md) | JWT access tokens in memory, rotating refresh tokens in a cookie | Accepted |
-| [002](002-one-origin-no-cors.md) | One origin for the app and the API, no CORS | Accepted |
-| [003](003-problem-details-errors.md) | Errors as RFC 9457 problem details, validation as 422 | Accepted; codes narrowed by 019 |
-| [004](004-postgresql.md) | PostgreSQL | Accepted |
-| [005](005-snake-case-json.md) | snake_case JSON on both sides | Accepted |
-| [006](006-php-strict-types-and-enums.md) | PHP 8.5, strict types and native enums | Accepted |
-| [007](007-no-api-versioning-yet.md) | No API versioning until it's needed | Accepted |
-| [008](008-single-tenant.md) | Single-tenant; tenancy as a later add-on | Accepted |
-| [009](009-english-and-pt-br.md) | Messages in English and pt-BR | Accepted |
-| [010](010-configuration-from-the-environment.md) | Configuration only from environment variables | Superseded in part by 014 |
-| [011](011-committed-openapi-and-generated-types.md) | A committed OpenAPI description and generated frontend types | Accepted; `/api/docs` superseded by 020 |
-| [012](012-docker-compose-everywhere.md) | Docker Compose for development and production | Accepted |
-| [013](013-one-yii-application.md) | One Yii application, with a web and a console entry point | Accepted; `domain/` superseded by 018 |
-| [014](014-env-function-and-dotenv.md) | Settings read with `env()`, and an optional `backend/.env` | Superseded in part by 020 |
-| [015](015-log-files-beside-stderr.md) | Log files beside stderr, with the query string on errors | Superseded in part by 021 |
-| [016](016-php-coding-conventions.md) | PHP coding conventions, enforced where a tool can | Accepted |
-| [017](017-rules-for-coding-agents.md) | Rules for coding agents: one source, short path-scoped rules, a fixer hook | Accepted |
-| [017](017-rbac-roles-in-code-assignments-in-the-database.md) | RBAC with roles and permissions in code, assignments in the database | Accepted |
-| [018](018-models-enums-and-services-in-core.md) | Models, enums and services in `core/` | Accepted |
-| [019](019-yii-http-exceptions-and-status-codes.md) | Yii's HTTP exceptions, with a code from the status | Accepted |
-| [020](020-required-environment-variables.md) | Every environment variable is required, and the entry points load `backend/.env` | Accepted |
-| [021](021-log-files-on-a-volume.md) | Log files only, on a volume in production | Accepted |
-| [022](022-api-reference-in-production.md) | The API reference in production too | Accepted |
+| # | Decision |
+| --- | --- |
+| [001](001-docker-compose-everywhere.md) | Docker Compose for development and production |
+| [002](002-one-yii-application.md) | One Yii application: `core/` for what isn't web code, `modules/v1/` for the endpoints |
+| [003](003-services-behind-interfaces.md) | Services are plain classes behind an interface, built by the container |
+| [004](004-postgresql.md) | PostgreSQL |
+| [005](005-php-strict-types-enums-and-conventions.md) | PHP 8.5, strict types, enums, and conventions enforced where a tool can |
+| [006](006-configuration-from-required-environment-variables.md) | Configuration from environment variables, every one required |
+| [007](007-one-origin-no-cors.md) | One origin for the app and the API, no CORS |
+| [008](008-unversioned-urls-and-the-v1-module.md) | Unversioned URLs; the endpoints in a `v1` module |
+| [009](009-snake-case-json-and-hand-written-types.md) | snake_case JSON, hand-written frontend types, no OpenAPI description for now |
+| [010](010-problem-details-errors.md) | Errors as RFC 9457 problem details; a code of its own only when a client needs one |
+| [011](011-one-jwt-in-local-storage.md) | Authentication: one JWT, refreshable while valid, kept in localStorage |
+| [012](012-rbac-roles-in-code.md) | Authorization: roles and permissions in code, Yii's RBAC and AccessControl |
+| [013](013-log-files-on-a-volume.md) | Log files only, on a volume in production; the query string and nothing else |
+| [014](014-english-and-pt-br.md) | Messages in English and pt-BR |
+| [015](015-single-tenant.md) | Single-tenant; tenancy as a later add-on |
+| [016](016-rules-for-coding-agents.md) | Rules for coding agents: one source, short path-scoped rules, a fixer hook |
 
-A new record copies the shape of these (Status, Context, Decision, Consequences), takes the next number, and is added to this table.
+The records were consolidated on 2026-12-26: each states only what holds today, and the alternatives that were tried are in its Context. The 28 records before that, with their superseded decisions, are in the git history before that change.
+
+A new decision gets a record that copies this shape (Status, Context, Decision, Consequences), takes the next number, and is added to this table. A decision that changes gets a new record that supersedes the old one; the old one stays, marked *Superseded by NNN*, so the reasoning isn't lost.
