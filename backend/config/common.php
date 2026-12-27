@@ -8,7 +8,6 @@ declare(strict_types=1);
  * fails when one isn't set; there are no *-local.php files to copy.
  */
 
-use app\core\base\EventBootstrap;
 use app\core\components\RequestId;
 use app\core\db\ActiveQuery;
 use app\core\db\ActiveRecord;
@@ -35,7 +34,7 @@ $config = [
     'language' => 'en-US',
     'sourceLanguage' => 'en-US',
     'timeZone' => 'UTC',
-    'bootstrap' => ['log', EventBootstrap::class],
+    'bootstrap' => ['log'],
     'aliases' => [
         '@bower' => '@vendor/bower-asset',
         '@npm' => '@vendor/npm-asset',

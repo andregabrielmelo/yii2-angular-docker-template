@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use app\core\auth\Jwt;
+use app\core\behaviors\RequestLoggerBehavior;
 use app\core\models\User;
 use app\core\web\ErrorHandler;
 use app\modules\v1\Module;
@@ -45,6 +46,8 @@ $config = [
         'response' => [
             'class' => Response::class,
             'format' => Response::FORMAT_JSON,
+            // One log line per request, and the X-Request-ID header.
+            'as ' . RequestLoggerBehavior::NAME => RequestLoggerBehavior::class,
         ],
         'formatter' => [
             'dateFormat' => 'yyyy-MM-dd',

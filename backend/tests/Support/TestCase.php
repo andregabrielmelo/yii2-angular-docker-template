@@ -37,7 +37,8 @@ abstract class TestCase extends PhpUnitTestCase
             $this->transaction->rollBack();
         }
         Yii::$app->db->close();
-        // The next test's application attaches its class-level handlers and definitions again.
+        // Class-level handlers a test attached, and the container's definitions, which the next
+        // test's application sets again.
         Event::offAll();
         Yii::$container = new Container();
         Yii::setLogger(null);
