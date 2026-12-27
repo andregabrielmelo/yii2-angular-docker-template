@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace app\core\base;
 
+use app\core\db\ActiveQuery;
 use app\core\db\ActiveRecord;
 use app\core\exceptions\ValidationException;
 use Yii;
 use yii\base\InvalidConfigException;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
+use yii\db\Expression;
 
 /**
  * The query behind a list endpoint, built from the request's query parameters:
@@ -18,21 +20,28 @@ use yii\data\ActiveDataProvider;
  *   accents);
  * - filters: the subclass's own attributes and rules, applied in applyFilters();
  * - `fields` and `expand`: checked against the model's fields() and extraFields() (an unknown
- *   name is a 422, not silently ignored), and `expand`ed relations are eager-loaded.
+ *   name is a 422, not silently ignored), and `expand`ed relations are eager-loaded. The
+ *   serializer picks the fields; the query always selects every column.
  *
- * Soft-deleted rows are left out, unless the subclass sets $deletedFilter: then `deleted=only` lists
- * just them and `deleted=with` lists every row. Pagination and sorting are the controller's (ActiveController).
+ * Soft-deleted rows are left out. Pagination and sorting are the controller's (ActiveController).
  *
  * @template T of ActiveRecord
- *
- * @property-read string[] $allowedFieldNames
- * @property-read ActiveRecord $model
- * @property-read string[] $allowedExpandNames
  */
 abstract class SearchModel extends Model
 {
+    public ?string $q = null;
     public ?string $fields = null;
     public ?string $expand = null;
+
+    /**
+     * @return class-string<T>
+     */
+    abstract public function modelClass(): string;
+
+    public function formName(): string
+    {
+        return '';
+    }
 
     /**
      * @return array<int, mixed>
@@ -40,19 +49,19 @@ abstract class SearchModel extends Model
     public function rules(): array
     {
         return [
+            [['q'], 'trim'],
+            [['q'], 'string', 'max' => 200],
             [['fields', 'expand'], 'string', 'max' => 1000],
-
-            [['fields'], 'validateFields', 'params' => ['allowed' => 'fieldNames']],
-
-            [['expand'], 'validateExpand', 'params' => ['allowed' => 'expandNames']],
+            [['fields'], 'validateNames', 'params' => ['allowed' => 'fieldNames']],
+            [['expand'], 'validateNames', 'params' => ['allowed' => 'expandNames']],
         ];
     }
 
     /**
      * @param array<array-key, mixed> $params the request's query parameters
      *
-     *
      * @throws ValidationException
+     * @throws InvalidConfigException
      */
     public function search(array $params): ActiveDataProvider
     {
@@ -61,30 +70,116 @@ abstract class SearchModel extends Model
             throw new ValidationException($this->errors);
         }
 
-        $query = $this->modelClass()::find();
-
-        if ($this->fields !== null) {
-            $query->select($this->fields);
+        $query = $this->modelClass()::find()->notDeleted();
+        foreach ($this->expandRoots() as $relation) {
+            $query->with($relation);
         }
-
-        if ($this->expand !== null) {
-            $query->with($this->expand);
+        if ($this->q !== null && $this->q !== '') {
+            $this->applySearch($query, $this->q);
         }
+        $this->applyFilters($query);
 
         return new ActiveDataProvider(['query' => $query]);
     }
 
     /**
-     * @return class-string<T>
+     * Narrows the query to rows matching the search text `q`. Does nothing by default.
+     *
+     * @param ActiveQuery<T> $query
      */
-    abstract public function modelClass(): string;
+    protected function applySearch(ActiveQuery $query, string $term): void {}
+
+    /**
+     * Applies the subclass's filter attributes. Does nothing by default.
+     *
+     * @param ActiveQuery<T> $query
+     */
+    protected function applyFilters(ActiveQuery $query): void {}
+
+    /**
+     * A condition matching rows where any of the columns contains $term, ignoring case and
+     * accents ("acai" finds "Açaí"). Needs the unaccent extension.
+     *
+     * @param list<string> $columns
+     *
+     * @return array<int, mixed>
+     */
+    protected function unaccentLike(array $columns, string $term): array
+    {
+        $pattern = '%' . strtr($term, ['\\' => '\\\\', '%' => '\\%', '_' => '\\_']) . '%';
+        $condition = ['or'];
+        foreach ($columns as $column) {
+            $condition[] = new Expression(
+                sprintf('unaccent(%s) ILIKE unaccent(:search)', $this->modelClass()::getDb()->quoteColumnName($column)),
+                [':search' => $pattern],
+            );
+        }
+
+        return $condition;
+    }
+
+    /**
+     * @param array{allowed: 'fieldNames'|'expandNames'} $params
+     *
+     * @throws InvalidConfigException
+     */
+    public function validateNames(string $attribute, array $params): void
+    {
+        $allowed = $params['allowed'] === 'fieldNames' ? $this->fieldNames() : $this->expandNames();
+        // @phpstan-ignore property.dynamicName (a validator reads the attribute it's given)
+        foreach ($this->names((string) $this->$attribute) as $name) {
+            $root = explode('.', $name, 2)[0];
+            if (!in_array($root, $allowed, true)) {
+                $this->addError($attribute, Yii::t('app/error', 'Unknown name in {attribute}: {name}.', [
+                    'attribute' => $attribute,
+                    'name' => $name,
+                ]));
+            }
+        }
+    }
 
     /**
      * @return list<string>
+     * @throws InvalidConfigException
      */
-    protected function getAllowedFieldNames(): array
+    private function fieldNames(): array
     {
-        return $this->namesOf($this->model->fields());
+        // An ActiveRecord's fields() lists the attributes it holds: give it all of them.
+        $model = $this->model();
+        foreach ($model->attributes() as $attribute) {
+            $model->setAttribute($attribute, null);
+        }
+
+        return $this->namesOf($model->fields());
+    }
+
+    /**
+     * @return list<string>
+     * @throws InvalidConfigException
+     */
+    private function expandNames(): array
+    {
+        return $this->namesOf($this->model()->extraFields());
+    }
+
+    /**
+     * The relations to eager-load: the root of each expanded name that is a relation.
+     *
+     * @return list<string>
+     * @throws InvalidConfigException
+     */
+    private function expandRoots(): array
+    {
+        $model = $this->model();
+        $roots = [];
+        foreach ($this->names((string) $this->expand) as $name) {
+            $root = explode('.', $name, 2)[0];
+            if ($model->getRelation($root, false) !== null) {
+                $roots[$root] = $name;
+            }
+        }
+
+        return array_values($roots);
     }
 
     /**
@@ -105,16 +200,16 @@ abstract class SearchModel extends Model
     /**
      * @return list<string>
      */
-    private function getAllowedExpandNames(): array
+    private function names(string $list): array
     {
-        return $this->namesOf($this->model->extraFields());
+        return array_values(array_filter(array_map(trim(...), explode(',', $list)), static fn(string $name): bool => $name !== ''));
     }
 
     /**
      * @return T
      * @throws InvalidConfigException
      */
-    private function getModel(): ActiveRecord
+    private function model(): ActiveRecord
     {
         $class = $this->modelClass();
         // @phpstan-ignore function.alreadyNarrowedType (a check of the subclass, at runtime)
@@ -123,19 +218,5 @@ abstract class SearchModel extends Model
         }
 
         return new $class();
-    }
-
-    private function validateFieldsList(string $attribute): void
-    {
-        foreach (array_diff(explode(',', $this->$attribute), $this->allowedFieldNames) as $name) {
-            $this->addError($attribute, Yii::t('app/error', 'Invalid field: {name}', ['name' => $name]));
-        }
-    }
-
-    private function validateExpandList(string $attribute): void
-    {
-        foreach (array_diff(explode(',', $this->$attribute), $this->allowedExpandNames) as $name) {
-            $this->addError($attribute, Yii::t('app/error', 'Invalid expand: {name}', ['name' => $name]));
-        }
     }
 }

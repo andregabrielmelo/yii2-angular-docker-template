@@ -84,18 +84,6 @@ final class ActiveRecordTest extends Unit
         $this->assertNotNull(TestItem::find()->alias('i')->onlyDeleted()->andWhere(['i.id' => $item->id])->one());
     }
 
-    public function testFilterDeletedPicksAScopeOrNone(): void
-    {
-        $kept = $this->item('Kiwi');
-        $deleted = $this->item('Lima');
-        $deleted->delete();
-        $ids = ['id' => [$kept->id, $deleted->id]];
-
-        $this->assertSame([$kept->id], TestItem::find()->filterDeleted(false)->andWhere($ids)->select('id')->column());
-        $this->assertSame([$deleted->id], TestItem::find()->filterDeleted(true)->andWhere($ids)->select('id')->column());
-        $this->assertSame(2, (int) TestItem::find()->filterDeleted(null)->andWhere($ids)->count());
-    }
-
     public function testForceDeleteRemovesTheRow(): void
     {
         $item = $this->item('Figo');

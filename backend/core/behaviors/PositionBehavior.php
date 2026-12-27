@@ -6,6 +6,7 @@ namespace app\core\behaviors;
 
 use JsonException;
 use yii\base\Behavior;
+use yii\base\InvalidCallException;
 use yii\db\ActiveRecord;
 use yii\db\AfterSaveEvent;
 use yii\db\BaseActiveRecord;
@@ -30,8 +31,9 @@ use yii\db\Expression;
  * - currentPosition, countGroupRecords, isFirst, isLast, findPrevious(), findNext(), findFirst()
  *   and findLast() read the row's place and its neighbours; rows without a position never count.
  *
- * Each change runs in a transaction (it's a TransactionalBehavior) and takes a PostgreSQL
- * advisory lock on the group, so concurrent changes to one group, inserts included, happen one
+ * Each change takes a PostgreSQL advisory lock on the group, held until the transaction ends, so
+ * the model's saves and deletes must run in one: its transactions() returns
+ * `[Model::SCENARIO_DEFAULT => self::OP_ALL]` (a change outside a transaction throws). With the lock, so concurrent changes to one group, inserts included, happen one
  * after the other. Rows this moves are updated directly: their `version` and `updated_at` don't
  * change, and records already loaded keep their old position until reloaded.
  *
@@ -47,7 +49,7 @@ use yii\db\Expression;
  * @property-read bool $isFirst whether the row is the first of its group
  * @property-read bool $isLast whether the row is the last of its group (one query)
  */
-final class PositionBehavior extends Behavior implements TransactionalBehavior
+final class PositionBehavior extends Behavior
 {
     /** The largest value a PostgreSQL integer holds: a requested position is clamped to it before saving. */
     private const int MAX = 2_147_483_647;
@@ -357,8 +359,12 @@ final class PositionBehavior extends Behavior implements TransactionalBehavior
         }
         $keys = array_values(array_unique($keys));
         sort($keys);
+        $db = $this->owner::getDb();
+        if ($db->getTransaction() === null) {
+            throw new InvalidCallException(sprintf('%s changes positions only inside a transaction: return OP_ALL from %s::transactions().', self::class, $this->owner::class));
+        }
         foreach ($keys as $key) {
-            $this->owner::getDb()->createCommand('SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))', [':key' => $key])->execute();
+            $db->createCommand('SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))', [':key' => $key])->execute();
         }
     }
 
@@ -496,6 +502,14 @@ final class PositionBehavior extends Behavior implements TransactionalBehavior
             $this->lock([$group]);
             $this->shift($group, ['>', $this->positionAttribute, $position], -1);
         }
+    }
+
+    /**
+     * Whether the owner is soft-deleted (app\core\db\ActiveRecord); a plain Yii record never is.
+     */
+    private function ownerIsSoftDeleted(): bool
+    {
+        return $this->owner instanceof \app\core\db\ActiveRecord && $this->owner->isSoftDeleted();
     }
 
     /**

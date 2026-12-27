@@ -53,8 +53,8 @@ use yii\db\AfterSaveEvent;
  * the model.
  * Other callables are values, not computed: wrap one in a closure, `strtotime(...)`.
  *
- * A model that implements SoftDeleteHooks gets its hook methods called too. Deciding whether to
- * remove a row instead is the model's: ActiveRecord::forceDelete() and safeDelete().
+ * Deciding whether to remove a row instead is the model's: ActiveRecord::forceDelete() and
+ * safeDelete().
  *
  * @extends Behavior<ActiveRecord>
  */
@@ -145,8 +145,7 @@ final class SoftDeleteBehavior extends Behavior
     /**
      * Marks the record deleted.
      *
-     * @return false|int 1|false 1 when the row is (or already was) marked, false when a hook or an event
-     *                 cancelled it
+     * @return false|int 1|false 1 when the row is (or already was) marked, false when an event cancelled it
      *
      * @throws Throwable a stale `version` (StaleObjectException), or a handler's exception
      */
@@ -241,8 +240,7 @@ final class SoftDeleteBehavior extends Behavior
     /**
      * Brings a soft-deleted record back.
      *
-     * @return false|int 1|false 1 when the row is (or already was) visible, false when a hook or an event
-     *                 cancelled it
+     * @return false|int 1|false 1 when the row is (or already was) visible, false when an event cancelled it
      *
      * @throws Throwable a stale `version` (StaleObjectException), or a handler's exception
      */
@@ -286,22 +284,13 @@ final class SoftDeleteBehavior extends Behavior
 
     private function beforeSoftDelete(): bool
     {
-        return $this->before(self::EVENT_BEFORE_SOFT_DELETE, static fn(SoftDeleteHooks $record): bool => $record->beforeSoftDelete());
+        return $this->before(self::EVENT_BEFORE_SOFT_DELETE);
     }
 
-    /**
-     * The model's hook first, then the event, as ActiveRecord::beforeSave() does.
-     *
-     * @param Closure(SoftDeleteHooks): bool $hook
-     */
-    private function before(string $name, Closure $hook): bool
+    private function before(string $name): bool
     {
-        $record = $this->record();
-        if ($record instanceof SoftDeleteHooks && !$hook($record)) {
-            return false;
-        }
         $event = new ModelEvent();
-        $record->trigger($name, $event);
+        $this->record()->trigger($name, $event);
 
         return $event->isValid;
     }
@@ -311,25 +300,20 @@ final class SoftDeleteBehavior extends Behavior
      */
     private function afterSoftDelete(array $changedAttributes): void
     {
-        $this->after(self::EVENT_AFTER_SOFT_DELETE, $changedAttributes, static fn(SoftDeleteHooks $record) => $record->afterSoftDelete());
+        $this->after(self::EVENT_AFTER_SOFT_DELETE, $changedAttributes);
     }
 
     /**
      * @param array<string, mixed> $changedAttributes
-     * @param Closure(SoftDeleteHooks): void $hook
      */
-    private function after(string $name, array $changedAttributes, Closure $hook): void
+    private function after(string $name, array $changedAttributes): void
     {
-        $record = $this->record();
-        if ($record instanceof SoftDeleteHooks) {
-            $hook($record);
-        }
-        $record->trigger($name, new AfterSaveEvent(['changedAttributes' => $changedAttributes]));
+        $this->record()->trigger($name, new AfterSaveEvent(['changedAttributes' => $changedAttributes]));
     }
 
     private function beforeRestore(): bool
     {
-        return $this->before(self::EVENT_BEFORE_RESTORE, static fn(SoftDeleteHooks $record): bool => $record->beforeRestore());
+        return $this->before(self::EVENT_BEFORE_RESTORE);
     }
 
     /**
@@ -337,6 +321,6 @@ final class SoftDeleteBehavior extends Behavior
      */
     private function afterRestore(array $changedAttributes): void
     {
-        $this->after(self::EVENT_AFTER_RESTORE, $changedAttributes, static fn(SoftDeleteHooks $record) => $record->afterRestore());
+        $this->after(self::EVENT_AFTER_RESTORE, $changedAttributes);
     }
 }

@@ -23,21 +23,6 @@ use yii\db\ActiveQuery as YiiActiveQuery;
 class ActiveQuery extends YiiActiveQuery
 {
     /**
-     * notDeleted() for false, onlyDeleted() for true, every row for null: a filter that comes
-     * from a request (SearchModel's `deleted`).
-     *
-     * @return $this
-     */
-    public function filterDeleted(?bool $deleted): static
-    {
-        return match ($deleted) {
-            false => $this->notDeleted(),
-            true => $this->onlyDeleted(),
-            null => $this,
-        };
-    }
-
-    /**
      * Only rows that are not soft-deleted.
      *
      * @return $this

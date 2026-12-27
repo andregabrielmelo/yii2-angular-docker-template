@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace tests\Unit;
 
 use app\core\behaviors\CloneableBehavior;
-use app\core\behaviors\CloneEvent;
 use app\core\exceptions\ValidationException;
 use Codeception\Test\Unit;
 use tests\Support\App\TestDetail;
@@ -15,6 +14,7 @@ use tests\Support\App\TestStep;
 use tests\Support\App\TestTag;
 use tests\Support\UnitTester;
 use yii\base\InvalidConfigException;
+use yii\base\ModelEvent;
 
 final class CloneableBehaviorTest extends Unit
 {
@@ -143,7 +143,7 @@ final class CloneableBehaviorTest extends Unit
     public function testABeforeCloneHandlerCanCancel(): void
     {
         $item = $this->itemWithEverything();
-        $item->on(CloneableBehavior::EVENT_BEFORE_CLONE, static function (CloneEvent $event): void {
+        $item->on(CloneableBehavior::EVENT_BEFORE_CLONE, static function (ModelEvent $event): void {
             $event->isValid = false;
         });
         $before = $this->counts();

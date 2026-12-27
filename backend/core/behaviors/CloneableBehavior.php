@@ -13,20 +13,25 @@ use yii\base\Event;
 use yii\base\InvalidCallException;
 use yii\base\InvalidConfigException;
 use yii\base\Model;
+use yii\base\ModelEvent;
 use yii\db\Exception;
 
 /**
  * Copies a record, and the records it owns, in one transaction:
  * `$copy = $project->cloneActiveRecord(['name' => 'Project (copy)'])`.
  *
- * - Copied: $fields (every column when empty), except the primary key.
+ * - Copied: $fields (every column when empty), except the primary key and the columns the base
+ *   record fills (timestamps, blame, `deleted_at`, `version`), which start afresh, and a
+ *   PositionBehavior's column, so the copy goes last in its group. Soft-deleted related records
+ *   aren't copied.
  * - $relations: hasOne or hasMany relations whose records belong to this one: their foreign key
  *   points at this record's primary key, with no via(). Each related record is copied and
  *   pointed at the copy. One with its own CloneableBehavior is copied with its own $fields and
  *   $relations, so nested records follow; one without gets every column.
- * - Events: EVENT_BEFORE_CLONE before the copy is saved (setting CloneEvent::$isValid to false
+ * - Events: EVENT_BEFORE_CLONE (a ModelEvent) before the copy is saved (setting $isValid to false
  *   cancels the clone: cloneActiveRecord() returns null), EVENT_AFTER_CLONE once the copy and its
- *   related copies are saved. Both run inside the transaction and are raised on the source.
+ *   related copies are saved. Both run inside the transaction and are raised on the source (the
+ *   event's sender).
  *
  * @extends Behavior<ActiveRecord>
  */
@@ -60,7 +65,7 @@ final class CloneableBehavior extends Behavior
             $copy->setScenario($scenario);
             $copy->setAttributes($attributes);
 
-            $event = new Event(['source' => $source, 'copy' => $copy]);
+            $event = new ModelEvent();
             $source->trigger(self::EVENT_BEFORE_CLONE, $event);
             if (!$event->isValid) {
                 return null;
@@ -71,7 +76,7 @@ final class CloneableBehavior extends Behavior
             }
 
             $this->cloneRelations($source, $copy, '');
-            $source->trigger(self::EVENT_AFTER_CLONE, new Event(['source' => $source, 'copy' => $copy]));
+            $source->trigger(self::EVENT_AFTER_CLONE, new Event());
 
             return $copy;
         });
@@ -84,7 +89,22 @@ final class CloneableBehavior extends Behavior
     {
         $class = $record::class;
         $copy = new $class();
-        $copy->setAttributes(array_diff_key($record->getAttributes($this->fields), array_flip($record->primaryKey)), false);
+        $skipped = [
+            ...$record::primaryKey(),
+            ActiveRecord::CREATED_AT,
+            ActiveRecord::UPDATED_AT,
+            ActiveRecord::CREATED_BY,
+            ActiveRecord::UPDATED_BY,
+            ActiveRecord::DELETED_AT,
+            ActiveRecord::VERSION,
+        ];
+        // A positioned copy goes last in its group, like a new record that asks for no place.
+        foreach ($record->getBehaviors() as $behavior) {
+            if ($behavior instanceof PositionBehavior) {
+                $skipped[] = $behavior->positionAttribute;
+            }
+        }
+        $copy->setAttributes($record->getAttributes($this->fields === [] ? null : $this->fields, $skipped), false);
 
         return $copy;
     }
@@ -106,6 +126,8 @@ final class CloneableBehavior extends Behavior
                     $source::class . "::$name can't be cloned: its records must point at this record's primary key, without via().",
                 );
             }
+            // Soft-deleted records stay behind: the copy starts with what is visible.
+            $query = (clone $query)->notDeleted();
             $records = $query->multiple ? $query->all() : [$query->one()];
 
             foreach (array_values($records) as $index => $record) {
@@ -128,7 +150,11 @@ final class CloneableBehavior extends Behavior
                     $recordCopy->setAttribute($foreignKey, $copy->getAttribute($primaryKey));
                 }
                 if (!$recordCopy->save()) {
-                    throw new ValidationException($recordCopy->errors);
+                    $errors = [];
+                    foreach ($recordCopy->errors as $attribute => $messages) {
+                        $errors[$path . $attribute] = $messages;
+                    }
+                    throw new ValidationException($errors);
                 }
                 $behavior->cloneRelations($record, $recordCopy, $path);
             }

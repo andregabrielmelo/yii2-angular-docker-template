@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace tests\Support\App;
 
 use app\core\behaviors\SoftDeleteBehavior;
-use app\core\behaviors\SoftDeleteHooks;
 use app\core\db\ActiveRecord;
+use yii\base\ModelEvent;
 
 /**
  * A record soft-deleted through an `is_deleted` flag. One named "locked" refuses to be
- * soft-deleted or restored. Its hooks note each call.
+ * soft-deleted or restored. Its event handlers note each call.
  *
  * @property int $id
  * @property string $name
@@ -22,7 +22,7 @@ use app\core\db\ActiveRecord;
  *
  * @mixin SoftDeleteBehavior
  */
-final class TestFlag extends ActiveRecord implements SoftDeleteHooks
+final class TestFlag extends ActiveRecord
 {
     /** @var list<string> */
     public array $hookCalls = [];
@@ -52,27 +52,25 @@ final class TestFlag extends ActiveRecord implements SoftDeleteHooks
         ];
     }
 
-    public function beforeSoftDelete(): bool
+    /**
+     * Records the soft-delete events, and refuses them for a row named "locked".
+     */
+    public function init(): void
     {
-        $this->hookCalls[] = 'beforeSoftDelete';
-
-        return $this->name !== 'locked';
-    }
-
-    public function afterSoftDelete(): void
-    {
-        $this->hookCalls[] = 'afterSoftDelete';
-    }
-
-    public function beforeRestore(): bool
-    {
-        $this->hookCalls[] = 'beforeRestore';
-
-        return $this->name !== 'locked';
-    }
-
-    public function afterRestore(): void
-    {
-        $this->hookCalls[] = 'afterRestore';
+        parent::init();
+        $guard = function (string $name): callable {
+            return function (ModelEvent $event) use ($name): void {
+                $this->hookCalls[] = $name;
+                $event->isValid = $this->name !== 'locked';
+            };
+        };
+        $this->on(SoftDeleteBehavior::EVENT_BEFORE_SOFT_DELETE, $guard('beforeSoftDelete'));
+        $this->on(SoftDeleteBehavior::EVENT_AFTER_SOFT_DELETE, function (): void {
+            $this->hookCalls[] = 'afterSoftDelete';
+        });
+        $this->on(SoftDeleteBehavior::EVENT_BEFORE_RESTORE, $guard('beforeRestore'));
+        $this->on(SoftDeleteBehavior::EVENT_AFTER_RESTORE, function (): void {
+            $this->hookCalls[] = 'afterRestore';
+        });
     }
 }

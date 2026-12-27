@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace app\core\rest;
 
 use app\core\base\SearchModel;
+use app\core\db\ActiveQuery;
 use app\core\db\ActiveRecord;
 use app\core\exceptions\ValidationException;
 use Yii;
@@ -16,10 +17,10 @@ use yii\filters\AccessControl;
 use yii\rest\CreateAction;
 use yii\rest\DeleteAction;
 use yii\rest\IndexAction;
-use yii\rest\OptionsAction;
 use yii\rest\UpdateAction;
 use yii\rest\ViewAction;
 use yii\web\ForbiddenHttpException;
+use yii\web\NotFoundHttpException;
 use yii\web\Request;
 
 /**
@@ -33,8 +34,6 @@ use yii\web\Request;
  *   action runs. Without a $resource every action is forbidden. checkAccess() is Yii's hook for
  *   rules about one record (it gets the model); it allows everything by default.
  * - scope(): narrows every query (list and single item), the place for ownership or tenancy.
- * - $cloneable: adds `clone` (POST /<resource>/{id}/clone, CloneAction), for a model with a
- *   CloneableBehavior; its route needs `'extraPatterns' => ['POST {id}/clone' => 'clone']`.
  *
  * @template T of ActiveRecord
  */
@@ -106,6 +105,7 @@ abstract class ActiveController extends Controller
                 'class' => ViewAction::class,
                 'modelClass' => $this->modelClass,
                 'checkAccess' => $this->checkAccess(...),
+                'findModel' => $this->findModel(...),
             ],
             'create' => [
                 'class' => CreateAction::class,
@@ -115,13 +115,16 @@ abstract class ActiveController extends Controller
             ],
             'update' => [
                 'class' => UpdateAction::class,
-                'modelClass' => $this->modelClass, 'checkAccess' => $this->checkAccess(...),
+                'modelClass' => $this->modelClass,
+                'checkAccess' => $this->checkAccess(...),
+                'findModel' => $this->findModel(...),
                 'scenario' => $this->updateScenario,
             ],
             'delete' => [
                 'class' => DeleteAction::class,
                 'modelClass' => $this->modelClass,
                 'checkAccess' => $this->checkAccess(...),
+                'findModel' => $this->findModel(...),
             ],
             'options' => ['class' => OptionsAction::class],
         ];
@@ -136,7 +139,11 @@ abstract class ActiveController extends Controller
         if ($this->searchModelClass !== null) {
             $dataProvider = Yii::createObject($this->searchModelClass)->search(Instance::ensure('request', Request::class)->getQueryParams());
         } else {
-            $dataProvider = new ActiveDataProvider(['query' => $this->modelClass::find()]);
+            $dataProvider = new ActiveDataProvider(['query' => $this->modelClass::find()->notDeleted()]);
+        }
+        $query = $dataProvider->query;
+        if ($query instanceof ActiveQuery) {
+            $this->scope($query);
         }
 
         $dataProvider->setPagination([
@@ -154,6 +161,41 @@ abstract class ActiveController extends Controller
 
         return $dataProvider;
     }
+
+    /**
+     * The record the view, update and delete actions work on: by primary key, not soft-deleted,
+     * within scope().
+     *
+     * @return T
+     *
+     * @throws NotFoundHttpException
+     * @throws InvalidConfigException
+     */
+    public function findModel(string $id): ActiveRecord
+    {
+        $modelClass = $this->modelClass;
+        $keys = $modelClass::primaryKey();
+        if (count($keys) !== 1) {
+            throw new InvalidConfigException($modelClass . ' needs a single-column primary key for the REST actions.');
+        }
+
+        $query = $modelClass::find()->andWhere([$modelClass::tableName() . '.' . $keys[0] => $id])->notDeleted();
+        $this->scope($query);
+        $model = $query->one();
+        if (!$model instanceof $modelClass) {
+            throw new NotFoundHttpException(Yii::t('app/error', 'The item was not found.'));
+        }
+
+        return $model;
+    }
+
+    /**
+     * Narrows the list and single-item queries, e.g. to the rows the user owns. Unrestricted by
+     * default.
+     *
+     * @param ActiveQuery<T> $query
+     */
+    protected function scope(ActiveQuery $query): void {}
 
     /**
      * A rule about one record, run by the actions once they have it (the permission was

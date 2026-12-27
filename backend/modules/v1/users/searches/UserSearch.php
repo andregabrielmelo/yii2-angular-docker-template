@@ -18,7 +18,8 @@ use yii\db\Query;
  */
 final class UserSearch extends SearchModel
 {
-    public ?UserStatus $status = null;
+    /** A status's value from the query string; the rules check it. */
+    public mixed $status = null;
     /** A role's value from the query string; the rules check it. */
     public mixed $role = null;
 

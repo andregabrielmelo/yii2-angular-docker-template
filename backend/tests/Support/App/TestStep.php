@@ -45,6 +45,16 @@ final class TestStep extends ActiveRecord
         ];
     }
 
+    /**
+     * PositionBehavior locks the group until the transaction ends: every save and delete runs in one.
+     *
+     * @return array<string, int>
+     */
+    public function transactions(): array
+    {
+        return [self::SCENARIO_DEFAULT => self::OP_ALL];
+    }
+
     public function behaviors(): array
     {
         return [
