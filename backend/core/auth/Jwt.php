@@ -55,6 +55,10 @@ final class Jwt extends Component
         if (strlen($this->secret) < 32) {
             throw new InvalidConfigException('JWT_SECRET must be at least 32 bytes long.');
         }
+        if (YII_ENV_PROD && str_contains($this->secret, 'development-only')) {
+            // compose.yaml's default, copied to a server: anyone with this repository could sign tokens.
+            throw new InvalidConfigException('JWT_SECRET is the development default: set your own (openssl rand -base64 48).');
+        }
         if ($this->issuer === '') {
             throw new InvalidConfigException('The token issuer can\'t be empty.');
         }
