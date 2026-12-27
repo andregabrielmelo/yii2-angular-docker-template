@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace app\migrations;
 
-use yii\db\Migration;
+use app\core\db\Migration;
 
 /**
  * The PostgreSQL extensions the app relies on. Development databases already have them

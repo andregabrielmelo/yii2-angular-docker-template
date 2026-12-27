@@ -7,8 +7,8 @@ namespace app\migrations;
 use app\core\db\Migration;
 
 /**
- * Users. Tokens sent by email (confirmation, password reset) are stored as SHA-256 hashes.
- * An email address is unique among users that aren't deleted.
+ * Users (app\core\models\User). Tokens sent by email (confirmation, password reset) are stored
+ * as SHA-256 hashes. An email address is unique among users that aren't deleted.
  */
 final class M261215100000CreateUserTable extends Migration
 {
@@ -20,7 +20,6 @@ final class M261215100000CreateUserTable extends Migration
             'name' => $this->string(100)->notNull(),
             'password_hash' => $this->string(255)->notNull(),
             'status' => $this->string(16)->notNull()->defaultValue('inactive'),
-            'token_version' => $this->integer()->notNull()->defaultValue(0),
             'email_verification_token' => $this->char(64),
             'email_verification_expires_at' => $this->timestamptz(),
             'password_reset_token' => $this->char(64),
