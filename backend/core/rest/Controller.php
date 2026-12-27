@@ -55,7 +55,7 @@ class Controller extends YiiController
                 'Access-Control-Allow-Credentials' => true,
                 'Access-Control-Max-Age' => 3600,
                 'Access-Control-Expose-Headers' => ['X-Request-ID', 'Content-Disposition'],
-            ]
+            ],
         ];
         $behaviors['authenticator'] = [
             'class' => JwtHttpBearerAuth::class,
@@ -64,7 +64,7 @@ class Controller extends YiiController
         // Signed-in users get User::getRateLimit(); guests are skipped. Per-IP limits on the
         // public endpoints belong in nginx (the TODO in frontend/docker/nginx/default.conf.template).
         $behaviors['rateLimiter'] = [
-            'class' => RateLimiter::class
+            'class' => RateLimiter::class,
         ];
         $behaviors['contentNegotiator'] = [
             'class' => ContentNegotiator::class,
@@ -95,7 +95,7 @@ class Controller extends YiiController
     {
         $model->load($data, '');
         if (!$model->validate()) {
-            throw new ValidationException($model->errors, "Validation failed");
+            throw new ValidationException($model->errors, 'Validation failed');
         }
 
         return $model;

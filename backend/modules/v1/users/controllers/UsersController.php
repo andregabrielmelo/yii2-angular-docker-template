@@ -33,8 +33,6 @@ final class UsersController extends ActiveController
     /**
      * Nobody deletes their own account here.
      *
-     * @param string $action
-     * @param object|null $model
      * @param array<string, mixed> $params
      * @throws ForbiddenHttpException
      */

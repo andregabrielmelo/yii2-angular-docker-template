@@ -43,15 +43,13 @@ final readonly class UserService implements UserServiceInterface
         private string          $appUrl,
         private string          $senderEmail,
         private string          $senderName,
-    )
-    {
-    }
+    ) {}
 
     #[Override]
     public function generateAccessToken(User $user): array
     {
         return [
-            'access_token' => $this->jwt->issue((string)$user->id),
+            'access_token' => $this->jwt->issue((string) $user->id),
             'token_type' => 'Bearer',
             'expires_in' => $this->jwt->ttl,
         ];

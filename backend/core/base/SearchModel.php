@@ -96,7 +96,7 @@ abstract class SearchModel extends Model
     {
         $names = [];
         foreach ($definitions as $key => $value) {
-            $names[] = is_int($key) ? (string)$value : $key;
+            $names[] = is_int($key) ? (string) $value : $key;
         }
 
         return $names;

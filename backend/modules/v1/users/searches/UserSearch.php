@@ -18,8 +18,8 @@ use yii\db\Query;
  */
 final class UserSearch extends SearchModel
 {
-    public UserStatus|null $status = null;
-    public Role|null $role = null;
+    public ?UserStatus $status = null;
+    public ?Role $role = null;
 
     public function modelClass(): string
     {

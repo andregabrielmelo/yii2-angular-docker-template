@@ -51,7 +51,7 @@ final class UserAccessTokenTest extends Unit
 
     public function testASubjectThatIsntAnIdFindsNoOne(): void
     {
-        $id = (string)$this->user->id;
+        $id = (string) $this->user->id;
 
         $this->assertNull(User::findIdentityByAccessToken($this->load($this->jwt->issue("$id-x"))));
         $this->assertNull(User::findIdentityByAccessToken($this->load($this->jwt->issue('0x1'))));
