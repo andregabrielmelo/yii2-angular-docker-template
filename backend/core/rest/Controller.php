@@ -5,18 +5,18 @@ declare(strict_types=1);
 namespace app\core\rest;
 
 use app\core\auth\JwtHttpBearerAuth;
-use app\core\exceptions\StaleRecordException;
 use app\core\exceptions\ValidationException;
 use app\core\helpers\CorsHelper;
 use Override;
 use Yii;
+use yii\base\Action;
 use yii\base\InvalidConfigException;
 use yii\base\Model;
-use yii\db\StaleObjectException;
 use yii\filters\ContentNegotiator;
 use yii\filters\Cors;
 use yii\filters\RateLimiter;
 use yii\rest\Controller as YiiController;
+use yii\rest\Serializer;
 use yii\web\Response;
 
 /**
@@ -29,9 +29,16 @@ class Controller extends YiiController
     /** @var list<string> Public actions: they skip authentication entirely. */
     public array $noAuthActions = [];
 
-    /** @var class-string|array<string, mixed> */
+    /**
+     * Lists as `{items, _links, _meta: {totalCount, pageCount, currentPage, perPage}}`.
+     *
+     * @var class-string|array<string, mixed>
+     */
     #[Override]
-    public $serializer = Serializer::class;
+    public $serializer = [
+        'class' => Serializer::class,
+        'collectionEnvelope' => 'items',
+    ];
 
     /**
      * @return array<string, mixed>
@@ -78,18 +85,22 @@ class Controller extends YiiController
     }
 
     /**
-     * Saving an outdated version of a record (optimistic locking) answers a 409 stale_record.
+     * A model returned with validation errors (CreateAction, UpdateAction) throws a
+     * ValidationException, so every 422 answers the same problem.
      *
-     * @param string $id
-     * @param array<string, mixed> $params
+     * @param Action<static> $action
+     * @param mixed $result
+     *
+     * @throws ValidationException
      */
-    public function runAction($id, $params = []): mixed
+    #[Override]
+    public function afterAction($action, $result): mixed
     {
-        try {
-            return parent::runAction($id, $params);
-        } catch (StaleObjectException $e) { // @phpstan-ignore catch.neverThrown (Yii declares no @throws)
-            throw new StaleRecordException(previous: $e);
+        if ($result instanceof Model && $result->hasErrors()) {
+            throw new ValidationException($result->errors);
         }
+
+        return parent::afterAction($action, $result);
     }
 
     /**

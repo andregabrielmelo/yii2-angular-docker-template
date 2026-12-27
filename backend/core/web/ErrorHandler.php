@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace app\core\web;
 
-use app\core\components\RequestId;
-use app\core\exceptions\ErrorCode;
 use app\core\exceptions\HasErrorCode;
 use app\core\exceptions\ValidationException;
 use Error;
 use Exception;
 use Override;
 use Yii;
-use yii\base\InvalidConfigException;
-use yii\base\UserException;
+use yii\db\StaleObjectException;
+use yii\helpers\Inflector;
+use yii\web\ConflictHttpException;
 use yii\web\HttpException;
 use yii\web\JsonResponseFormatter;
 use yii\web\Response;
@@ -31,21 +30,23 @@ use yii\web\XmlResponseFormatter;
  * }
  * ```
  *
- * `detail` is for people (translated, safe to show); `code` is for programs: an ErrorCode case
- * from an exception implementing HasErrorCode, or the status's name (not_found, forbidden…);
- * `errors` maps fields to messages on a 422. Unexpected exceptions answer a generic 500, logged
- * by the parent; with YII_DEBUG on, the problem also carries the exception (`debug`).
+ * `detail` is the exception's message, whatever the exception; `code` is for programs: an
+ * ErrorCode case from an exception implementing HasErrorCode, or the status's name (not_found,
+ * conflict…); `errors` maps fields to messages on a 422. A stale optimistic lock is a 409.
  */
 final class ErrorHandler extends \yii\web\ErrorHandler
 {
     /**
      * @param Error|Exception $exception
-     *
-     * @throws InvalidConfigException
      */
     #[Override]
     protected function renderException($exception): void
     {
+        // Saving an outdated copy of a record is a conflict, not a server error.
+        if ($exception instanceof StaleObjectException) {
+            $exception = new ConflictHttpException(Yii::t('app/error', 'Someone else changed this item. Reload it and try again.'), 0, $exception);
+        }
+
         $response = Yii::$app->response;
         $response->formatters[Response::FORMAT_JSON] = [
             'class' => JsonResponseFormatter::class,
@@ -65,52 +66,26 @@ final class ErrorHandler extends \yii\web\ErrorHandler
      * @param Error|Exception $exception
      *
      * @return array<string, mixed>
-     *
-     * @throws InvalidConfigException
      */
     #[Override]
     protected function convertExceptionToArray($exception): array
     {
         $status = $exception instanceof HttpException ? $exception->statusCode : 500;
-        $errorCode = match (true) {
-            $exception instanceof HasErrorCode => $exception->getErrorCode(),
-            $status >= 500 => ErrorCode::InternalError,
-            default => null,
-        };
+        $title = Response::$httpStatuses[$status] ?? 'Error';
 
         $problem = [
             'type' => 'about:blank',
-            'title' => Response::$httpStatuses[$status] ?? 'Error',
+            'title' => $title,
             'status' => $status,
-            'detail' => $this->detail($exception, $errorCode),
+            'detail' => $exception->getMessage(),
             // "Not Found" → not_found, "Too Many Requests" → too_many_requests
-            'code' => $errorCode->value ?? trim((string) preg_replace('/[^a-z0-9]+/', '_', strtolower(Response::$httpStatuses[$status] ?? 'error')), '_'),
+            'code' => $exception instanceof HasErrorCode ? $exception->getErrorCode()->value : Inflector::slug($title, '_'),
             'requestId' => Yii::$app->requestId->id,
         ];
         if ($exception instanceof ValidationException) {
             $problem['errors'] = $exception->errors;
         }
-        if (YII_DEBUG && !$exception instanceof UserException) {
-            $problem['debug'] = [
-                'exception' => $exception::class,
-                'message' => $exception->getMessage(),
-                'file' => $exception->getFile() . ':' . $exception->getLine(),
-                'trace' => explode("\n", $exception->getTraceAsString()),
-            ];
-        }
 
         return $problem;
-    }
-
-    /**
-     */
-    private function detail(Error|Exception $exception, ?ErrorCode $errorCode): string
-    {
-        // Messages of HTTP exceptions (and other UserExceptions) are written for clients.
-        if ($exception instanceof UserException && $exception->getMessage() !== '') {
-            return $exception->getMessage();
-        }
-
-        return $errorCode?->message() ?? Yii::t('app/error', 'The request could not be completed.');
     }
 }

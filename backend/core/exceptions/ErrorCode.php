@@ -18,8 +18,6 @@ use Yii;
 enum ErrorCode: string
 {
     case ValidationFailed = 'validation_failed';
-    case StaleRecord = 'stale_record';
-    case InternalError = 'internal_error';
     case EmailNotConfirmed = 'email_not_confirmed';
 
     /**
@@ -29,8 +27,6 @@ enum ErrorCode: string
     {
         return match ($this) {
             self::ValidationFailed => Yii::t('app/error', 'The data is invalid.'),
-            self::StaleRecord => Yii::t('app/error', 'Someone else changed this item. Reload it and try again.'),
-            self::InternalError => Yii::t('app/error', 'Something went wrong on our side. Try again later.'),
             self::EmailNotConfirmed => Yii::t('app/error', 'Confirm your email address before signing in. We can send the link again.'),
         };
     }

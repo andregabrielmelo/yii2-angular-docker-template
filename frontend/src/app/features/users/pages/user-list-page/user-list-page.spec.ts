@@ -39,7 +39,6 @@ function aPage(
 ): UserPage {
   return {
     items,
-    total: totalPages * PAGE_SIZE,
     _meta: {
       totalCount: totalPages * PAGE_SIZE,
       pageCount: totalPages,

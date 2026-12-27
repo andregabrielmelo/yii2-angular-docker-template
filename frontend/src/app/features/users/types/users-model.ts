@@ -6,7 +6,6 @@ export type UserRow = User;
 /** A page of users: GET /api/users. */
 export interface UserPage {
   items: User[];
-  total: number;
   _meta: {
     totalCount: number;
     pageCount: number;

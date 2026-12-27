@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace app\core\rest;
 
 use app\core\base\SearchModel;
-use app\core\db\ActiveQuery;
 use app\core\db\ActiveRecord;
 use app\core\exceptions\ValidationException;
 use Yii;
@@ -16,22 +15,22 @@ use yii\filters\AccessControl;
 use yii\rest\CreateAction;
 use yii\rest\DeleteAction;
 use yii\rest\IndexAction;
+use yii\rest\OptionsAction;
 use yii\rest\UpdateAction;
 use yii\rest\ViewAction;
 use yii\web\ForbiddenHttpException;
-use yii\web\NotFoundHttpException;
 
 /**
- * CRUD endpoints for one model: index (paginated, sorted, searchable), view, create, update and
- * delete (soft, when the table supports it).
+ * CRUD endpoints for one model, with Yii's actions: index (paginated, sorted, searchable), view,
+ * create, update and delete (soft, when the table supports it).
  *
  * - Lists: `page`, `limit` (default 20, at most 100), `sort` (`-created_at,name`), `q` and the
- *   filters of $searchModelClass. Soft-deleted rows are never listed nor found.
+ *   filters of $searchModelClass. Soft-deleted rows are never listed nor found (find() leaves
+ *   them out).
  * - Permissions: `<resource>:read` for index and view, `<resource>:write` for the rest
  *   (permissionActions() changes the mapping), checked by Yii's AccessControl filter before the
  *   action runs. Without a $resource every action is forbidden. checkAccess() is Yii's hook for
  *   rules about one record (it gets the model); it allows everything by default.
- * - scope(): narrows every query (list and single item), the place for ownership or tenancy.
  *
  * @template T of ActiveRecord
  */
@@ -103,7 +102,6 @@ abstract class ActiveController extends Controller
                 'class' => ViewAction::class,
                 'modelClass' => $this->modelClass,
                 'checkAccess' => $this->checkAccess(...),
-                'findModel' => $this->findModel(...),
             ],
             'create' => [
                 'class' => CreateAction::class,
@@ -115,14 +113,12 @@ abstract class ActiveController extends Controller
                 'class' => UpdateAction::class,
                 'modelClass' => $this->modelClass,
                 'checkAccess' => $this->checkAccess(...),
-                'findModel' => $this->findModel(...),
                 'scenario' => $this->updateScenario,
             ],
             'delete' => [
                 'class' => DeleteAction::class,
                 'modelClass' => $this->modelClass,
                 'checkAccess' => $this->checkAccess(...),
-                'findModel' => $this->findModel(...),
             ],
             'options' => ['class' => OptionsAction::class],
         ];
@@ -137,11 +133,7 @@ abstract class ActiveController extends Controller
         if ($this->searchModelClass !== null) {
             $dataProvider = Yii::createObject($this->searchModelClass)->search(Yii::$app->request->getQueryParams());
         } else {
-            $dataProvider = new ActiveDataProvider(['query' => $this->modelClass::find()->notDeleted()]);
-        }
-        $query = $dataProvider->query;
-        if ($query instanceof ActiveQuery) {
-            $this->scope($query);
+            $dataProvider = new ActiveDataProvider(['query' => $this->modelClass::find()]);
         }
 
         $dataProvider->setPagination([
@@ -159,41 +151,6 @@ abstract class ActiveController extends Controller
 
         return $dataProvider;
     }
-
-    /**
-     * The record the view, update and delete actions work on: by primary key, not soft-deleted,
-     * within scope().
-     *
-     * @return T
-     *
-     * @throws NotFoundHttpException
-     * @throws InvalidConfigException
-     */
-    public function findModel(string $id): ActiveRecord
-    {
-        $modelClass = $this->modelClass;
-        $keys = $modelClass::primaryKey();
-        if (count($keys) !== 1) {
-            throw new InvalidConfigException($modelClass . ' needs a single-column primary key for the REST actions.');
-        }
-
-        $query = $modelClass::find()->andWhere([$modelClass::tableName() . '.' . $keys[0] => $id])->notDeleted();
-        $this->scope($query);
-        $model = $query->one();
-        if (!$model instanceof $modelClass) {
-            throw new NotFoundHttpException(Yii::t('app/error', 'The item was not found.'));
-        }
-
-        return $model;
-    }
-
-    /**
-     * Narrows the list and single-item queries, e.g. to the rows the user owns. Unrestricted by
-     * default.
-     *
-     * @param ActiveQuery<T> $query
-     */
-    protected function scope(ActiveQuery $query): void {}
 
     /**
      * A rule about one record, run by the actions once they have it (the permission was

@@ -8,6 +8,7 @@ use app\core\enums\Role;
 use app\core\enums\UserStatus;
 use app\core\models\User;
 use tests\Support\FunctionalTester;
+use yii\db\StaleObjectException;
 
 /**
  * /api/users/me and the users admin, /api/users.
@@ -67,10 +68,10 @@ final class UsersCest
 
         $I->sendGet('/api/users', ['q' => 'joao', 'expand' => 'roles']);
         $I->seeResponseCodeIs(200);
-        $I->seeResponseContainsJson(['total' => 1, 'items' => [['name' => 'João Ninguém', 'roles' => ['user']]]]);
+        $I->seeResponseContainsJson(['_meta' => ['totalCount' => 1], 'items' => [['name' => 'João Ninguém', 'roles' => ['user']]]]);
 
         $I->sendGet('/api/users', ['role' => 'admin', 'expand' => 'roles']);
-        $I->assertSame(2, $I->grabJson()['total'], 'the signed-in admin, and Rui, who also has the user role');
+        $I->assertSame(2, $I->grabJson()['_meta']['totalCount'], 'the signed-in admin, and Rui, who also has the user role');
         $I->seeResponseContainsJson(['items' => [['name' => 'Rui', 'roles' => ['admin', 'user']]]]);
 
         $I->sendGet('/api/users', ['role' => 'owner']);
@@ -78,7 +79,7 @@ final class UsersCest
 
         $I->sendGet('/api/users', ['status' => UserStatus::Disabled->value]);
         $I->seeResponseCodeIs(200);
-        $I->seeResponseContainsJson(['total' => 1, 'items' => [['name' => 'Zé']]]);
+        $I->seeResponseContainsJson(['_meta' => ['totalCount' => 1], 'items' => [['name' => 'Zé']]]);
 
         $I->sendGet('/api/users', ['status' => 'gone']);
         $I->seeResponseCodeIs(422);
@@ -212,8 +213,8 @@ final class UsersCest
 
         $I->sendPatch("/api/users/$user->id", ['name' => 'First', 'version' => $user->version]);
         $I->seeResponseCodeIs(200);
-        $I->sendPatch("/api/users/$user->id", ['name' => 'Second', 'version' => $user->version]);
-        $I->seeResponseCodeIs(409);
+        // The connector rethrows it; ErrorHandlerTest checks it answers a 409.
+        $I->expectThrowable(StaleObjectException::class, static fn() => $I->sendPatch("/api/users/$user->id", ['name' => 'Second', 'version' => $user->version]));
         $I->seeRecord(User::class, ['id' => $user->id, 'name' => 'First']);
     }
 }
