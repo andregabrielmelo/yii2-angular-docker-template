@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Mis\IdeHelper\IdeHelper;
 use yii\console\controllers\MigrateController;
 
 $config = [
@@ -35,6 +36,19 @@ if (YII_ENV_TEST) {
     // The tables the tests' own models use (tests/Support/Migrations).
     $config['aliases']['@tests'] = __DIR__ . '/../tests';
     $config['controllerMap']['migrate']['migrationNamespaces'][] = 'tests\\Support\\Migrations';
+if (YII_ENV_DEV) {
+    // ./yii ide-helper writes _ide_helper.php: @property types of the components, for the IDE.
+    // A dev package, so production (no dev packages) never loads it.
+    $config['bootstrap'][] = 'ideHelper';
+    $config['components']['ideHelper'] = [
+        'class' => IdeHelper::class,
+        'configFiles' => [
+            'config/common.php',
+            'config/console.php',
+        ],
+    ];
+}
+
 }
 
 return $config;

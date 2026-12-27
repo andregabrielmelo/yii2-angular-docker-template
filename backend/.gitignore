@@ -1,3 +1,5 @@
 /vendor/
 # Codeception's generated actor traits.
 /tests/Support/_generated/
+# ./yii ide-helper output, generated per developer.
+/_ide_helper.php
