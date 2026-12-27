@@ -85,6 +85,15 @@ final class UsersCest
         $I->seeResponseCodeIs(422);
     }
 
+    public function aUserCreatedWithoutAStatusIsInactive(FunctionalTester $I): void
+    {
+        $I->amSignedInAs(Role::Admin);
+        $I->sendPost('/api/users', ['name' => 'Caio', 'email' => 'caio@example.com', 'password' => 'caio-password']);
+
+        $I->seeResponseCodeIs(201);
+        $I->seeResponseContainsJson(['email' => 'caio@example.com', 'status' => 'inactive']);
+    }
+
     public function adminsCreateUsersWhoCanSignIn(FunctionalTester $I): void
     {
         $I->amSignedInAs(Role::Admin);

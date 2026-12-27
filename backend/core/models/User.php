@@ -114,6 +114,8 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
             [['email'], 'unique', 'filter' => ['deleted_at' => null], 'message' => Yii::t('app/error', 'This email address is already in use.')],
             [['password'], 'required', 'on' => [self::SCENARIO_REGISTER, self::SCENARIO_ADMIN_CREATE]],
             [['password'], 'string', 'min' => 8, 'max' => 72],
+            // The column's default, so a new user answers with it (a new record doesn't load defaults).
+            [['status'], 'default', 'value' => UserStatus::Inactive->value],
             [['status'], 'in', 'range' => UserStatus::values()],
             // Roles only when the client sends them; at least one, each a Role.
             [['roles'], 'required', 'when' => fn(): bool => $this->newRoles !== null],
