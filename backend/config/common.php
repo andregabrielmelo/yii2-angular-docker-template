@@ -29,7 +29,7 @@ use yii\rbac\ManagerInterface;
 use yii\symfonymailer\Mailer;
 
 // Read when the configuration loads, not when a factory below first runs, so a missing one stops
-// the app at startup (ADR 020).
+// the app at startup (ADR 006).
 $appName = env('APP_NAME');
 $appUrl = env('APP_URL');
 $mailerFrom = env('MAILER_FROM');
@@ -49,7 +49,7 @@ $config = [
             ManagerInterface::class => static fn(): ManagerInterface => Instance::ensure('authManager', ManagerInterface::class),
         ],
         // Services: one instance per application, built by a factory that hands the constructor
-        // its components and settings (ADR 028). A factory, not autowiring: Yii builds the jwt and
+        // its components and settings (ADR 003). A factory, not autowiring: Yii builds the jwt and
         // security components through the container, so mapping their classes to them recurses.
         'singletons' => [
             // jwt is a web component (web.php): the console can't build this one.

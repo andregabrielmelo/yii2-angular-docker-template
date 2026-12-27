@@ -155,7 +155,7 @@ final class AuthCest
 
         $I->amAuthenticatedAs($oldAccessToken);
         $I->sendGet('/api/users/me');
-        $I->seeResponseCodeIs(200, 'tokens live until they expire (ADR 027)');
+        $I->seeResponseCodeIs(200, 'tokens live until they expire (ADR 011)');
 
         $I->sendPost('/api/auth/login', ['email' => $user->email, 'password' => self::NEW_PASSWORD]);
         $I->seeResponseCodeIs(200);

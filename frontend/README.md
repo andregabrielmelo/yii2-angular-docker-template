@@ -14,7 +14,7 @@ npm run lint           # ESLint (strictTypeChecked), plus the theme token and fo
 npm run format:check   # Prettier; npm run format fixes
 ```
 
-The API's request and response types are written by hand, in snake_case like the JSON: shared ones in `core/types`, a feature's in its `types/`. After changing an endpoint, update the types that mirror it in the same change ([ADR 025](../docs/adr/025-no-openapi-description-for-now.md)).
+The API's request and response types are written by hand, in snake_case like the JSON: shared ones in `core/types`, a feature's in its `types/`. After changing an endpoint, update the types that mirror it in the same change ([ADR 009](../docs/adr/009-snake-case-json-and-hand-written-types.md)).
 
 ## Layout
 
@@ -36,7 +36,7 @@ The API's request and response types are written by hand, in snake_case like the
 
 ## The session
 
-- **One token, in storage.** Signing in returns a JWT valid 24 hours, the only token there is ([ADR 027](../docs/adr/027-one-jwt-in-local-storage.md)). `AuthService` keeps it in a signal and in `localStorage['app.auth.token']`, so a reload or a new tab stays signed in, and `authInterceptor` sends it as `Authorization: Bearer` to every `api/` request except the public auth endpoints.
+- **One token, in storage.** Signing in returns a JWT valid 24 hours, the only token there is ([ADR 011](../docs/adr/011-one-jwt-in-local-storage.md)). `AuthService` keeps it in a signal and in `localStorage['app.auth.token']`, so a reload or a new tab stays signed in, and `authInterceptor` sends it as `Authorization: Bearer` to every `api/` request except the public auth endpoints.
 - **Expiry.** The interceptor trades the token for a new one (`POST api/auth/refresh`) in its last hour before sending; calls made while one is on its way share it. A 401 means the token is no longer valid: it forgets the user and sends them to `/auth/login?returnUrl=…`.
 - **Signing out** forgets the token; the API keeps nothing to revoke. A `storage` event signs the other tabs in and out with this one.
 - **Who is signed in** comes from `GET /api/users/me` (`CurrentUserService`): the user, their roles and permissions. `authGuard` and `permissionGuard` use it; the API enforces every permission itself.

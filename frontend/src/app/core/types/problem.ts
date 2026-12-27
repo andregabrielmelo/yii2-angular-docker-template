@@ -20,7 +20,7 @@ export interface Problem {
   requestId: string | null;
 }
 
-/** The members of the error body this reads (the API's problem details, ADR 003). */
+/** The members of the error body this reads (the API's problem details, ADR 010). */
 interface ErrorBody {
   code?: string;
   title?: string;

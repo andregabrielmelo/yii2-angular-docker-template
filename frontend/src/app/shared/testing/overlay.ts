@@ -1,6 +1,6 @@
 /**
  * Spartan's dialogs, menus and toasts render in the CDK overlay, outside the fixture, so specs
- * find them in `document`, by role and accessible name (ADR 025).
+ * find them in `document`, by role and accessible name.
  */
 
 /** The open menu's items (plain, checkbox or radio), by their text. */

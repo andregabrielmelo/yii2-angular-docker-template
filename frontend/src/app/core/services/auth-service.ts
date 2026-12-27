@@ -27,7 +27,7 @@ export const TOKEN_STORAGE_KEY = 'app.auth.token';
 export const REFRESH_AHEAD_MS = 3_600_000;
 
 /**
- * The session: one access token (a JWT, 24 hours), the only token there is (ADR 027). It is
+ * The session: one access token (a JWT, 24 hours), the only token there is (ADR 011). It is
  * kept in `localStorage`, so a reload or a new tab is still signed in, and authInterceptor
  * sends it as `Authorization: Bearer`. While the app is used, the token is traded for a new
  * one in its last hour. Signing out forgets it; the API can't revoke it.

@@ -22,7 +22,7 @@ use yii\web\UnauthorizedHttpException;
 /**
  * The account flows (UserServiceInterface says what each does). A plain class: it gets the
  * components it uses and its settings through the constructor, and config/common.php builds the
- * one instance the container hands out (ADR 028).
+ * one instance the container hands out (ADR 003).
  */
 final readonly class UserService implements UserServiceInterface
 {
