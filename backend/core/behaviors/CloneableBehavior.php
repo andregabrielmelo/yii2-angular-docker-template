@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace app\core\behaviors;
 
-use app\core\db\ActiveQuery;
-use app\core\db\ActiveRecord;
 use app\core\exceptions\ValidationException;
 use Throwable;
 use yii\base\Behavior;
@@ -14,20 +12,21 @@ use yii\base\InvalidCallException;
 use yii\base\InvalidConfigException;
 use yii\base\Model;
 use yii\base\ModelEvent;
-use yii\behaviors\AttributeBehavior;
+use yii\db\ActiveQuery;
+use yii\db\ActiveRecord;
 use yii\db\Exception;
 
 /**
  * Copies a record, and the records it owns, in one transaction:
  * `$copy = $project->cloneActiveRecord(['name' => 'Project (copy)'])`.
  *
- * - Copied: $fields (every column when empty), except the primary key, the optimistic lock and
- *   the attributes the record's other behaviors set (timestamps, blame, soft delete), which start
- *   afresh, and a PositionBehavior's column, so the copy goes last in its group. Soft-deleted
- *   related records aren't copied.
+ * - Copied: $fields (every column when empty), except the primary key, the optimistic lock
+ *   (optimisticLock()) and $excludedAttributes. It looks at no other behavior: what they set on
+ *   insert (Yii's timestamps and blame) they set on the copy too, and a column that must start
+ *   afresh (a position, so the copy goes last) goes in $excludedAttributes.
  * - $relations: hasOne or hasMany relations whose records belong to this one: their foreign key
- *   points at this record's primary key, with no via(). Each related record is copied and
- *   pointed at the copy. One with its own CloneableBehavior is copied with its own $fields and
+ *   points at this record's primary key, with no via(). Each record the relation returns is
+ *   copied and pointed at the copy (a relation that leaves records out leaves them behind). One with its own CloneableBehavior is copied with its own $fields and
  *   $relations, so nested records follow; one without gets every column.
  * - Events: EVENT_BEFORE_CLONE (a ModelEvent) before the copy is saved (setting $isValid to false
  *   cancels the clone: cloneActiveRecord() returns null), EVENT_AFTER_CLONE once the copy and its
@@ -49,6 +48,9 @@ final class CloneableBehavior extends Behavior
 
     /** @var list<string> Relations whose records are copied with this one. */
     public array $relations = [];
+
+    /** @var list<string> Columns never copied, so the copy gets them as a new record would. */
+    public array $excludedAttributes = [];
 
     /**
      * @param array<string, mixed> $attributes set on the copy after copying, as safe attributes of $scenario
@@ -93,20 +95,8 @@ final class CloneableBehavior extends Behavior
     {
         $class = $record::class;
         $copy = new $class();
-        // Not what the database or the record's other behaviors set: the key, timestamps, blame,
-        // soft delete, the lock, and the position (a copy goes last, like a new record).
-        $skipped = $record::primaryKey();
-        foreach ($record->getBehaviors() as $behavior) {
-            if ($behavior instanceof AttributeBehavior) {
-                foreach ($behavior->attributes as $attributes) {
-                    array_push($skipped, ...array_filter((array) $attributes, is_string(...)));
-                }
-            } elseif ($behavior instanceof SoftDeleteBehavior) {
-                array_push($skipped, ...array_keys($behavior->softDeleteAttributeValues));
-            } elseif ($behavior instanceof PositionBehavior) {
-                $skipped[] = $behavior->positionAttribute;
-            }
-        }
+        // The key and the lock start afresh, like a new record's.
+        $skipped = [...$record::primaryKey(), ...$this->excludedAttributes];
         $lock = $record->optimisticLock();
         if ($lock !== null) {
             $skipped[] = $lock;
@@ -133,8 +123,6 @@ final class CloneableBehavior extends Behavior
                     $source::class . "::$name can't be cloned: its records must point at this record's primary key, without via().",
                 );
             }
-            // Soft-deleted records stay behind: the copy starts with what is visible.
-            $query->notDeleted();
             $records = $query->multiple ? $query->all() : [$query->one()];
 
             foreach (array_values($records) as $index => $record) {

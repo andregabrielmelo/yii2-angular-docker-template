@@ -15,7 +15,7 @@ final class ActiveRecordHelperTest extends TestCase
     public function testFieldNamesListPlainAndKeyedFields(): void
     {
         $this->assertSame(
-            ['id', 'name', 'active', 'version', 'created_at', 'updated_at', 'created_by', 'updated_by', 'deleted_at'],
+            ['id', 'name', 'active', 'version', 'created_at', 'updated_at', 'created_by', 'updated_by'],
             ActiveRecordHelper::fieldNames(TestItem::class),
         );
     }

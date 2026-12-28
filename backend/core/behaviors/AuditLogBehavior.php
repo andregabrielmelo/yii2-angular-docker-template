@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace app\core\behaviors;
 
-use app\core\db\ActiveRecord;
 use app\core\models\AuditLog;
 use Throwable;
 use Yii;
 use yii\base\Behavior;
 use yii\base\InvalidConfigException;
+use yii\db\ActiveRecord;
 use yii\db\AfterSaveEvent;
 use yii\db\BaseActiveRecord;
 use yii\web\User as WebUser;
@@ -18,10 +18,8 @@ use yii\web\User as WebUser;
  * Records every change of its model as an AuditLog row (the `audit_log` table): who (user id,
  * request id), what (table, record id) and how (the old and new values of what changed).
  *
- * Actions: created, updated, soft_deleted, restored, removed (the row was deleted). Soft delete
- * and restore come from SoftDeleteBehavior's after events; the update their save() raises is left
- * to them, so a plain save() that changes the soft-delete columns isn't recorded: change them
- * through delete() and restore().
+ * Actions: created, updated, removed (the row was deleted), from Yii's own after-insert, update
+ * and delete events: it works with any Yii ActiveRecord and knows no other behavior.
  *
  * Bookkeeping columns are left out, and values of secret-looking attributes (passwords, tokens,
  * keys) are replaced by "[redacted]", so the log says they changed without saying to what.
@@ -51,8 +49,6 @@ final class AuditLogBehavior extends Behavior
         return [
             BaseActiveRecord::EVENT_AFTER_INSERT => 'afterInsert',
             BaseActiveRecord::EVENT_AFTER_UPDATE => 'afterUpdate',
-            SoftDeleteBehavior::EVENT_AFTER_SOFT_DELETE => 'afterSoftDelete',
-            SoftDeleteBehavior::EVENT_AFTER_RESTORE => 'afterRestore',
             BaseActiveRecord::EVENT_AFTER_DELETE => 'afterDelete',
         ];
     }
@@ -71,31 +67,7 @@ final class AuditLogBehavior extends Behavior
     public function afterUpdate(AfterSaveEvent $event): void
     {
         [$old, $new] = $this->changes($event);
-        $softDelete = $this->owner->getBehavior(SoftDeleteBehavior::NAME);
-        if ($softDelete instanceof SoftDeleteBehavior && array_intersect_key($new, $softDelete->softDeleteAttributeValues) !== []) {
-            // afterSoftDelete() or afterRestore() records it.
-            return;
-        }
-
         $this->write('updated', $old, $new);
-    }
-
-    /**
-     * @throws InvalidConfigException
-     */
-    public function afterSoftDelete(AfterSaveEvent $event): void
-    {
-        [$old, $new] = $this->changes($event);
-        $this->write('soft_deleted', $old, $new);
-    }
-
-    /**
-     * @throws InvalidConfigException
-     */
-    public function afterRestore(AfterSaveEvent $event): void
-    {
-        [$old, $new] = $this->changes($event);
-        $this->write('restored', $old, $new);
     }
 
     /**

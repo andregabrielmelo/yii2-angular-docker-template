@@ -51,18 +51,7 @@ abstract class Migration extends YiiMigration
     }
 
     /**
-     * deleted_at: soft delete.
-     *
-     * @return array<string, ColumnSchemaBuilder>
-     * @throws NotSupportedException
-     */
-    protected function softDeleteColumns(): array
-    {
-        return ['deleted_at' => $this->timestamptz()->null()];
-    }
-
-    /**
-     * position: a row's place in its group, kept by PositionBehavior (null while soft-deleted).
+     * position: a row's place in its group, kept by PositionBehavior.
      */
     protected function positionColumn(): ColumnSchemaBuilder
     {
