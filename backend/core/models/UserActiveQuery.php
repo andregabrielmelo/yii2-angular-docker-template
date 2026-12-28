@@ -27,9 +27,7 @@ final class UserActiveQuery extends ActiveQuery
      */
     public function byEmail(string $email): static
     {
-        [, $alias] = $this->getTableNameAndAlias();
-
-        return $this->andWhere(["$alias.email" => mb_strtolower(trim($email))]);
+        return $this->andWhere(['email' => mb_strtolower(trim($email))]);
     }
 
     /**
@@ -39,8 +37,6 @@ final class UserActiveQuery extends ActiveQuery
      */
     public function active(): static
     {
-        [, $alias] = $this->getTableNameAndAlias();
-
-        return $this->andWhere(["$alias.status" => UserStatus::Active->value]);
+        return $this->andWhere(['status' => UserStatus::Active->value]);
     }
 }
