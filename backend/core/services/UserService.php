@@ -86,7 +86,7 @@ final readonly class UserService implements UserServiceInterface
     #[Override]
     public function confirmEmail(#[SensitiveParameter] string $token): User
     {
-        $user = User::find()->andWhere([
+        $user = User::find()->notDeleted()->andWhere([
             'email_verification_token' => OpaqueToken::hash($token),
             'status' => UserStatus::Inactive->value,
         ])->andWhere(['>', 'email_verification_expires_at', $this->now()])->one();
@@ -158,7 +158,7 @@ final readonly class UserService implements UserServiceInterface
     #[Override]
     public function resetPassword(#[SensitiveParameter] string $token, #[SensitiveParameter] string $password): User
     {
-        $user = User::find()
+        $user = User::find()->notDeleted()
             ->andWhere(['password_reset_token' => OpaqueToken::hash($token)])
             ->andWhere(['!=', 'status', UserStatus::Disabled->value])
             ->andWhere(['>', 'password_reset_expires_at', $this->now()])
@@ -353,7 +353,7 @@ final readonly class UserService implements UserServiceInterface
 
     private function findByEmail(string $email): ?User
     {
-        return User::find()->byEmail($email)->one();
+        return User::find()->notDeleted()->byEmail($email)->one();
     }
 
     private function newConfirmationToken(User $user): string

@@ -2,11 +2,6 @@
 
 Releases follow [Semantic Versioning](https://semver.org/); each is a `release/<version>` (or, for a fix, `hotfix/<version>`) branch merged into `main` and tagged `v<version>`.
 
-## Unreleased
-
-- **Breaking: no soft delete** ([ADR 021](docs/adr/021-no-soft-delete-and-independent-behaviors.md), superseding ADR 020). `SoftDeleteBehavior`, the core `ActiveQuery` (`notDeleted()`, `deleted()`), `ActiveRecord::softDelete()`, `hardDelete()`, `safeDelete()`, `notDeletedCondition()` and `deletedCondition()`, and `Migration::softDeleteColumns()` are gone. `find()` and `delete()` are Yii's; relations and queries are typed with `yii\db\ActiveQuery`, which `UserActiveQuery` extends. The user table has no `deleted_at` and a plain unique index on `email` (the create migration changed: run `./yii migrate/fresh`, and `tests/bin/yii migrate/fresh`). Deleting a user deletes the row and revokes their roles in one transaction.
-- **Breaking: the behaviors are independent.** None references another, and each works on any Yii ActiveRecord. `AuditLogBehavior` records `created`, `updated` and `removed` only. `PositionBehavior` no longer reacts to soft delete or restore. `CloneableBehavior` no longer inspects other behaviors: it skips the primary key, the `optimisticLock()` column and its new `excludedAttributes` (list `position` there so a copy goes last), and copies every record a relation returns.
-
 ## 0.3.0 (2026-12-27)
 
 - **Breaking: errors are Yii's own shape** ([ADR 017](docs/adr/017-yii-error-format.md), superseding ADR 010): `{name, message, code, status}`, plus `errors` by field on a 422, as `application/json`. `code` is an integer: 0, or an `ErrorCode` (`EmailNotConfirmed = 1`, `ValidationFailed = 2`) passed as the exception's code; `HasErrorCode` is gone. The request id is only in the `X-Request-ID` header. An unexpected exception is a 500 with Yii's generic message (no longer its own). A stale `version` is still a 409. The frontend's `Problem` has `name` and `message` (was `title` and `detail`), and `ErrorCode` mirrors the enum.

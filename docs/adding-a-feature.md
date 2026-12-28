@@ -22,7 +22,7 @@ Follow it with your own resource's name in place of *project*. The commands run 
 docker compose exec api ./yii migrate/create 'app\migrations\CreateProjectTable'
 ```
 
-A name `Create<Name>Table` gets a table with the columns the core `ActiveRecord` knows: `version` (optimistic locking), `created_at`/`updated_at` and `created_by`/`updated_by`. Remove the ones the table shouldn't have; each turns a behavior on (`backend/README.md`, Models). Add the table's own columns:
+A name `Create<Name>Table` gets a table with the columns the core `ActiveRecord` knows: `version` (optimistic locking), `created_at`/`updated_at`, `created_by`/`updated_by` and `deleted_at` (soft delete). Remove the ones the table shouldn't have; each turns a behavior on (`backend/README.md`, Models). Add the table's own columns:
 
 `migrations/M<timestamp>CreateProjectTable.php`:
 
@@ -50,6 +50,7 @@ final class M261214183951CreateProjectTable extends Migration
             ...$this->versionColumns(),
             ...$this->timestampColumns(),
             ...$this->blameColumns(),
+            ...$this->softDeleteColumns(),
         ]);
     }
 
@@ -74,12 +75,12 @@ Generate it with Gii:
 docker compose exec api ./yii gii/model --tableName=project --modelClass=Project --ns='app\core\models'
 ```
 
-(or the Model Generator at <http://localhost:8080/gii>). The template in `tools/gii/model/` writes a final, typed class on `app\core\db\ActiveRecord` with the columns as `@property` tags, `optimisticLock()` and a default-0 `version` rule (the table has a `version` column), and `fields()` listing the columns, the timestamps through `DateHelper::datetimeToIso8601()` and without anything that looks secret. Then tidy it:
-- **keep only the rules for what a client may set.** Gii adds `safe` and `integer` rules for `created_at`, `created_by` and the like, which would let a request set them. The base class fills them;
+(or the Model Generator at <http://localhost:8080/gii>). The template in `tools/gii/model/` writes a final, typed class on `app\core\db\ActiveRecord` with the columns as `@property` tags, `optimisticLock()` and a default-0 `version` rule (the table has a `version` column), and `fields()` listing the columns, the timestamps through `DateHelper::datetimeToIso8601()` and without `deleted_at` (a client only ever sees rows that aren't deleted) or anything that looks secret. Then tidy it:
+- **keep only the rules for what a client may set.** Gii adds `safe` and `integer` rules for `created_at`, `created_by`, `deleted_at` and the like, which would let a request set them. The base class fills them;
 - **keep only the fields clients need** in `fields()`;
 - labels go through `Yii::t('app', ...)`, with their pt-BR translation in `core/messages/pt-BR/app.php` (`MessagesTest` fails on a missing one).
 
-Every model gets the base class's behaviors: timestamps, blame and the audit log (`audit_log`). `project` has all their columns, so `Project` keeps them all; a table without some of them gets a `behaviors()` from Gii that unsets them, and a model that shouldn't be audited unsets `AuditLogBehavior::NAME` the same way.
+Every model gets the base class's behaviors: timestamps, blame, soft delete and the audit log (`audit_log`). `project` has all their columns, so `Project` keeps them all; a table without some of them gets a `behaviors()` from Gii that unsets them, and a model that shouldn't be audited unsets `AuditLogBehavior::NAME` the same way.
 
 `core/models/Project.php`:
 
@@ -106,6 +107,7 @@ use Yii;
  * @property string $updated_at
  * @property int|null $created_by
  * @property int|null $updated_by
+ * @property string|null $deleted_at
  */
 final class Project extends ActiveRecord
 {
@@ -123,7 +125,7 @@ final class Project extends ActiveRecord
     }
 
     /**
-     * Only what a client may set: the timestamps and blame are the base class's.
+     * Only what a client may set: the timestamps, blame and deleted_at are the base class's.
      */
     public function rules(): array
     {
@@ -215,10 +217,10 @@ declare(strict_types=1);
 namespace app\modules\v1\projects\searches;
 
 use app\core\base\SearchModel;
+use app\core\db\ActiveQuery;
 use app\core\models\Project;
 use Override;
 use yii\data\ActiveDataProvider;
-use yii\db\ActiveQuery;
 
 /**
  * The projects list: `q` searches the name and description; `archived` filters.
@@ -244,7 +246,7 @@ final class ProjectSearch extends SearchModel
     public function search(array $params): ActiveDataProvider
     {
         $dataProvider = parent::search($params);
-        /** @var ActiveQuery<Project> $query parent::search() built it from Project::find() */
+        /** @var ActiveQuery<Project> $query parent::search() built it from Project::find()->notDeleted() */
         $query = $dataProvider->query;
         $tableName = Project::tableName();
 
@@ -262,7 +264,7 @@ final class ProjectSearch extends SearchModel
 }
 ```
 
-**The controller.** `ActiveController` gives Yii's `index`, `view`, `create`, `update` and `delete` actions, with the permission checks, pagination, sorting, optimistic locking (`version`, a 409 when stale), and Yii-shaped errors ([ADR 017](adr/017-yii-error-format.md)). It only needs the model, the search model and the resource name. Override `checkAccess()` for a rule about one record, as `UsersController` does to stop admins deleting themselves.
+**The controller.** `ActiveController` gives Yii's `index`, `view`, `create`, `update` and `delete` actions, with the permission checks, pagination, sorting, optimistic locking (`version`, a 409 when stale), soft delete (its actions leave deleted records out, a 404, and `delete()` soft-deletes), and Yii-shaped errors ([ADR 017](adr/017-yii-error-format.md)). It only needs the model, the search model and the resource name. Override `checkAccess()` for a rule about one record, as `UsersController` does to stop admins deleting themselves. A query you write yourself (in a service or another action) returns soft-deleted rows too: add `->notDeleted()` ([ADR 020](adr/020-opt-in-soft-delete-scopes.md)).
 
 `modules/v1/projects/controllers/ProjectsController.php`:
 
@@ -1304,6 +1306,7 @@ These are what CI runs (`.github/workflows/README.md`). Commit on a `feature/<na
 ## Going further
 
 - **An ordered list** (a project's tasks): a `position` column (`$this->positionColumn()` and `$this->addPositionConstraint(...)` in the migration), `PositionBehavior` with the parent's id as its group, `position` in the model's rules, and `transactions()` returning `OP_ALL` (the behavior locks the group until the transaction ends). Clients reorder with `PATCH {"position": n}`.
-- **Copying** ("duplicate this project with its tasks"): `CloneableBehavior` on the model, listing the relations to copy (and in `excludedAttributes` any column the copy shouldn't keep, such as a task's `position`), and `$project->cloneActiveRecord([...])` from a service or an action of your own.
+- **Copying** ("duplicate this project with its tasks"): `CloneableBehavior` on the model, listing the relations to copy, and `$project->cloneActiveRecord([...])` from a service or an action of your own.
+- **Soft delete through another column** (an `is_deleted` flag, a status): configure `SoftDeleteBehavior`, and react to its events; **removing rows nothing points at**: `safeDelete()` ([backend README](../backend/README.md#soft-delete)).
 
 The [backend README](../backend/README.md#copying-and-ordering-records) has the details.

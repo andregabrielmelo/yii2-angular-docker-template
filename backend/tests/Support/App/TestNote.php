@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace tests\Support\App;
 
 use app\core\behaviors\AuditLogBehavior;
+use app\core\behaviors\SoftDeleteBehavior;
 use app\core\db\ActiveRecord;
 
 /**
@@ -30,7 +31,7 @@ final class TestNote extends ActiveRecord
     {
         $behaviors = parent::behaviors();
         // The table has none of the bookkeeping columns, and isn't audited.
-        unset($behaviors['timestamp'], $behaviors['blameable'], $behaviors[AuditLogBehavior::NAME]);
+        unset($behaviors['timestamp'], $behaviors['blameable'], $behaviors[SoftDeleteBehavior::NAME], $behaviors[AuditLogBehavior::NAME]);
 
         return $behaviors;
     }

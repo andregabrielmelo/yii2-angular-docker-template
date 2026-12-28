@@ -7,21 +7,24 @@ namespace tests\Support\App;
 use app\core\behaviors\AuditLogBehavior;
 use app\core\behaviors\CloneableBehavior;
 use app\core\behaviors\PositionBehavior;
+use app\core\behaviors\SoftDeleteBehavior;
+use app\core\db\ActiveQuery;
 use app\core\db\ActiveRecord;
-use yii\db\ActiveQuery;
 
 /**
- * An ordered step of a test_item, with notes.
+ * An ordered, soft-deletable step of a test_item, with notes.
  *
  * @property int $id
  * @property int $item_id
  * @property string $name
  * @property int|null $position
+ * @property string|null $deleted_at
  * @property-read list<TestNote> $notes
  * @property-read TestItem|null $item
  *
  * @mixin PositionBehavior
  * @mixin CloneableBehavior
+ * @mixin SoftDeleteBehavior
  */
 final class TestStep extends ActiveRecord
 {
@@ -57,8 +60,11 @@ final class TestStep extends ActiveRecord
             // A copy goes last in its group, like a new step.
             CloneableBehavior::NAME => ['class' => CloneableBehavior::class, 'relations' => ['notes'], 'excludedAttributes' => ['position']],
         ];
-        // No timestamps or blame to set, and not audited.
+        // Only `deleted_at`: no timestamps or blame to set, and not audited.
         unset($behaviors['timestamp'], $behaviors['blameable'], $behaviors[AuditLogBehavior::NAME]);
+        /** @var array<string, mixed> $softDelete */
+        $softDelete = $behaviors[SoftDeleteBehavior::NAME];
+        $behaviors[SoftDeleteBehavior::NAME] = ['touchAttributes' => []] + $softDelete;
 
         return $behaviors;
     }

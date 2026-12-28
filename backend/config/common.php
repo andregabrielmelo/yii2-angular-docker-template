@@ -9,12 +9,12 @@ declare(strict_types=1);
  */
 
 use app\core\components\RequestId;
+use app\core\db\ActiveQuery;
 use app\core\db\ActiveRecord;
 use app\core\log\FileTarget;
 use app\core\services\UserService;
 use app\core\services\UserServiceInterface;
 use yii\caching\ApcCache;
-use yii\db\ActiveQuery;
 use yii\db\Connection;
 use yii\gii\generators\model\Generator as ModelGenerator;
 use yii\gii\Module as GiiModule;

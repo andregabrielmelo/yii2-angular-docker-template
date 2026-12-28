@@ -7,7 +7,6 @@ namespace tests\Functional;
 use app\core\enums\Role;
 use app\core\enums\UserStatus;
 use tests\Support\ApiTestCase;
-use Yii;
 
 /**
  * /api/users/me and the users admin, /api/users.
@@ -31,7 +30,7 @@ final class UsersTest extends ApiTestCase
         $response->assertJsonContains(['id' => $admin->id, 'permissions' => ['users:read', 'users:write']]);
         $body = $response->json();
         $this->assertSame(['admin'], $body['roles']);
-        foreach (['password_hash', 'password_reset_token', 'email_verification_token'] as $secret) {
+        foreach (['password_hash', 'password_reset_token', 'email_verification_token', 'deleted_at'] as $secret) {
             $this->assertArrayNotHasKey($secret, $body);
         }
     }
@@ -215,7 +214,6 @@ final class UsersTest extends ApiTestCase
         $response->assertStatus(204);
         $response = $this->get("/api/users/$user->id");
         $response->assertStatus(404);
-        $this->assertSame([], Yii::$app->authManager->getAssignments($user->id), 'their roles are revoked');
 
         $response = $this->post('/api/users', ['name' => 'Again', 'email' => $user->email, 'password' => 'another-password']);
         $response->assertStatus(201);

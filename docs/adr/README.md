@@ -23,8 +23,7 @@ Each record is one decision: the situation, what was decided, and what follows f
 | [017](017-yii-error-format.md) | Errors in Yii's own shape, with the field errors and an integer code |
 | [018](018-phpunit.md) | PHPUnit for the backend's tests, with an in-process HTTP client |
 | [019](019-apcu-cache.md) | APCu for the cache |
-| [020](020-opt-in-soft-delete-scopes.md) | *Superseded by 021.* Soft-deleted rows are left out where asked, not by `find()` |
-| [021](021-no-soft-delete-and-independent-behaviors.md) | No soft delete; each behavior works on its own |
+| [020](020-opt-in-soft-delete-scopes.md) | Soft-deleted rows are left out where asked, not by `find()` |
 
 The records were consolidated on 2026-12-26: each states only what holds today, and the alternatives that were tried are in its Context. The 28 records before that, with their superseded decisions, are in the git history before that change.
 

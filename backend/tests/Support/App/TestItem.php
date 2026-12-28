@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace tests\Support\App;
 
 use app\core\behaviors\CloneableBehavior;
+use app\core\db\ActiveQuery;
 use app\core\db\ActiveRecord;
 use app\core\helpers\DateHelper;
-use yii\db\ActiveQuery;
 
 /**
  * @property int $id
@@ -19,6 +19,7 @@ use yii\db\ActiveQuery;
  * @property string $updated_at
  * @property int|null $created_by
  * @property int|null $updated_by
+ * @property string|null $deleted_at
  * @property-read list<TestTag> $tags
  * @property-read TestDetail|null $detail
  * @property-read list<TestStep> $steps
@@ -74,6 +75,7 @@ final class TestItem extends ActiveRecord
             'updated_at' => static fn(self $model): ?string => DateHelper::datetimeToIso8601($model->updated_at),
             'created_by',
             'updated_by',
+            'deleted_at' => static fn(self $model): ?string => DateHelper::datetimeToIso8601($model->deleted_at),
         ];
     }
 

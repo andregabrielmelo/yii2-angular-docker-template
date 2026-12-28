@@ -103,7 +103,7 @@ final class PositionBehaviorTest extends TestCase
         $other = $this->newItem();
         $this->step('X', null, $other);
         $this->step('Y', null, $other);
-        $d->delete();
+        $d->hardDelete();
         $a = $this->reload($a);
         $b = $this->reload($b);
         $c = $this->reload($c);
@@ -165,10 +165,10 @@ final class PositionBehaviorTest extends TestCase
     {
         [, $b, $c] = $this->steps('A', 'B', 'C', 'D');
 
-        $b->delete();
+        $b->hardDelete();
         $this->assertOrder(['A', 'C', 'D']);
 
-        $this->reload($c)->delete();
+        $this->reload($c)->hardDelete();
         $this->assertOrder(['A', 'D']);
     }
 
@@ -183,7 +183,7 @@ final class PositionBehaviorTest extends TestCase
     {
         [$a, , $c] = $this->steps('A', 'B', 'C');
         $c->moveFirst();
-        $this->reload($a)->delete();
+        $this->reload($a)->hardDelete();
         $db = TestStep::getDb();
         $db->createCommand('SET CONSTRAINTS ALL IMMEDIATE')->execute();
         $db->createCommand('SET CONSTRAINTS ALL DEFERRED')->execute();
