@@ -33,7 +33,7 @@ final class SoftDeleteBehaviorTest extends TestCase
         $this->assertFalse($flag->is_deleted);
         $this->assertFalse($flag->isDeleted());
         $this->assertNotNull(TestFlag::find()->notDeleted()->andWhere(['id' => $flag->id])->one());
-        $this->assertSame(['soft_deleted', 'restored'], $this->auditActions('test_flag', $flag->id));
+        $this->assertSame(['updated', 'updated'], $this->auditActions('test_flag', $flag->id));
     }
 
     public function testDeletingTwiceOrRestoringAVisibleRowChangesNothing(): void

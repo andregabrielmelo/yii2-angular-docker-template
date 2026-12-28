@@ -57,7 +57,8 @@ final class TestStep extends ActiveRecord
         $behaviors = [
             ...parent::behaviors(),
             PositionBehavior::NAME => ['class' => PositionBehavior::class, 'groupAttributes' => ['item_id']],
-            CloneableBehavior::NAME => ['class' => CloneableBehavior::class, 'relations' => ['notes']],
+            // A copy goes last in its group, like a new step.
+            CloneableBehavior::NAME => ['class' => CloneableBehavior::class, 'relations' => ['notes'], 'excludedAttributes' => ['position']],
         ];
         // Only `deleted_at`: no timestamps or blame to set, and not audited.
         unset($behaviors['timestamp'], $behaviors['blameable'], $behaviors[AuditLogBehavior::NAME]);

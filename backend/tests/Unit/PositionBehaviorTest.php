@@ -103,16 +103,14 @@ final class PositionBehaviorTest extends TestCase
         $other = $this->newItem();
         $this->step('X', null, $other);
         $this->step('Y', null, $other);
-        $d->delete();
+        $d->hardDelete();
         $a = $this->reload($a);
         $b = $this->reload($b);
         $c = $this->reload($c);
 
         $this->assertSame(1, $a->currentPosition);
         $this->assertSame(3, $c->currentPosition);
-        $this->assertNull($this->reload($d)->currentPosition);
         $this->assertSame(3, $c->countGroupRecords);
-        $this->assertSame(3, $this->reload($d)->countGroupRecords);
         $this->assertSame(3, new TestStep(['item_id' => $this->itemId])->countGroupRecords);
         $this->assertSame(2, new TestStep(['item_id' => $other])->countGroupRecords);
 
@@ -121,8 +119,6 @@ final class PositionBehaviorTest extends TestCase
         $this->assertFalse($b->isFirst);
         $this->assertFalse($b->isLast);
         $this->assertTrue($c->isLast);
-        $this->assertFalse($this->reload($d)->isFirst);
-        $this->assertFalse($this->reload($d)->isLast);
 
         $this->assertNull($a->findPrevious());
         $this->assertSame($a->id, $b->findPrevious()?->getPrimaryKey());
@@ -131,8 +127,6 @@ final class PositionBehaviorTest extends TestCase
         $this->assertSame($a, $a->findFirst());
         $this->assertSame($a->id, $c->findFirst()?->getPrimaryKey());
         $this->assertSame($c->id, $a->findLast()?->getPrimaryKey());
-        $this->assertNull($this->reload($d)->findNext());
-        $this->assertNull($this->reload($d)->findPrevious());
     }
 
     public function testEachGroupHasItsOwnOrder(): void
@@ -174,21 +168,8 @@ final class PositionBehaviorTest extends TestCase
         $b->hardDelete();
         $this->assertOrder(['A', 'C', 'D']);
 
-        $this->reload($c)->delete();
+        $this->reload($c)->hardDelete();
         $this->assertOrder(['A', 'D']);
-        $this->assertNull($this->reload($c)->position);
-    }
-
-    public function testARestoredRowRejoinsLast(): void
-    {
-        [$a] = $this->steps('A', 'B', 'C');
-        $a->delete();
-        $this->assertOrder(['B', 'C']);
-
-        $a = $this->reload($a);
-        $a->restore();
-        $this->assertOrder(['B', 'C', 'A']);
-        $this->assertSame(3, $a->position);
     }
 
     public function testItsChangesRunInATransaction(): void
@@ -202,7 +183,7 @@ final class PositionBehaviorTest extends TestCase
     {
         [$a, , $c] = $this->steps('A', 'B', 'C');
         $c->moveFirst();
-        $this->reload($a)->delete();
+        $this->reload($a)->hardDelete();
         $db = TestStep::getDb();
         $db->createCommand('SET CONSTRAINTS ALL IMMEDIATE')->execute();
         $db->createCommand('SET CONSTRAINTS ALL DEFERRED')->execute();

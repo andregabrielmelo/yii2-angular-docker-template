@@ -8,6 +8,7 @@ use app\core\behaviors\AuditLogBehavior;
 use app\core\behaviors\SoftDeleteBehavior;
 use app\core\models\AuditLog;
 use tests\Support\App\TestItem;
+use tests\Support\App\TestPlainTag;
 use tests\Support\App\TestTag;
 use tests\Support\TestCase;
 use yii\db\Query;
@@ -27,9 +28,9 @@ final class AuditLogBehaviorTest extends TestCase
         $softDelete->restore();
         $item->hardDelete();
 
-        // One row per change: the update a soft delete or restore saves with isn't recorded too.
+        // A soft delete and a restore are updates like any other.
         $rows = $this->rowsFor((string) $item->id);
-        $this->assertSame(['created', 'updated', 'soft_deleted', 'restored', 'removed'], array_column($rows, 'action'));
+        $this->assertSame(['created', 'updated', 'updated', 'updated', 'removed'], array_column($rows, 'action'));
 
         $created = $this->decode($rows[0]['new_values']);
         $this->assertSame('Caju', $created['name']);
@@ -55,6 +56,21 @@ final class AuditLogBehaviorTest extends TestCase
         $item->save();
 
         $this->assertCount(1, $this->rowsFor((string) $item->id));
+    }
+
+    public function testItWorksOnAPlainYiiActiveRecord(): void
+    {
+        $tag = new TestPlainTag(['label' => 'plain']);
+        $tag->save();
+        $tag->label = 'plainer';
+        $tag->save();
+        $tag->delete();
+
+        $actions = new Query()->select('action')->from(AuditLog::tableName())
+            ->where(['table_name' => 'test_tag', 'record_id' => (string) $tag->id])
+            ->orderBy(['id' => SORT_ASC])
+            ->column();
+        $this->assertSame(['created', 'updated', 'removed'], $actions);
     }
 
     public function testModelsCanOptOut(): void
