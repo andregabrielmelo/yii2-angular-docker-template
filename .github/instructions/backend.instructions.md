@@ -36,7 +36,7 @@ Extend `app\core\rest\Controller`. Load and check the input with a request model
 - Generate with `./yii gii/model --tableName=<table> --modelClass=<Name> --ns='app\core\models'`, then: strict types, `final`, return types, rules only for client-settable fields, and labels through `Yii::t('app', ...)`.
 - List what clients see in `fields()` (the template does; dates through `DateHelper::datetimeToIso8601()`), never secrets or `deleted_at`; put relations in `extraFields()` for `?expand=`. A `version` column needs `optimisticLock()` returning `'version'`.
 - A model that shouldn't be audited does `unset($behaviors[AuditLogBehavior::NAME])` after `...parent::behaviors()`.
-- `find()` returns every row; `notDeleted()` and `deleted()` narrow it (call `alias()` first). `ActiveController` and `SearchModel` leave soft-deleted records out; a query written by hand calls `notDeleted()` itself (ADR 020). `delete()` soft-deletes when it can; `hardDelete()` deletes.
+- `find()` returns every row; `notDeleted()` and `deleted()` narrow it (call `alias()` first). `ActiveController` and `SearchModel` leave soft-deleted records out; a query written by hand calls `notDeleted()` itself (ADR 022). `delete()` soft-deletes when it can; `hardDelete()` deletes. A behavior never references another behavior: each works on any Yii ActiveRecord (ADR 021).
 - Every model gets timestamp, blameable, soft delete and audit: unset in `behaviors()` the ones the table has no columns for (Gii writes it).
 
 ## Errors

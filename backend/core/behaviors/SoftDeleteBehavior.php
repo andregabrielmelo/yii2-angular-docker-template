@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace app\core\behaviors;
 
-use app\core\db\ActiveRecord;
 use BackedEnum;
 use Closure;
 use Throwable;
@@ -13,6 +12,7 @@ use yii\base\Component;
 use yii\base\InvalidCallException;
 use yii\base\InvalidConfigException;
 use yii\base\ModelEvent;
+use yii\db\ActiveRecord;
 use yii\db\AfterSaveEvent;
 
 /**
@@ -22,8 +22,11 @@ use yii\db\AfterSaveEvent;
  * replaces it. Which rows count as deleted is the model's: ActiveRecord::notDeletedCondition() and
  * deletedCondition(), which ActiveQuery's notDeleted() and deleted() add.
  *
- * Each change raises a before event (cancellable through ModelEvent::$isValid) and an after event
- * (an AfterSaveEvent with the changed attributes), which the audit log and PositionBehavior use.
+ * It works on any Yii ActiveRecord and knows no other behavior, nor do they know it: to the audit
+ * log a soft delete is an update, a PositionBehavior keeps the row's place, and a
+ * CloneableBehavior copies what its relations return. A model that needs more listens to its
+ * events. Each change raises a before event (cancellable through ModelEvent::$isValid) and an
+ * after event (an AfterSaveEvent with the changed attributes).
  * It runs in a transaction, events included: what the handlers write commits or rolls back with
  * the row. It saves through save(), with $touchAttributes, so `updated_at`, `updated_by` and the
  * optimistic lock change with it, and a stale version throws.

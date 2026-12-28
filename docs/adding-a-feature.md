@@ -264,7 +264,7 @@ final class ProjectSearch extends SearchModel
 }
 ```
 
-**The controller.** `ActiveController` gives Yii's `index`, `view`, `create`, `update` and `delete` actions, with the permission checks, pagination, sorting, optimistic locking (`version`, a 409 when stale), soft delete (its actions leave deleted records out, a 404, and `delete()` soft-deletes), and Yii-shaped errors ([ADR 017](adr/017-yii-error-format.md)). It only needs the model, the search model and the resource name. Override `checkAccess()` for a rule about one record, as `UsersController` does to stop admins deleting themselves. A query you write yourself (in a service or another action) returns soft-deleted rows too: add `->notDeleted()` ([ADR 020](adr/020-opt-in-soft-delete-scopes.md)).
+**The controller.** `ActiveController` gives Yii's `index`, `view`, `create`, `update` and `delete` actions, with the permission checks, pagination, sorting, optimistic locking (`version`, a 409 when stale), soft delete (its actions leave deleted records out, a 404, and `delete()` soft-deletes), and Yii-shaped errors ([ADR 017](adr/017-yii-error-format.md)). It only needs the model, the search model and the resource name. Override `checkAccess()` for a rule about one record, as `UsersController` does to stop admins deleting themselves. A query you write yourself (in a service or another action) returns soft-deleted rows too: add `->notDeleted()` ([ADR 022](adr/022-standalone-soft-delete.md)).
 
 `modules/v1/projects/controllers/ProjectsController.php`:
 
@@ -1306,7 +1306,7 @@ These are what CI runs (`.github/workflows/README.md`). Commit on a `feature/<na
 ## Going further
 
 - **An ordered list** (a project's tasks): a `position` column (`$this->positionColumn()` and `$this->addPositionConstraint(...)` in the migration), `PositionBehavior` with the parent's id as its group, `position` in the model's rules, and `transactions()` returning `OP_ALL` (the behavior locks the group until the transaction ends). Clients reorder with `PATCH {"position": n}`.
-- **Copying** ("duplicate this project with its tasks"): `CloneableBehavior` on the model, listing the relations to copy, and `$project->cloneActiveRecord([...])` from a service or an action of your own.
+- **Copying** ("duplicate this project with its tasks"): `CloneableBehavior` on the model, listing the relations to copy (and in `excludedAttributes` any column the copy shouldn't keep, such as a task's `position`), and `$project->cloneActiveRecord([...])` from a service or an action of your own.
 - **Soft delete through another column** (an `is_deleted` flag, a status): configure `SoftDeleteBehavior`, and react to its events; **removing rows nothing points at**: `safeDelete()` ([backend README](../backend/README.md#soft-delete)).
 
 The [backend README](../backend/README.md#copying-and-ordering-records) has the details.

@@ -1,6 +1,6 @@
 # 020. Soft-deleted rows are left out where asked, not by `find()`
 
-Status: Accepted (2026-12-27)
+Status: Superseded by [022](022-standalone-soft-delete.md) (2026-12-28), which keeps its scopes
 
 ## Context
 

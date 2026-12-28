@@ -13,4 +13,4 @@ The template is single-tenant. `ActiveRecord::find()` and `SearchModel` are wher
 ## Consequences
 
 - No `company_id` columns or tenant checks to carry around.
-- A project that needs tenancy adds the column, a tenant scope in `ActiveQuery` applied in `find()` (unlike `notDeleted()`, which is opt-in: [020](020-opt-in-soft-delete-scopes.md)), and the user's tenant.
+- A project that needs tenancy adds the column, a tenant scope in `ActiveQuery` applied in `find()` (unlike `notDeleted()`, which is opt-in: [022](022-standalone-soft-delete.md)), and the user's tenant.

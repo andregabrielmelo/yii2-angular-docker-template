@@ -9,6 +9,7 @@ use app\core\models\AuditLog;
 use tests\Support\App\TestFlag;
 use tests\Support\App\TestFlagStatus;
 use tests\Support\App\TestItem;
+use tests\Support\App\TestPlainItem;
 use tests\Support\TestCase;
 use yii\base\InvalidConfigException;
 use yii\base\ModelEvent;
@@ -34,6 +35,21 @@ final class SoftDeleteBehaviorTest extends TestCase
         $this->assertFalse($flag->isDeleted());
         $this->assertNotNull(TestFlag::find()->notDeleted()->andWhere(['id' => $flag->id])->one());
         $this->assertSame(['updated', 'updated'], $this->auditActions('test_flag', $flag->id));
+    }
+
+    public function testItWorksOnAPlainYiiActiveRecord(): void
+    {
+        $item = new TestPlainItem(['name' => 'Plain']);
+        $item->save();
+
+        $this->assertSame(1, $item->softDelete());
+        $this->assertTrue($item->isDeleted());
+        $this->assertTrue($item->refresh());
+        $this->assertNotNull($item->deleted_at);
+
+        $this->assertSame(1, $item->restore());
+        $this->assertTrue($item->refresh());
+        $this->assertNull($item->deleted_at);
     }
 
     public function testDeletingTwiceOrRestoringAVisibleRowChangesNothing(): void

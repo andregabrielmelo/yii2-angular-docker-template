@@ -172,6 +172,16 @@ final class PositionBehaviorTest extends TestCase
         $this->assertOrder(['A', 'D']);
     }
 
+    public function testASoftDeletedRowKeepsItsPlace(): void
+    {
+        // The behaviors don't know each other: to PositionBehavior a soft delete is an update.
+        [, $b] = $this->steps('A', 'B', 'C');
+        $b->softDelete();
+
+        $this->assertOrder(['A', 'B', 'C']);
+        $this->assertSame(2, $this->reload($b)->position);
+    }
+
     public function testItsChangesRunInATransaction(): void
     {
         $this->assertTrue(new TestStep()->isTransactional(YiiActiveRecord::OP_INSERT));

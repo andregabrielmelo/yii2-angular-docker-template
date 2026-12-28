@@ -47,7 +47,7 @@ The framework layer every feature builds on, and the features' models, enums and
 | `rest/` | `Controller`: JSON (or XML on request), bearer-token auth except for `$noAuthActions`, Yii's `RateLimiter` for signed-in users, `validate($model, $data)`, Yii's `Serializer` (lists as `{items, _links, _meta}`), and a model returned with errors as a 422. `ActiveController`: Yii's index/view/create/update/delete/options actions for one model, with `<resource>:read`/`:write` permissions (Yii's `AccessControl`; `checkAccess()` for rules about one record), pagination (`page`, `limit` ≤ 100), `sort=-name,id`, and a search model |
 | `base/` | `SearchModel`: `q` (a text search ignoring case, over `searchColumns()`), the comma lists `fields`/`expand` checked against the model (the requested columns, and the key, are selected; expanded relations eager-loaded), filters in a subclass's `search()`; soft-deleted rows are left out |
 | `db/` | `ActiveRecord`: the same behaviors for every model (below), `softDelete()`, `hardDelete()`, `safeDelete()`. `ActiveQuery`: the soft-delete scopes `notDeleted()` and `deleted()`, which `find()` doesn't apply by itself. `Migration`: `timestampColumns()`, `blameColumns()`, `softDeleteColumns()`, `versionColumns()`, `positionColumn()`, `addPositionConstraint()` |
-| `behaviors/` | `SoftDeleteBehavior`, `AuditLogBehavior` (writes `AuditLog` rows), `BooleanTypecastBehavior`, `CloneableBehavior` (copy a record and what it owns), `PositionBehavior` (a 1..n order per group), `RequestLoggerBehavior` (one log line per request, and the `X-Request-ID` header; attached to the `response` component in `config/web.php`) |
+| `behaviors/` | Each works on its own, on any Yii ActiveRecord, and knows no other behavior: `SoftDeleteBehavior`, `AuditLogBehavior` (writes `AuditLog` rows), `BooleanTypecastBehavior`, `CloneableBehavior` (copy a record and what it owns), `PositionBehavior` (a 1..n order per group), `RequestLoggerBehavior` (one log line per request, and the `X-Request-ID` header; attached to the `response` component in `config/web.php`) |
 | `exceptions/` | `ErrorCode` (the int codes a client tells apart: `EmailNotConfirmed = 1`, `ValidationFailed = 2`), `ValidationException` (422), `EmailNotConfirmedException` (403). Everything else throws Yii's HTTP exceptions ([ADR 017](../docs/adr/017-yii-error-format.md)) |
 | `web/` | `ErrorHandler`: Yii's error shape plus a 422's `errors`, and a `StaleObjectException` as a 409 |
 | `components/`, `log/` | `RequestId` (`X-Request-ID`), `FileTarget` (a file under `runtime/logs/`, optionally one a day) |
@@ -66,7 +66,7 @@ Generate a model with Gii, `./yii gii/model --tableName=project --modelClass=Pro
 | `timestamp` | `created_at`, `updated_at` (`timestamptz`) | Set on insert and update |
 | `blameable` | `created_by`, `updated_by` | The signed-in user's id (null in the console) |
 | `SoftDeleteBehavior::NAME` | `deleted_at` | `delete()` and `softDelete()` set it instead of deleting; `hardDelete()` deletes; `safeDelete()` deletes unless a foreign key points at the row, then soft-deletes; `notDeleted()` leaves the row out; the behavior's `restore()` clears it (below) |
-| `AuditLogBehavior::NAME` | (any) | Every insert, update and delete is written to `audit_log` |
+| `AuditLogBehavior::NAME` | (any) | Every insert, update and delete is written to `audit_log` (`created`, `updated`, `removed`; a soft delete or restore is an `updated`) |
 
 A model whose table lacks a behavior's columns, or that isn't audited, unsets it; one left by mistake fails on the first save or query, naming the column:
 
@@ -97,8 +97,9 @@ SoftDeleteBehavior::NAME => [
 - **Values** are scalars, null, backed enums (stored as their value) or closures taking the model. Give both lists, there are no defaults: a missing list or restore value throws `InvalidConfigException` when the model is created, an unknown attribute when it's first used.
 - **Removing rows** is the model's or the service's choice, not the behavior's: `hardDelete()` always deletes, `softDelete()` always soft-deletes (and throws without soft delete), and `ActiveRecord::safeDelete()` deletes unless a foreign key still points at the row (`IntegrityException`), then soft-deletes. A model that must sometimes delete for real overrides `delete()` and calls `hardDelete()`.
 - **Events**: `SoftDeleteBehavior::EVENT_BEFORE_SOFT_DELETE` and `EVENT_BEFORE_RESTORE` (a `ModelEvent`: set `$isValid = false` to cancel), `EVENT_AFTER_SOFT_DELETE` and `EVENT_AFTER_RESTORE` (an `AfterSaveEvent` with the old values), raised on the model.
+- **On its own**: it works on any Yii ActiveRecord, and no other behavior knows about it. To `AuditLogBehavior` a soft delete or restore is an `updated`, `PositionBehavior` keeps a soft-deleted row in its place, and `CloneableBehavior` copies whatever its relations return (a relation that calls `notDeleted()` leaves deleted rows behind). A model that needs more listens to the events above.
 
-`ActiveQuery` selects them. `find()` returns every row, as in Yii ([ADR 020](../docs/adr/020-opt-in-soft-delete-scopes.md)); `ActiveController` (index, view, update, delete: a soft-deleted record is a 404) and `SearchModel` leave soft-deleted rows out, and other code asks:
+`ActiveQuery` selects them. `find()` returns every row, as in Yii ([ADR 022](../docs/adr/022-standalone-soft-delete.md)); `ActiveController` (index, view, update, delete: a soft-deleted record is a 404) and `SearchModel` leave soft-deleted rows out, and other code asks:
 
 ```php
 Project::find()->all();                // every row
@@ -115,7 +116,7 @@ Step::find()->joinWith(['checklist' => fn(ActiveQuery $q) => $q->notDeleted()]);
 
 ### Copying and ordering records
 
-Two behaviors a model attaches itself, in `behaviors()`:
+Two behaviors a model attaches itself, in `behaviors()`. Like the others, neither knows about another behavior:
 
 ```php
 public function behaviors(): array
@@ -125,13 +126,14 @@ public function behaviors(): array
         // $step->moveFirst(), or a PATCH {"position": 1}: the other steps of the checklist shift.
         PositionBehavior::NAME => ['class' => PositionBehavior::class, 'groupAttributes' => ['checklist_id']],
         // $step->cloneActiveRecord(['name' => 'Copy']): the step and its notes, in one transaction.
-        CloneableBehavior::NAME => ['class' => CloneableBehavior::class, 'relations' => ['notes']],
+        // A copy goes last in its checklist: its position isn't copied.
+        CloneableBehavior::NAME => ['class' => CloneableBehavior::class, 'relations' => ['notes'], 'excludedAttributes' => ['position']],
     ];
 }
 ```
 
 - **`PositionBehavior`** keeps `position` as 1..n within each group: a new row goes where it asks or last; a saved `position` moves it, shifting the rows in between; a delete closes the gap. `moveTo()`, `moveFirst()`, `moveLast()`, `movePrevious()` and `moveNext()` do the same from code (false when the row didn't move), and `currentPosition`, `countGroupRecords`, `isFirst`, `isLast`, `findPrevious()`, `findNext()`, `findFirst()` and `findLast()` read its neighbours. Its column is `$this->positionColumn()` in the migration, with `$this->addPositionConstraint('{{%step}}', ['checklist_id'])` (unique, checked at commit) to catch any duplicate. Each change takes an advisory lock on the group until the transaction ends, so the model's `transactions()` returns `[self::SCENARIO_DEFAULT => self::OP_ALL]` (a change outside a transaction throws). Rows it shifts don't get a new `version`.
-- **`CloneableBehavior`** copies `$fields` (every column when empty), but not the primary key nor what the model's other behaviors set (timestamps, blame, the soft-delete columns, the position) or its `optimisticLock()` column, and the visible records of each relation in `$relations`, which must point at this record's key. Related records with their own behavior bring theirs. An invalid copy throws a 422 that says which record failed (`steps.1.name`), and saves nothing; a `EVENT_BEFORE_CLONE` handler can cancel it. There is no clone endpoint: call `cloneActiveRecord()` from a service or an action of your own.
+- **`CloneableBehavior`** copies `$fields` (every column when empty), but not the primary key, the `optimisticLock()` column or `$excludedAttributes`, and the records each relation in `$relations` returns, which must point at this record's key. It doesn't look at the other behaviors: Yii's timestamp and blame behaviors set their columns on the copy's insert anyway, and a column that must start afresh (a position) goes in `$excludedAttributes`. Related records with their own behavior bring theirs. An invalid copy throws a 422 that says which record failed (`steps.1.name`), and saves nothing; a `EVENT_BEFORE_CLONE` handler can cancel it. There is no clone endpoint: call `cloneActiveRecord()` from a service or an action of your own.
 
 ### Errors
 
