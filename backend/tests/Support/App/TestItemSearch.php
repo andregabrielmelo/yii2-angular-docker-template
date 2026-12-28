@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace tests\Support\App;
 
 use app\core\base\SearchModel;
-use app\core\db\ActiveQuery;
 use Override;
 use yii\data\ActiveDataProvider;
+use yii\db\ActiveQuery;
 
 /**
  * @extends SearchModel<TestItem>

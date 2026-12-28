@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace app\core\models;
 
-use app\core\db\ActiveQuery;
 use app\core\enums\UserStatus;
+use yii\db\ActiveQuery;
 
 /**
  * User::find()'s query, with the scopes the account flows use:
  *
  * ```php
- * User::find()->notDeleted()->byEmail($email)->one();
+ * User::find()->byEmail($email)->one();
  * User::find()->active()->andWhere(['id' => $id])->one();
  * ```
  *
@@ -33,7 +33,7 @@ final class UserActiveQuery extends ActiveQuery
     }
 
     /**
-     * Users who can sign in: active and not deleted.
+     * Users who can sign in: active.
      *
      * @return $this
      */
@@ -41,6 +41,6 @@ final class UserActiveQuery extends ActiveQuery
     {
         [, $alias] = $this->getTableNameAndAlias();
 
-        return $this->notDeleted()->andWhere(["$alias.status" => UserStatus::Active->value]);
+        return $this->andWhere(["$alias.status" => UserStatus::Active->value]);
     }
 }

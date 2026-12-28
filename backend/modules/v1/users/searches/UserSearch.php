@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace app\modules\v1\users\searches;
 
 use app\core\base\SearchModel;
-use app\core\db\ActiveQuery;
 use app\core\enums\Role;
 use app\core\enums\UserStatus;
 use app\core\models\User;
 use Override;
 use yii\data\ActiveDataProvider;
+use yii\db\ActiveQuery;
 use yii\db\Query;
 
 /**
@@ -44,7 +44,7 @@ final class UserSearch extends SearchModel
     public function search(array $params): ActiveDataProvider
     {
         $dataProvider = parent::search($params);
-        /** @var ActiveQuery<User> $query parent::search() built it from User::find()->notDeleted() */
+        /** @var ActiveQuery<User> $query parent::search() built it from User::find() */
         $query = $dataProvider->query;
         $tableName = User::tableName();
 

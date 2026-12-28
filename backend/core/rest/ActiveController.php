@@ -23,11 +23,10 @@ use yii\web\NotFoundHttpException;
 
 /**
  * CRUD endpoints for one model, with Yii's actions: index (paginated, sorted, searchable), view,
- * create, update and delete (soft, when the table supports it).
+ * create, update and delete.
  *
  * - Lists: `page`, `limit` (default 20, at most 100), `sort` (`-created_at,name`), `q` and the
- *   filters of $searchModelClass. Soft-deleted rows are never listed, and view, update and delete
- *   answer 404 for them (findModel() and the index query add ActiveQuery::notDeleted()).
+ *   filters of $searchModelClass.
  * - Permissions: `<resource>:read` for index and view, `<resource>:write` for the rest
  *   (getPermissionActions() changes the mapping), checked by Yii's AccessControl filter before the
  *   action runs. Without a $resource every action is forbidden. checkAccess() is Yii's hook for
@@ -135,7 +134,7 @@ abstract class ActiveController extends Controller
         if ($this->searchModelClass !== null) {
             $dataProvider = Yii::createObject($this->searchModelClass)->search(Yii::$app->request->queryParams);
         } else {
-            $dataProvider = new ActiveDataProvider(['query' => $this->modelClass::find()->notDeleted()]);
+            $dataProvider = new ActiveDataProvider(['query' => $this->modelClass::find()]);
         }
 
         $dataProvider->setPagination([
@@ -155,8 +154,7 @@ abstract class ActiveController extends Controller
     }
 
     /**
-     * The record an action works on, by its key (`1`, or `1,2` for a composite key); a
-     * soft-deleted record is not found.
+     * The record an action works on, by its key (`1`, or `1,2` for a composite key).
      *
      * @return T
      *
@@ -168,7 +166,7 @@ abstract class ActiveController extends Controller
         $keys = $this->modelClass::primaryKey();
         $values = count($keys) > 1 ? explode(',', $id) : [$id];
         $model = count($keys) === count($values)
-            ? $this->modelClass::find()->notDeleted()->andWhere(array_combine($keys, $values))->one()
+            ? $this->modelClass::find()->andWhere(array_combine($keys, $values))->one()
             : null;
 
         return $model instanceof $this->modelClass

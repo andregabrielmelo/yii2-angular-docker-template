@@ -34,7 +34,6 @@ final class <?= $className ?> extends Migration
             ...$this->versionColumns(),
             ...$this->timestampColumns(),
             ...$this->blameColumns(),
-            ...$this->softDeleteColumns(),
         ]);
     }
 

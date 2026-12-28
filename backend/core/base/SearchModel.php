@@ -68,7 +68,7 @@ abstract class SearchModel extends Model
             throw new ValidationException($this->errors);
         }
 
-        $query = $this->modelClass()::find()->notDeleted();
+        $query = $this->modelClass()::find();
         $tableName = $model::tableName();
 
         if ($this->fields !== null) {

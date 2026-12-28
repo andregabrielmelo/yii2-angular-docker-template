@@ -191,7 +191,7 @@ final class ActiveControllerTest extends ApiTestCase
         $this->assertSame('First', TestItem::findOne($id)?->name);
     }
 
-    public function testDeleteHidesTheItemAndKeepsTheRow(): void
+    public function testDeleteRemovesTheItem(): void
     {
         $id = $this->idOf('Café');
         $this->signInWith('test-items:read', 'test-items:write');
@@ -205,9 +205,7 @@ final class ActiveControllerTest extends ApiTestCase
         $response = $this->get('/api/test-items', ['q' => 'cafe']);
         $this->assertSame(0, $response->json()['_meta']['totalCount']);
 
-        $row = TestItem::find()->andWhere(['id' => $id])->one();
-        $this->assertInstanceOf(TestItem::class, $row);
-        $this->assertNotNull($row->deleted_at);
+        $this->assertNull(TestItem::findOne($id));
     }
 
     private function idOf(string $name): int
