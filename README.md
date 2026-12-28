@@ -6,7 +6,7 @@ It comes with what most projects need before their first feature:
 
 - **Auth:** sign-up with email confirmation, sign-in with one 24-hour JWT (refreshable while valid), password reset and change, rate limiting.
 - **Users, roles and permissions:** `<resource>:<action>` permissions grouped into roles, enforced by the API and reflected in the UI; a users admin and a profile page.
-- **A REST core:** CRUD controllers with pagination, sorting, search that ignores case and accents, optimistic locking, soft delete and an audit log; every error in Yii's own shape, with the field errors of a 422; messages in English and pt-BR; JSON logs with request ids.
+- **A REST core:** CRUD controllers with pagination, sorting, search that ignores case and accents, optimistic locking and an audit log; every error in Yii's own shape, with the field errors of a 422; messages in English and pt-BR; JSON logs with request ids.
 - **The Angular app:** standalone components and signals, Signal Forms, Spartan UI on Tailwind, light and dark themes, server-side tables with their state in the URL.
 - **Quality:** PHPUnit and Vitest suites, PHPStan level 8, PHP-CS-Fixer, Rector, ESLint strictTypeChecked, Prettier.
 - **Shipping:** production images (nginx with the built app, PHP-FPM), a Compose file for one host, a smoke test, GitHub Actions (tests, image push, conventions, secret scan, CodeQL) and Dependabot.

@@ -23,7 +23,7 @@ use yii\data\ActiveDataProvider;
  *
  * Filters are the subclass's: declare their attributes and rules, override search(), and add
  * their conditions to parent::search()'s query, with columns qualified by the table name.
- * Soft-deleted rows are left out. Pagination and sorting are the controller's (ActiveController).
+ * Pagination and sorting are the controller's (ActiveController).
  *
  * @template T of ActiveRecord
  *
