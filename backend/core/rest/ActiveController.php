@@ -7,6 +7,7 @@ namespace app\core\rest;
 use app\core\base\SearchModel;
 use app\core\db\ActiveRecord;
 use app\core\exceptions\ValidationException;
+use BackedEnum;
 use Yii;
 use yii\base\InvalidConfigException;
 use yii\base\Model;
@@ -47,8 +48,11 @@ abstract class ActiveController extends Controller
     /** @var class-string<SearchModel<T>>|null Filters and search for index; null lists every row. */
     public ?string $searchModelClass = null;
 
-    /** The permission prefix: `users` gives users:read and users:write. */
-    public ?string $resource = null;
+    /**
+     * The permission prefix, a Resource case: Resource::Users gives users:read and users:write.
+     * Typed BackedEnum so the tests can use resources of their own, not in Resource.
+     */
+    public ?BackedEnum $resource = null;
 
     public string $createScenario = Model::SCENARIO_DEFAULT;
     public string $updateScenario = Model::SCENARIO_DEFAULT;
@@ -68,9 +72,9 @@ abstract class ActiveController extends Controller
     public function behaviors(): array
     {
         $rules = [['allow' => true, 'actions' => ['options']]];
-        if ($this->resource !== null) {
+        if ($this->resource instanceof BackedEnum) {
             foreach ($this->permissionActions as $permission => $actions) {
-                $rules[] = ['allow' => true, 'actions' => $actions, 'permissions' => ["$this->resource:$permission"]];
+                $rules[] = ['allow' => true, 'actions' => $actions, 'permissions' => ["{$this->resource->value}:$permission"]];
             }
         }
 
@@ -185,7 +189,7 @@ abstract class ActiveController extends Controller
     public function checkAccess(string $action, ?object $model = null, array $params = []): void {}
 
     /**
-     * The actions each permission level allows, the level appended to $resource (`users:read`).
+     * The actions each permission level allows, the level appended to $resource's value (`users:read`).
      *
      * @return array<string, list<string>>
      */

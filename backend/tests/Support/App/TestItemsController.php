@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace tests\Support\App;
 
 use app\core\rest\ActiveController;
+use BackedEnum;
 use Override;
 
 /**
@@ -17,5 +18,5 @@ final class TestItemsController extends ActiveController
     #[Override]
     public ?string $searchModelClass = TestItemSearch::class;
     #[Override]
-    public ?string $resource = 'test-items';
+    public ?BackedEnum $resource = TestResource::TestItems;
 }

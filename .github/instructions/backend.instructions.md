@@ -19,7 +19,7 @@ final class ProjectsController extends ActiveController
     #[Override]
     public ?string $searchModelClass = ProjectSearch::class;
     #[Override]
-    public ?string $resource = 'projects';   // checks projects:read and projects:write
+    public ?BackedEnum $resource = Resource::Projects;   // checks projects:read and projects:write
 }
 ```
 

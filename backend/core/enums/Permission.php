@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace app\core\enums;
 
 /**
- * Every permission, named `<resource>:<action>`. `./yii rbac/sync` writes them to the RBAC
- * tables; an ActiveController with `$resource = 'users'` checks users:read and users:write.
+ * Every permission, named `<resource>:<action>`, the resource a Resource case. `./yii rbac/sync`
+ * writes them to the RBAC tables; an ActiveController with `$resource = Resource::Users` checks
+ * users:read and users:write.
  * The frontend's Permission enum mirrors this one.
  */
 enum Permission: string

@@ -180,9 +180,12 @@ Business rules that span more than one model, or that aren't about one record's 
 
 ## 3. The permissions
 
-Permissions are `<resource>:<action>` cases of `app\core\enums\Permission`. An `ActiveController` with `$resource = 'projects'` checks `projects:read` (list, view) and `projects:write` (create, update, delete).
+Permissions are `<resource>:<action>` cases of `app\core\enums\Permission`, the resource a case of `app\core\enums\Resource`. An `ActiveController` with `$resource = Resource::Projects` checks `projects:read` (list, view) and `projects:write` (create, update, delete). `PermissionTest` fails if a permission's resource has no `Resource` case.
 
 ```php
+// core/enums/Resource.php
+case Projects = 'projects';
+
 // core/enums/Permission.php
 case ProjectsRead = 'projects:read';
 case ProjectsWrite = 'projects:write';
@@ -262,7 +265,7 @@ final class ProjectSearch extends SearchModel
 }
 ```
 
-**The controller.** `ActiveController` gives Yii's `index`, `view`, `create`, `update` and `delete` actions, with the permission checks, pagination, sorting, optimistic locking (`version`, a 409 when stale), and Yii-shaped errors ([ADR 017](adr/017-yii-error-format.md)). It only needs the model, the search model and the resource name. Override `checkAccess()` for a rule about one record, as `UsersController` does to stop admins deleting themselves.
+**The controller.** `ActiveController` gives Yii's `index`, `view`, `create`, `update` and `delete` actions, with the permission checks, pagination, sorting, optimistic locking (`version`, a 409 when stale), and Yii-shaped errors ([ADR 017](adr/017-yii-error-format.md)). It only needs the model, the search model and the `Resource` case. Override `checkAccess()` for a rule about one record, as `UsersController` does to stop admins deleting themselves.
 
 `modules/v1/projects/controllers/ProjectsController.php`:
 
@@ -273,9 +276,11 @@ declare(strict_types=1);
 
 namespace app\modules\v1\projects\controllers;
 
+use app\core\enums\Resource;
 use app\core\models\Project;
 use app\core\rest\ActiveController;
 use app\modules\v1\projects\searches\ProjectSearch;
+use BackedEnum;
 use Override;
 
 /**
@@ -290,7 +295,7 @@ final class ProjectsController extends ActiveController
     #[Override]
     public ?string $searchModelClass = ProjectSearch::class;
     #[Override]
-    public ?string $resource = 'projects';
+    public ?BackedEnum $resource = Resource::Projects;
 }
 ```
 
