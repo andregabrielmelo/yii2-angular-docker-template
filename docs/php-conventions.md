@@ -106,7 +106,7 @@ Never write `"${name}"` (deprecated since PHP 8.2). `App/no_unneeded_string_brac
 
 - **C9.** `fields()` lists exactly what a client sees and never includes hashes, tokens or keys (`User::fields()` drops `password_hash`). Optional relations go in `extraFields()` (`?expand=`).
 - **C10.** An attribute a client must never set (a role, a status, an owner) stays out of `rules()`, or is marked `!attribute` in `scenarios()`. The code assigns it.
-- **C11.** Use a scenario only for a real variation of the same input. When a model collects many, move the input to request models in `modules/v1/<feature>/requests/`.
+- **C11.** Use a scenario only for a real variation of the same input. When a model collects many, move the input to request models in `modules/v1/<feature>/requests/`. An array of values in one is checked with Yii's `each` validator and a nested rule (`[['roles'], 'each', 'rule' => ['string']]`, `'rule' => ['in', 'range' => Role::values()]`), not a validator of your own.
 
 ### Components and logging
 

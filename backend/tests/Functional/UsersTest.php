@@ -154,7 +154,7 @@ final class UsersTest extends ApiTestCase
         // As JSON: a form body can't carry an empty list.
         $this->withHeader('Content-Type', 'application/json');
 
-        foreach ([[], ['owner'], ['user', 'owner'], 'admin'] as $roles) {
+        foreach ([[], ['owner'], ['user', 'owner'], [1], [['admin']], 'admin'] as $roles) {
             $response = $this->patch("/api/users/$user->id", ['roles' => $roles]);
             $response->assertStatus(422);
             $this->assertSame(['roles'], array_keys($response->json()['errors']), json_encode($roles, JSON_THROW_ON_ERROR));

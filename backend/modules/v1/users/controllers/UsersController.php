@@ -44,7 +44,7 @@ final class UsersController extends ActiveController
         $id,
         $module,
         private readonly UserServiceInterface $userService,
-        $config = [],
+        array $config = [],
     ) {
         parent::__construct($id, $module, $config);
     }
@@ -66,32 +66,16 @@ final class UsersController extends ActiveController
     /**
      * @throws ForbiddenHttpException
      * @throws ValidationException
-     * @throws InvalidConfigException
      */
     public function actionCreate(): User
     {
         $this->checkAccess('create');
-        $request = $this->request();
-        $user = $this->userService->createUser($request->userAttributes(), $request->password(), $request->roles);
-        Yii::$app->response->setStatusCode(201);
+        $request = $this->validate(new UserRequest(), Yii::$app->request->bodyParams);
+        $user = $this->userService->createUser($request->attributes, $request->password, $request->roles);
+        Yii::$app->response->statusCode = 201;
         Yii::$app->response->getHeaders()->set('Location', Url::toRoute(['view', 'id' => $user->id], true));
 
         return $user;
-    }
-
-    /**
-     * @throws ForbiddenHttpException
-     * @throws NotFoundHttpException
-     * @throws ValidationException
-     * @throws InvalidConfigException
-     */
-    public function actionUpdate(string $id): User
-    {
-        $user = $this->findModel($id);
-        $this->checkAccess('update', $user);
-        $request = $this->request();
-
-        return $this->userService->updateUser($user, $request->userAttributes(), $request->password(), $request->roles, (int) Yii::$app->user->id);
     }
 
     /**
@@ -110,13 +94,19 @@ final class UsersController extends ActiveController
     }
 
     /**
+     * @throws ForbiddenHttpException
+     * @throws NotFoundHttpException
      * @throws ValidationException
      * @throws InvalidConfigException
      */
-    private function request(): UserRequest
+    public function actionUpdate(string $id): User
     {
-        $body = Yii::$app->request->getBodyParams();
+        $user = $this->findModel($id);
+        $this->checkAccess('update', $user);
+        $request = $this->validate(new UserRequest(), Yii::$app->request->bodyParams);
+        // A field left out is null here, and stays as it is on the user.
+        $attributes = array_filter($request->attributes, static fn(mixed $value): bool => $value !== null);
 
-        return $this->validate(new UserRequest(), is_array($body) ? $body : []);
+        return $this->userService->updateUser($user, $attributes, $request->password, $request->roles, (int) Yii::$app->user->id);
     }
 }
