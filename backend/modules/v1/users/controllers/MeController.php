@@ -8,6 +8,7 @@ use app\core\exceptions\ValidationException;
 use app\core\models\User;
 use app\core\rest\Controller;
 use Yii;
+use yii\base\InvalidConfigException;
 use yii\db\Exception;
 use yii\web\UnauthorizedHttpException;
 
@@ -32,7 +33,7 @@ final class MeController extends Controller
     /**
      * @return array<string, mixed>
      *
-     * @throws UnauthorizedHttpException|ValidationException|Exception
+     * @throws UnauthorizedHttpException|ValidationException|Exception|InvalidConfigException
      */
     public function actionUpdate(): array
     {

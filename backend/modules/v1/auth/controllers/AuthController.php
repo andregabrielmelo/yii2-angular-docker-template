@@ -18,6 +18,7 @@ use app\modules\v1\auth\requests\TokenRequest;
 use Override;
 use Random\RandomException;
 use Yii;
+use yii\base\InvalidConfigException;
 use yii\web\BadRequestHttpException;
 use yii\web\ForbiddenHttpException;
 use yii\web\UnauthorizedHttpException;
@@ -47,7 +48,7 @@ final class AuthController extends Controller
     }
 
     /**
-     * @throws ValidationException
+     * @throws ValidationException|InvalidConfigException
      */
     public function actionRegister(): void
     {
@@ -59,7 +60,7 @@ final class AuthController extends Controller
 
     /**
      * @throws ValidationException
-     * @throws BadRequestHttpException
+     * @throws BadRequestHttpException|InvalidConfigException
      */
     public function actionConfirmEmail(): void
     {
@@ -69,7 +70,7 @@ final class AuthController extends Controller
     }
 
     /**
-     * @throws ValidationException
+     * @throws ValidationException|InvalidConfigException
      */
     public function actionResendConfirmation(): void
     {
@@ -84,7 +85,7 @@ final class AuthController extends Controller
      * @throws UnauthorizedHttpException
      * @throws ValidationException
      * @throws EmailNotConfirmedException
-     * @throws ForbiddenHttpException
+     * @throws ForbiddenHttpException|InvalidConfigException
      */
     public function actionLogin(): array
     {
@@ -108,7 +109,7 @@ final class AuthController extends Controller
     }
 
     /**
-     * @throws ValidationException
+     * @throws ValidationException|InvalidConfigException
      */
     public function actionForgotPassword(): void
     {
@@ -119,7 +120,7 @@ final class AuthController extends Controller
 
     /**
      * @throws ValidationException
-     * @throws BadRequestHttpException
+     * @throws BadRequestHttpException|InvalidConfigException
      */
     public function actionResetPassword(): void
     {
@@ -131,8 +132,7 @@ final class AuthController extends Controller
     /**
      * Changes the password; the token this client holds keeps working (ADR 011).
      *
-     * @throws UnauthorizedHttpException
-     * @throws ValidationException
+     * @throws ValidationException|InvalidConfigException
      */
     public function actionChangePassword(): void
     {

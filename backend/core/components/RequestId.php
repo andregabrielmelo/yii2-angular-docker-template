@@ -7,6 +7,7 @@ namespace app\core\components;
 use Random\RandomException;
 use Yii;
 use yii\base\Component;
+use yii\base\InvalidConfigException;
 use yii\web\Request;
 
 /**
@@ -26,13 +27,16 @@ final class RequestId extends Component
     private ?string $id = null;
 
     /**
-     * @throws RandomException
+     * @throws RandomException|InvalidConfigException
      */
     public function getId(): string
     {
         return $this->id ??= $this->fromRequest() ?? bin2hex(random_bytes(16));
     }
 
+    /**
+     * @throws InvalidConfigException
+     */
     private function fromRequest(): ?string
     {
         // The console's request has no headers.
