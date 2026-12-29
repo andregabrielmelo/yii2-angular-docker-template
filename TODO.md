@@ -68,3 +68,21 @@ Options:
 - Keep `?BackedEnum`. A wrong enum fails safe (a 403), and `PermissionTest` already checks that every `Permission` belongs to a `Resource`.
 
 To decide: whether PHPStan catching a wrong enum is worth one more file, then update `ActiveController`, `UsersController`, `TestItemsController` and the docs that show `$resource` (`docs/adding-a-feature.md`, `.github/instructions/backend.instructions.md`).
+
+## PHPStan and PhpStorm's inspections agree
+
+PHPStan (level 8 with strict rules, `backend/phpstan.neon`) is what CI checks; PhpStorm's inspections are what the editor shows. They disagree, so following one clutters or breaks the other. Seen while tidying the backend:
+
+- **Exceptions.** PhpStorm wants a `@throws` for every checked exception a method lets out, `InvalidConfigException` and `yii\db\Exception` from deep inside Yii included (`AuthController`, `UserService`). `phpstan.neon` has no exception rules, so nothing keeps those lists true.
+- **Types PhpStorm can't read.** `Values::values()` carries `@return list<int|string>` for PhpStorm and `@phpstan-return list<value-of<self>>` for PHPStan; `User` gained `@property-read never $authKey`.
+- **Nullability.** PhpStorm treats `optimisticLock()` as never null (Yii's returns `string|null`), so it called `CloneableBehavior`'s null check redundant.
+- **Quick-fixes that change behaviour.** Inlining `ActiveRecord::now()` as a plain string made `updated_at` the time the model was built, not saved (`TimestampBehavior` calls `value` only when it's a closure, and `behaviors()` runs at `init()`). Neither tool caught it.
+- **Style both accept.** `static` or `self` returns on a final class, `define()` or `const`, `getIsNewRecord()` or `isNewRecord`, aligned constructor parameters, member order. PHP-CS-Fixer and Rector allow either, so the code drifts with whoever last ran the quick-fixes.
+
+Options:
+
+- A committed inspection profile (`.idea/` is ignored now, so it needs an exception in `.gitignore`) that turns off what PHPStan already covers or contradicts, with PhpStorm's PHPStan integration so the editor shows PHPStan's own errors.
+- PHPStan's checked-exception rules, so CI checks `@throws` too, matched to PhpStorm's list of unchecked exceptions.
+- The style choices pinned in PHP-CS-Fixer or Rector rules, or in `docs/php-conventions.md`, so one answer wins.
+
+To decide: which inspections to keep, whether to commit an IDE-specific profile (the template is also used from VS Code and Cursor), and whether `@throws` is checked or dropped; then make `composer check` and a clean PhpStorm inspection run over `backend/` agree.
