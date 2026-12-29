@@ -25,9 +25,9 @@ $testDsn = env('DB_TEST_DSN');
 putenv("DB_DSN=$testDsn");
 $_ENV['DB_DSN'] = $testDsn;
 
-define('YII_ENV', 'test');
-define('YII_DEBUG', false);
+const YII_ENV = 'test';
+const YII_DEBUG = false;
 // PHPUnit handles errors: ApiTestCase hands HTTP exceptions to the error handler itself.
-define('YII_ENABLE_ERROR_HANDLER', false);
+const YII_ENABLE_ERROR_HANDLER = false;
 
 require_once __DIR__ . '/../vendor/yiisoft/yii2/Yii.php';

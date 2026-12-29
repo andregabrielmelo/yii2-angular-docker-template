@@ -109,7 +109,7 @@ final class AuthTest extends ApiTestCase
     {
         $this->signInAsUser($this->haveUser());
 
-        $response = $this->post('/api/auth/refresh', []);
+        $response = $this->post('/api/auth/refresh');
         $response->assertStatus(200);
         $fresh = $response->json()['access_token'];
         $this->assertIsString($fresh);
@@ -121,17 +121,17 @@ final class AuthTest extends ApiTestCase
 
     public function testRefreshNeedsAValidToken(): void
     {
-        $response = $this->post('/api/auth/refresh', []);
+        $response = $this->post('/api/auth/refresh');
         $response->assertStatus(401);
 
         $this->withToken('not-a-jwt');
-        $response = $this->post('/api/auth/refresh', []);
+        $response = $this->post('/api/auth/refresh');
         $response->assertStatus(401);
     }
 
     public function testThereIsNoLogoutEndpoint(): void
     {
-        $response = $this->post('/api/auth/logout', []);
+        $response = $this->post('/api/auth/logout');
 
         $response->assertStatus(404);
     }

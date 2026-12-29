@@ -49,7 +49,7 @@ final class ErrorResponseTest extends ApiTestCase
     public function testMessagesFollowAcceptLanguage(): void
     {
         $this->withHeader('Accept-Language', 'pt-BR,pt;q=0.9');
-        $response = $this->post('/api/test-errors/validate', []);
+        $response = $this->post('/api/test-errors/validate');
 
         $response->assertStatus(422);
         $response->assertJsonContains(['message' => 'Os dados são inválidos.']);
