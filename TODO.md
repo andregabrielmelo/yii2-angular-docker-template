@@ -44,3 +44,27 @@ The idea: a console command (`./yii openapi/export`, say) that builds the descri
 - **Lists** in the API's page shape (`items`, `_links`, `_meta`), with `page`, `limit`, `sort`, `fields`, `q` and the search model's filters as query parameters.
 
 To decide: whether it's worth it against hand-written types (how many endpoints the projects built on the template have), how much it reads by reflection at run time against static analysis (PHPStan's or nikic/php-parser's, which can see closures' return types), and whether to bring back the committed `openapi.json` with a drift check, the generated frontend types and `/api/docs`.
+
+## Typed request models and values of the wrong type
+
+Request models type their properties (`UserRequest`: `?string $name`, `?array $roles`). Yii's `load()` assigns before it validates, so a value of the wrong type (`{"roles": "admin"}`, `{"name": ["x"]}`) throws a `TypeError` in `Model::setAttributes()`: a 500, where invalid input should be a 422 (AGENTS.md §2). `UsersTest::testRolesMustBeAListOfKnownRoles` fails on its `'admin'` case for this reason.
+
+Options:
+
+- `Controller::validate()` assigns each safe attribute itself and turns a `TypeError` into Yii's `{attribute} is invalid.` on that field. The assignment would then be strict (`Controller.php` declares `strict_types`), so `123` for a string property becomes a 422 too, where `load()` coerces it to `"123"`.
+- Request models go back to `mixed` properties, as they were, and the rules check the types.
+- A 500 is accepted, and the test changed to expect it.
+
+To decide: which one, then make `testRolesMustBeAListOfKnownRoles` pass again.
+
+## A stricter type for `ActiveController::$resource`
+
+`ActiveController::$resource` is a `?BackedEnum`, so the app's controllers set a `Resource` case (`Resource::Users`) and the test endpoint `/api/test-items` its own `TestResource::TestItems`. The type accepts any backed enum: `Role::Admin` passes PHPStan, and only fails at run time as a 403, because nobody holds `admin:read`. It can't be `?Resource`: PHP enums are final, so the tests can't add a case or subclass it, and a `TestItems` case in `Resource` would put a test resource in production code and in `rbac/sync`.
+
+Options:
+
+- An interface that extends `BackedEnum` (`ResourceInterface`), implemented by `Resource` and `TestResource`, as the property's type. It is as strict as `?Resource`, and only enums can implement it: a class that tries gets "Non-enum class cannot implement interface UnitEnum" (checked on PHP 8.5).
+- `?Resource`, with `TestItemsController` using `Resource::Users`. No new file, but the tests of `ActiveController` would grant `users:*` to reach `/api/test-items`, which ties the core tests to the users feature.
+- Keep `?BackedEnum`. A wrong enum fails safe (a 403), and `PermissionTest` already checks that every `Permission` belongs to a `Resource`.
+
+To decide: whether PHPStan catching a wrong enum is worth one more file, then update `ActiveController`, `UsersController`, `TestItemsController` and the docs that show `$resource` (`docs/adding-a-feature.md`, `.github/instructions/backend.instructions.md`).
