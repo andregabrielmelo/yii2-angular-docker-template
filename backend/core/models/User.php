@@ -49,6 +49,7 @@ use yii\web\IdentityInterface;
  * @property-read list<string> $roles
  * @property-read list<string> $permissions
  * @property-read bool $isActive
+ * @property-read never $authKey
  * @property-read array{class-string, string, int} $rateLimitKey
  */
 class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
@@ -71,30 +72,6 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
     }
 
     /**
-     * @return UserActiveQuery<static>
-     *
-     * @throws InvalidConfigException
-     */
-    #[Override]
-    public static function find(): UserActiveQuery
-    {
-        /** @var UserActiveQuery<static> */
-        return Yii::createObject(UserActiveQuery::class, [static::class]);
-    }
-
-    /**
-     * An active user, by id: who a token may belong to.
-     *
-     * @throws InvalidConfigException
-     */
-    public static function findIdentity($id): ?static
-    {
-        $user = static::find()->active()->andWhere([static::tableName() . '.id' => $id])->one();
-
-        return $user instanceof static ? $user : null;
-    }
-
-    /**
      * The active user a verified access token belongs to (its sub claim).
      *
      * Takes the token JwtHttpBearerAuth verified, never the raw string: a string, or anything
@@ -112,6 +89,28 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
         $id = $token->claims()->get(RegisteredClaims::SUBJECT);
 
         return is_string($id) && ctype_digit($id) ? static::findIdentity((int) $id) : null;
+    }
+
+    /**
+     * An active user, by id: who a token may belong to.
+     *
+     * @throws InvalidConfigException
+     */
+    public static function findIdentity($id): ?static
+    {
+        return static::find()->active()->andWhere(['id' => $id])->one();
+    }
+
+    /**
+     * @return UserActiveQuery<static>
+     *
+     * @throws InvalidConfigException
+     */
+    #[Override]
+    public static function find(): UserActiveQuery
+    {
+        /** @var UserActiveQuery<static> */
+        return Yii::createObject(UserActiveQuery::class, [static::class]);
     }
 
     public function getId(): int
@@ -225,11 +224,12 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
      */
     public function getRoles(): array
     {
-        if ($this->getIsNewRecord()) {
+        if ($this->isNewRecord) {
             return [];
         }
         $assigned = Yii::$app->authManager->getRolesByUser($this->id);
 
+        // array_filter() keeps the keys: without array_values() a gap would encode as a JSON object.
         return array_values(array_filter(Role::values(), static fn(string $name): bool => isset($assigned[$name])));
     }
 
@@ -241,7 +241,7 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
      */
     public function getPermissions(): array
     {
-        if ($this->getIsNewRecord()) {
+        if ($this->isNewRecord) {
             return [];
         }
         $names = array_map(strval(...), array_keys(Yii::$app->authManager->getPermissionsByUser($this->id)));

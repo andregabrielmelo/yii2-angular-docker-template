@@ -44,11 +44,6 @@ use yii\db\ActiveRecord as YiiActiveRecord;
  */
 abstract class ActiveRecord extends YiiActiveRecord
 {
-    private static function now(): string
-    {
-        return new DateTimeImmutable()->format('Y-m-d H:i:s.uP');
-    }
-
     /**
      * @return array<int|string, mixed>
      */
@@ -60,8 +55,8 @@ abstract class ActiveRecord extends YiiActiveRecord
                 'class' => TimestampBehavior::class,
                 // The columns are timestamptz: a time string the model can send back at once, not
                 // TimestampBehavior's time() nor an Expression (which stays in the model until a
-                // refresh).
-                'value' => self::now(...),
+                // refresh). A closure: a plain string would be the time the model was built, not saved.
+                'value' => static fn(): string => new DateTimeImmutable()->format('Y-m-d H:i:s.uP'),
             ],
             // Its default value is the signed-in user's id, and null without a `user` component.
             'blameable' => ['class' => BlameableBehavior::class],

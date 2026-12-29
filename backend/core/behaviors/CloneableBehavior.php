@@ -98,9 +98,7 @@ final class CloneableBehavior extends Behavior
         // The key and the lock start afresh, like a new record's.
         $skipped = [...$record::primaryKey(), ...$this->excludedAttributes];
         $lock = $record->optimisticLock();
-        if ($lock !== null) {
-            $skipped[] = $lock;
-        }
+        $skipped[] = $lock;
         $copy->setAttributes($record->getAttributes($this->fields === [] ? null : $this->fields, $skipped), false);
 
         return $copy;
