@@ -11,12 +11,16 @@ use app\core\enums\UserStatus;
 use app\core\exceptions\EmailNotConfirmedException;
 use app\core\exceptions\ValidationException;
 use app\core\models\User;
+use DateMalformedStringException;
 use DateTimeImmutable;
 use LogicException;
 use Override;
+use Random\RandomException;
 use SensitiveParameter;
 use Yii;
 use yii\base\DynamicModel;
+use yii\base\Exception;
+use yii\base\InvalidConfigException;
 use yii\base\Security;
 use yii\mail\MailerInterface;
 use yii\rbac\ManagerInterface;
@@ -48,15 +52,20 @@ final readonly class UserService implements UserServiceInterface
      * @param string $senderName the name they come from (APP_NAME)
      */
     public function __construct(
-        private Jwt $jwt,
-        private MailerInterface $mailer,
-        private Security $security,
+        private Jwt              $jwt,
+        private MailerInterface  $mailer,
+        private Security         $security,
         private ManagerInterface $authManager,
-        private string $appUrl,
-        private string $senderEmail,
-        private string $senderName,
+        private string           $appUrl,
+        private string           $senderEmail,
+        private string           $senderName,
     ) {}
 
+    /**
+     * @throws DateMalformedStringException
+     * @throws InvalidConfigException
+     * @throws RandomException
+     */
     #[Override]
     public function generateAccessToken(User $user): array
     {
@@ -67,6 +76,10 @@ final readonly class UserService implements UserServiceInterface
         ];
     }
 
+    /**
+     * @throws ValidationException
+     * @throws Exception|RandomException
+     */
     #[Override]
     public function register(string $name, string $email, #[SensitiveParameter] string $password): User
     {
@@ -83,6 +96,167 @@ final readonly class UserService implements UserServiceInterface
         return $user;
     }
 
+    /**
+     * Validates the user, the password and the roles together, and throws every error at once.
+     *
+     * @param array<string, list<string>> $errors errors found before, kept
+     *
+     * @return list<string>|null the role names, without duplicates; null when no roles were sent
+     *
+     * @throws ValidationException|InvalidConfigException
+     */
+    private function validate(User $user, #[SensitiveParameter] ?string $password, bool $passwordRequired, mixed $roles = null, array $errors = []): ?array
+    {
+        if (!$user->validate()) {
+            foreach ($user->getErrors() as $attribute => $messages) {
+                $errors[$attribute] = [...array_values($messages), ...$errors[$attribute] ?? []];
+            }
+        }
+        $passwordErrors = $this->passwordErrors($password, $passwordRequired);
+        if ($passwordErrors !== []) {
+            $errors['password'] = $passwordErrors;
+        }
+        $roleErrors = $roles === null ? [] : $this->roleErrors($roles);
+        if ($roleErrors !== []) {
+            $errors['roles'] = [...$errors['roles'] ?? [], ...$roleErrors];
+        }
+        $this->throwIfAny($errors);
+
+        return is_array($roles) ? array_values(array_unique(array_map(strval(...), $roles))) : null;
+    }
+
+    /**
+     * What's wrong with a new password: required (when asked), 8 to 72 characters.
+     *
+     * @return list<string>
+     * @throws InvalidConfigException
+     */
+    private function passwordErrors(#[SensitiveParameter] ?string $password, bool $required): array
+    {
+        if ($password === null && !$required) {
+            return [];
+        }
+        $model = DynamicModel::validateData(['password' => $password], [
+            [['password'], 'required'],
+            [['password'], 'string', 'min' => self::PASSWORD_MIN, 'max' => self::PASSWORD_MAX],
+        ]);
+        $model->setAttributeLabels(['password' => Yii::t('app', 'Password')]);
+        $model->validate();
+
+        return array_values($model->getErrors('password'));
+    }
+
+    /**
+     * What's wrong with the roles a client sent: at least one, each a Role value.
+     *
+     * @return list<string>
+     * @throws InvalidConfigException
+     */
+    private function roleErrors(mixed $roles): array
+    {
+        $model = DynamicModel::validateData(['roles' => $roles], [
+            [['roles'], 'required'],
+            [['roles'], 'each', 'rule' => ['in', 'range' => Role::values()]],
+        ]);
+        $model->setAttributeLabels(['roles' => Yii::t('app', 'Roles')]);
+        $model->validate();
+
+        return array_values($model->getErrors('roles'));
+    }
+
+    /**
+     * Throws when any field has a message.
+     *
+     * @param array<string, list<string>> $errors
+     *
+     * @throws ValidationException
+     */
+    private function throwIfAny(array $errors): void
+    {
+        $errors = array_filter($errors, static fn(array $messages): bool => $messages !== []);
+        if ($errors !== []) {
+            throw new ValidationException($errors);
+        }
+    }
+
+    /**
+     * @throws RandomException
+     */
+    private function newConfirmationToken(User $user): string
+    {
+        $token = OpaqueToken::generate();
+        $user->email_verification_token = OpaqueToken::hash($token);
+        $user->email_verification_expires_at = $this->now(self::CONFIRMATION_TTL);
+
+        return $token;
+    }
+
+    private function now(int $plusSeconds = 0): string
+    {
+        return new DateTimeImmutable("+$plusSeconds seconds")->format(DATE_ATOM);
+    }
+
+    /**
+     * Saves the user and, when given, makes its roles exactly $roles, in one transaction.
+     *
+     * @param list<string>|null $roles
+     */
+    private function save(User $user, ?array $roles): void
+    {
+        User::getDb()->transaction(function () use ($user, $roles): void {
+            $user->save(false);
+            if ($roles !== null) {
+                $this->assignRoles($user, $roles);
+            }
+        });
+    }
+
+    /**
+     * Assigns the missing roles and revokes the others.
+     *
+     * @param list<string> $names
+     * @throws \Exception
+     */
+    private function assignRoles(User $user, array $names): void
+    {
+        $current = $this->authManager->getRolesByUser($user->id);
+        foreach (array_diff_key($current, array_flip($names)) as $role) {
+            $this->authManager->revoke($role, $user->id);
+        }
+        foreach (array_diff($names, array_keys($current)) as $name) {
+            $role = $this->authManager->getRole($name) ?? throw new LogicException("Role $name doesn't exist: run ./yii rbac/sync.");
+            $this->authManager->assign($role, $user->id);
+        }
+    }
+
+    private function sendConfirmation(User $user, #[SensitiveParameter] string $token): void
+    {
+        $this->send($user, 'confirm-email', Yii::t('app', 'Confirm your email address'), [
+            'url' => $this->appUrl . '/auth/confirm-email#token=' . urlencode($token),
+        ]);
+    }
+
+    /**
+     * @param array<string, mixed> $params
+     */
+    private function send(User $user, string $view, string $subject, array $params): void
+    {
+        $sent = $this->mailer
+            ->compose(['html' => "$view-html", 'text' => "$view-text"], ['user' => $user, ...$params])
+            ->setFrom([$this->senderEmail => $this->senderName])
+            ->setTo([$user->email => $user->name])
+            ->setSubject($subject)
+            ->send();
+        if (!$sent) {
+            Yii::error(['message' => 'Email not sent.', 'view' => $view, 'user_id' => $user->id], 'mail');
+        }
+    }
+
+    /**
+     * @throws \yii\db\Exception
+     * @throws InvalidConfigException
+     * @throws BadRequestHttpException
+     */
     #[Override]
     public function confirmEmail(#[SensitiveParameter] string $token): User
     {
@@ -111,6 +285,11 @@ final readonly class UserService implements UserServiceInterface
         $token = $this->newConfirmationToken($user);
         $user->save(false);
         $this->sendConfirmation($user, $token);
+    }
+
+    private function findByEmail(string $email): ?User
+    {
+        return User::find()->byEmail($email)->one();
     }
 
     #[Override]
@@ -155,6 +334,13 @@ final readonly class UserService implements UserServiceInterface
         ]);
     }
 
+    /**
+     * @throws ValidationException
+     * @throws \yii\db\Exception
+     * @throws InvalidConfigException
+     * @throws Exception
+     * @throws BadRequestHttpException
+     */
     #[Override]
     public function resetPassword(#[SensitiveParameter] string $token, #[SensitiveParameter] string $password): User
     {
@@ -203,6 +389,11 @@ final readonly class UserService implements UserServiceInterface
         return $user;
     }
 
+    /**
+     * @throws Exception
+     * @throws ValidationException
+     * @throws InvalidConfigException
+     */
     #[Override]
     public function updateUser(User $user, array $attributes, #[SensitiveParameter] ?string $password, mixed $roles, int $actingUserId): User
     {
@@ -218,98 +409,17 @@ final readonly class UserService implements UserServiceInterface
     }
 
     /**
-     * Validates the user, the password and the roles together, and throws every error at once.
-     *
-     * @param array<string, list<string>> $errors errors found before, kept
-     *
-     * @return list<string>|null the role names, without duplicates; null when no roles were sent
-     *
-     * @throws ValidationException
-     */
-    private function validate(User $user, #[SensitiveParameter] ?string $password, bool $passwordRequired, mixed $roles = null, array $errors = []): ?array
-    {
-        if (!$user->validate()) {
-            foreach ($user->getErrors() as $attribute => $messages) {
-                $errors[$attribute] = [...array_values($messages), ...$errors[$attribute] ?? []];
-            }
-        }
-        $passwordErrors = $this->passwordErrors($password, $passwordRequired);
-        if ($passwordErrors !== []) {
-            $errors['password'] = $passwordErrors;
-        }
-        $roleErrors = $roles === null ? [] : $this->roleErrors($roles);
-        if ($roleErrors !== []) {
-            $errors['roles'] = [...$errors['roles'] ?? [], ...$roleErrors];
-        }
-        $this->throwIfAny($errors);
-
-        return is_array($roles) ? array_values(array_unique(array_map(strval(...), $roles))) : null;
-    }
-
-    /**
-     * Throws when any field has a message.
-     *
-     * @param array<string, list<string>> $errors
-     *
-     * @throws ValidationException
-     */
-    private function throwIfAny(array $errors): void
-    {
-        $errors = array_filter($errors, static fn(array $messages): bool => $messages !== []);
-        if ($errors !== []) {
-            throw new ValidationException($errors);
-        }
-    }
-
-    /**
-     * What's wrong with a new password: required (when asked), 8 to 72 characters.
-     *
-     * @return list<string>
-     */
-    private function passwordErrors(#[SensitiveParameter] ?string $password, bool $required): array
-    {
-        if ($password === null && !$required) {
-            return [];
-        }
-        $model = DynamicModel::validateData(['password' => $password], [
-            [['password'], 'required'],
-            [['password'], 'string', 'min' => self::PASSWORD_MIN, 'max' => self::PASSWORD_MAX],
-        ]);
-        $model->setAttributeLabels(['password' => Yii::t('app', 'Password')]);
-        $model->validate();
-
-        return array_values($model->getErrors('password'));
-    }
-
-    /**
-     * What's wrong with the roles a client sent: at least one, each a Role value.
-     *
-     * @return list<string>
-     */
-    private function roleErrors(mixed $roles): array
-    {
-        $model = DynamicModel::validateData(['roles' => $roles], [
-            [['roles'], 'required'],
-            [['roles'], 'each', 'rule' => ['in', 'range' => Role::values()]],
-        ]);
-        $model->setAttributeLabels(['roles' => Yii::t('app', 'Roles')]);
-        $model->validate();
-
-        return array_values($model->getErrors('roles'));
-    }
-
-    /**
      * Admins can't disable their own account or drop their own admin role (and lock everyone out).
      *
      * @return array<string, list<string>>
      */
     private function validateNotOwnAccount(User $user, mixed $roles, int $actingUserId): array
     {
-        if ($user->getIsNewRecord() || $user->id !== $actingUserId) {
+        if ($user->isNewRecord || $user->id !== $actingUserId) {
             return [];
         }
         $errors = [];
-        if ($user->isAttributeChanged('status') && $user->status !== UserStatus::Active->value) {
+        if ($user->status !== UserStatus::Active->value && $user->isAttributeChanged('status')) {
             $errors['status'] = [Yii::t('app/error', 'You can\'t disable your own account.')];
         }
         if (is_array($roles) && !in_array(Role::Admin->value, $roles, true) && in_array(Role::Admin->value, $user->getRoles(), true)) {
@@ -317,79 +427,5 @@ final readonly class UserService implements UserServiceInterface
         }
 
         return $errors;
-    }
-
-    /**
-     * Saves the user and, when given, makes its roles exactly $roles, in one transaction.
-     *
-     * @param list<string>|null $roles
-     */
-    private function save(User $user, ?array $roles): void
-    {
-        User::getDb()->transaction(function () use ($user, $roles): void {
-            $user->save(false);
-            if ($roles !== null) {
-                $this->assignRoles($user, $roles);
-            }
-        });
-    }
-
-    /**
-     * Assigns the missing roles and revokes the others.
-     *
-     * @param list<string> $names
-     */
-    private function assignRoles(User $user, array $names): void
-    {
-        $current = $this->authManager->getRolesByUser($user->id);
-        foreach (array_diff_key($current, array_flip($names)) as $role) {
-            $this->authManager->revoke($role, $user->id);
-        }
-        foreach (array_diff($names, array_keys($current)) as $name) {
-            $role = $this->authManager->getRole($name) ?? throw new LogicException("Role $name doesn't exist: run ./yii rbac/sync.");
-            $this->authManager->assign($role, $user->id);
-        }
-    }
-
-    private function findByEmail(string $email): ?User
-    {
-        return User::find()->byEmail($email)->one();
-    }
-
-    private function newConfirmationToken(User $user): string
-    {
-        $token = OpaqueToken::generate();
-        $user->email_verification_token = OpaqueToken::hash($token);
-        $user->email_verification_expires_at = $this->now(self::CONFIRMATION_TTL);
-
-        return $token;
-    }
-
-    private function now(int $plusSeconds = 0): string
-    {
-        return new DateTimeImmutable("+$plusSeconds seconds")->format(DATE_ATOM);
-    }
-
-    private function sendConfirmation(User $user, #[SensitiveParameter] string $token): void
-    {
-        $this->send($user, 'confirm-email', Yii::t('app', 'Confirm your email address'), [
-            'url' => $this->appUrl . '/auth/confirm-email#token=' . urlencode($token),
-        ]);
-    }
-
-    /**
-     * @param array<string, mixed> $params
-     */
-    private function send(User $user, string $view, string $subject, array $params): void
-    {
-        $sent = $this->mailer
-            ->compose(['html' => "$view-html", 'text' => "$view-text"], ['user' => $user, ...$params])
-            ->setFrom([$this->senderEmail => $this->senderName])
-            ->setTo([$user->email => $user->name])
-            ->setSubject($subject)
-            ->send();
-        if (!$sent) {
-            Yii::error(['message' => 'Email not sent.', 'view' => $view, 'user_id' => $user->id], 'mail');
-        }
     }
 }
