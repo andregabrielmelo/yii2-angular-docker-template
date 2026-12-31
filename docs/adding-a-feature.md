@@ -1267,7 +1267,7 @@ describe('ProjectListPage', () => {
     httpMock
       .expectOne('api/projects/7')
       .flush(
-        { status: 409, detail: 'Someone else changed this record.' },
+        { name: 'Conflict', message: 'Someone else changed this record.', code: 0, status: 409 },
         { status: 409, statusText: 'Conflict' },
       );
     await settle();
