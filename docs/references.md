@@ -17,6 +17,7 @@ What the template is built on, the version it pins, and where the official docum
 | PHPStan | 2 (level 8, strict rules) | [Documentation](https://phpstan.org/user-guide/getting-started), [PHPDoc types](https://phpstan.org/writing-php-code/phpdoc-types), [error identifiers](https://phpstan.org/error-identifiers) |
 | PHP-CS-Fixer | 3 | [Documentation](https://cs.symfony.com/), [rules](https://cs.symfony.com/doc/rules/index.html) |
 | phpstan-phpunit, phpstan-deprecation-rules | 2 | [phpstan-phpunit](https://github.com/phpstan/phpstan-phpunit), [phpstan-deprecation-rules](https://github.com/phpstan/phpstan-deprecation-rules) |
+| yii2-extensions/phpstan | 0.7 | [Repository](https://github.com/yii2-extensions/phpstan), [documentation](https://yii2-framework.github.io/docs/extensions/phpstan/) |
 | PHP Mess Detector | 3 | [Documentation](https://phpmd.org/documentation/index.html), [rules](https://phpmd.org/rules/index.html) |
 | Rector | 2 | [Documentation](https://getrector.com/documentation) |
 | composer-normalize | 2 | [README](https://github.com/ergebnis/composer-normalize) |

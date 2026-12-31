@@ -32,7 +32,6 @@ docker compose exec api ./yii rbac/sync         # write the Role and Permission 
 | `runtime/` | Logs, caches and the debug panel's data (not committed) |
 | `tests/` | PHPUnit (`phpunit.xml.dist`): `Unit/`, `Functional/`, `Support/` (`TestCase`, `ApiTestCase` and its `TestResponse`, `TestMailer`; test-only models and endpoints in `App/`, their tables in `Migrations/`), and `bin/yii`, the console on the test database |
 | `tools/` | Development tools that aren't part of the app: `CodeStyle/`, the template's own PHP-CS-Fixer rules (not in the production image) |
-| `stubs/` | For PHPStan only: `Application.php`, the type of `Yii::$app` with the app's components |
 | `docker/` | The PHP image (`Dockerfile`: targets `dev`, and `prod` for production), PHP and FPM settings, the dev entrypoint, the production `migrate.sh`, the dev nginx config |
 
 One application, two entry points: `web/index.php` merges `config/common.php` with `config/web.php`, and `yii` merges it with `config/console.php` ([ADR 005](../docs/adr/005-backend-layout.md)). Everything is in the `app\` namespace, autoloaded through Composer's PSR-4 map (`tests\` in development); `@app` is the backend folder. Dependencies go one way: `modules/` and `commands/` use `domain/`, which uses `core/` (PHPStan's `disallowedNamespaces` checks it). Code the console runs (`core/`, `domain/`) never uses web-only classes such as `Yii::$app->request`.
@@ -167,13 +166,13 @@ The test app (`tests/_config/test.php`) is `config/test.php` plus the test-only 
 
 ## Static analysis
 
-PHPStan runs at level 8 (`phpstan.neon`). Code reads components as `Yii::$app->db`: `phpstan-bootstrap.php` types `Yii::$app` as `stubs/Application.php`, the web application with the components `config/` adds (`jwt`, `requestId`...). Add a `@property-read` line there for a new component.
+PHPStan runs at level 8 (`phpstan.neon`). Code reads components as `Yii::$app->db`: yii2-extensions/phpstan types them from `config/phpstan.php`, which lists the classes of the components `config/` adds (`jwt`, `requestId`...), the shape of `params`, and the behaviors each model attaches. It reads no environment variable, so it can't reuse `common.php` and `web.php`: add a line there for a new component or behavior. A query class types its behavior's methods with `@method $this` lines instead.
 
 ## IDE (PhpStorm)
 
 The checks are `composer check` and `composer test`; set the IDE up so it agrees with them (`.idea/` isn't in the repository):
 
-- **Yii::$app's type:** PhpStorm sees two `Yii` classes, the framework's and the one `phpstan-bootstrap.php` declares for PHPStan. Mark `vendor/yiisoft/yii2/Yii.php` as plain text (right-click → Override File Type → Plain text), so it uses the typed one. No IDE helper package is needed.
+- **Yii::$app's type:** PhpStorm reads Yii's own types, so it doesn't complete the components `config/` adds (`Yii::$app->jwt`). PHPStan (below) checks them.
 - **Code style:** use PHP CS Fixer as the formatter (Settings → PHP → Quality Tools → PHP CS Fixer, with `backend/.php-cs-fixer.dist.php` and the `api` container's interpreter), or the PER Coding Style preset. The default formatter writes `(string)$x` and other things the fixer undoes.
 - **PHPStan:** point its inspection at `backend/phpstan.neon`, through the same interpreter, so it matches CI.
 - **PHPMD:** point the Mess Detector inspection at `backend/phpmd.xml` as a custom ruleset, through the same interpreter.

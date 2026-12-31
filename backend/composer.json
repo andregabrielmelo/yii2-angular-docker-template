@@ -30,6 +30,7 @@
         "phpunit/phpunit": "^13.5",
         "rector/rector": "^2.9",
         "spaze/phpstan-disallowed-calls": "^4.15",
+        "yii2-extensions/phpstan": "^0.7",
         "yiisoft/yii2-debug": "^2.1.28",
         "yiisoft/yii2-gii": "^2.2.7"
     },
