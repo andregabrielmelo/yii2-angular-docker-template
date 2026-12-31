@@ -4,6 +4,7 @@ Releases follow [Semantic Versioning](https://semver.org/); each is a `release/<
 
 ## Unreleased
 
+- The auth route rule no longer lists `logout`, which had no action: `/api/auth/logout` stays a 404 ([ADR 013](docs/adr/013-one-jwt-in-local-storage.md)).
 - **Client errors stay out of the error log.** Every request's line in `request/` is info, failed ones included, with its status; the error and warning files leave out `yii\web\HttpException:4*` and `StaleObjectException`, which used to reach them twice ([ADR 015](docs/adr/015-log-files.md)).
 - **A bad `MAILER_DSN` stops the app at startup.** The mailer is bootstrapped, so its transport parses the DSN up front: a typo, or a scheme whose bridge isn't installed, fails `migrate` and so the deploy, instead of every request that sends mail.
 - **Security: CORS responses no longer allow credentials.** The API reads no cookie, and the bearer token travels in the `Authorization` header, so an origin listed in `CORS_ALLOWED_ORIGINS` gets no more than it needs ([ADR 004](docs/adr/004-one-origin-no-cors.md)). The test client sets the `HTTP_*` server variables as PHP-FPM does.
