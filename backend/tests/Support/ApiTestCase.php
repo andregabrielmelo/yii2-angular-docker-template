@@ -189,7 +189,7 @@ abstract class ApiTestCase extends TestCase
         $text = (string) $email->getSymfonyEmail()->getTextBody();
         $this->assertSame(1, preg_match('~/auth/[a-z-]+#token=([A-Za-z0-9_-]+)~', $text, $matches), $text);
 
-        return $matches[1] ?? '';
+        return $matches[1];
     }
 
     /**
@@ -203,7 +203,6 @@ abstract class ApiTestCase extends TestCase
     private function request(string $method, string $url, array $query = [], array|string|null $body = null): TestResponse
     {
         $app = Yii::$app;
-        $this->assertInstanceOf(Application::class, $app);
 
         $path = (string) parse_url($url, PHP_URL_PATH);
         parse_str((string) parse_url($url, PHP_URL_QUERY), $fromUrl);
