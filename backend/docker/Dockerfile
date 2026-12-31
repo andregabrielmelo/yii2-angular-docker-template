@@ -3,8 +3,9 @@
 #   base: PHP with the extensions the app needs
 #   dev:  adds Composer and Xdebug, runs as the host user so files in the bind mount stay yours
 #   vendor:  the code and its production dependencies
-#   prod: the code and its production dependencies baked in, opcache without timestamp checks,
-#         run as www-data; also runs the migrations (app-migrate, deploy/compose.prod.yaml)
+#   prod: the code and its production dependencies baked in, opcache without timestamp checks and
+#         no JIT, a sized FPM pool (PHP_FPM_MAX_CHILDREN), run as www-data; also runs the
+#         migrations (app-migrate, deploy/compose.prod.yaml)
 
 # 8.5 until Yii supports 8.6 (yiisoft/yii2 2.0.55 predates it); Dependabot ignores 8.6+.
 # The version is written in the FROM line, where Dependabot can read and bump it.
@@ -82,6 +83,8 @@ ENV YII_ENV=prod \
 RUN sed -i -e '/^user = /d' -e '/^group = /d' /usr/local/etc/php-fpm.d/www.conf \
     && cp "${PHP_INI_DIR}/php.ini-production" "${PHP_INI_DIR}/php.ini"
 COPY docker/php/prod.ini "${PHP_INI_DIR}/conf.d/zz-app.ini"
+# The pool's size comes from PHP_FPM_MAX_CHILDREN; loads after zz-app.conf.
+COPY docker/php/fpm-pool-prod.conf /usr/local/etc/php-fpm.d/zzz-app-prod.conf
 COPY docker/migrate.sh /usr/local/bin/app-migrate
 
 # Root owns the code, so the app can't change it; it writes only its runtime folders (the cache,

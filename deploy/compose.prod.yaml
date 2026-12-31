@@ -60,7 +60,10 @@ services:
 
   api:
     image: ${API_IMAGE:-app-api:latest}
-    environment: *api-environment
+    environment:
+      <<: *api-environment
+      # PHP-FPM's, not the app's: the most requests served at once (README.md, PHP settings).
+      PHP_FPM_MAX_CHILDREN: ${PHP_FPM_MAX_CHILDREN:-10}
     volumes:
       # The log files (runtime/logs/<kind>/<yyyymmdd>_app.log), kept across deploys.
       - logs:/app/runtime/logs

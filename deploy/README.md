@@ -5,7 +5,7 @@
 | Service | Image | What it does |
 | --- | --- | --- |
 | `web` | `frontend/Dockerfile`, target `web` | nginx: the built Angular app (falling back to `index.html` for its routes) and `/api` to `api` over FastCGI; security headers, gzip, a year's cache for hashed files |
-| `api` | `backend/docker/Dockerfile`, target `prod` | PHP-FPM with the code and its production dependencies baked in, opcache without timestamp checks, run as `www-data` |
+| `api` | `backend/docker/Dockerfile`, target `prod` | PHP-FPM with the code and its production dependencies baked in, opcache without timestamp checks, a pool of `PHP_FPM_MAX_CHILDREN` workers, run as `www-data` |
 | `migrate` | the `api` image, `app-migrate` | On every `up`: migrations and `rbac/sync`. `api` starts only once it succeeds |
 | `db` | `postgres:18-alpine` | The database, in the `db-data` volume; no published port |
 
@@ -67,6 +67,14 @@ Once set up, every merge into `main` deploys itself: `images.yml` pushes the tes
 5. In the GitHub repository, Settings → Environments → `production`: add the secrets `DEPLOY_SSH_KEY` (the private key file) and `DEPLOY_KNOWN_HOSTS` (the line from step 4). Under Settings → Secrets and variables → Actions → Variables, add `DEPLOY_HOST` (the server's name). Delete the key from your machine.
 
 The job sends the release's `compose.prod.yaml` on standard input. If it differs from the server's, `deploy.sh` prints the difference and stops: copy the new file to the server (and any new variable from `env.template` into `.env`), then run `./deploy.sh`. Don't run `docker compose build` or `up --build` on the server: it has no source, and a failed pull would make Compose try to build.
+
+## PHP settings
+
+The `api` image's settings are in `backend/docker/php/`: `prod.ini` and `fpm-pool-prod.conf`.
+
+- **Workers.** `PHP_FPM_MAX_CHILDREN` (default 10) is the most API requests served at once; the rest wait. Set it to the memory you can give PHP divided by one worker's, after PostgreSQL, nginx and the OS have theirs. Measure a worker under real load (`docker stats`, or `ps -o rss` in the container); `memory_limit` (256M) is the worst case. It must be at least 4 (`pm.max_spare_servers`). Workers are replaced after 500 requests, and a request is stopped after 30 seconds.
+- **OPcache** never checks the files, so changed code needs a new container. `deploy.sh`, its rollbacks and `up -d` with a new image all make one; never copy code into a running container.
+- **JIT** is off: an API that waits on the database gains little from it. Benchmark real requests before turning it on.
 
 ## Day to day
 
