@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace tests\Unit;
 
-use app\core\exceptions\EmailNotConfirmedException;
 use app\core\exceptions\ErrorCode;
 use app\core\exceptions\ValidationException;
 use app\core\web\ErrorHandler;
+use app\domain\users\exceptions\EmailNotConfirmedException;
 use Exception;
 use ReflectionMethod;
 use RuntimeException;

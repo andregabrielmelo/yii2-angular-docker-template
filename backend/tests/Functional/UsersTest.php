@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace tests\Functional;
 
-use app\core\enums\Role;
-use app\core\enums\UserStatus;
+use app\domain\users\enums\Role;
+use app\domain\users\enums\UserStatus;
 use tests\Support\ApiTestCase;
 use Yii;
 

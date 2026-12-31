@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace tests\Unit;
 
 use app\core\helpers\ActiveRecordHelper;
-use app\core\models\User;
+use app\domain\users\models\User;
 use tests\Support\App\TestItem;
 use tests\Support\App\TestTag;
 use tests\Support\TestCase;

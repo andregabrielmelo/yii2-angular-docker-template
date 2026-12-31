@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-namespace app\core\enums;
+namespace app\domain\users\enums;
+
+use app\core\enums\Values;
 
 /**
  * Every resource whose access is checked: the `<resource>` part of each Permission. An

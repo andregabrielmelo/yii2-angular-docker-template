@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace tests\Unit;
 
-use app\core\enums\Permission;
-use app\core\enums\Resource;
+use app\domain\users\enums\Permission;
+use app\domain\users\enums\Resource;
 use tests\Support\TestCase;
 
 /**

@@ -12,7 +12,7 @@ docker compose exec api composer cs:fix         # fix code style (PHP-CS-Fixer, 
 docker compose exec api composer rector:fix     # apply Rector's changes
 docker compose exec api ./yii migrate           # apply migrations (also done when the container starts)
 docker compose exec api ./yii migrate/create 'app\migrations\CreatePostTable'   # a table with the core columns
-docker compose exec api ./yii gii/model --tableName=post --modelClass=Post --ns='app\core\models'
+docker compose exec api ./yii gii/model --tableName=post --modelClass=Post --ns='app\domain\posts\models' --queryNs='app\domain\posts\queries'
 docker compose exec api ./yii rbac/sync         # write the Role and Permission enums to the RBAC tables
 ```
 
@@ -23,7 +23,8 @@ docker compose exec api ./yii rbac/sync         # write the Role and Permission 
 | `config/` | `common.php` (shared by both applications: db, mailer, log, i18n, auth), `web.php` (the API, with the APCu cache ([ADR 016](../docs/adr/016-apcu-cache.md))), `console.php` (`./yii`, with an `ArrayCache`), `test.php` (the tests), `routes.php` (every route), `params.php`; Gii's settings are in `common.php`, in development only |
 | `controllers/` | The API's own controllers (`site`) |
 | `modules/v1/` | The endpoints: `Module.php` lists the controllers, and each feature has a folder (`auth/`, `users/`) with `controllers/`, `requests/` input models and `searches/` ([ADR 009](../docs/adr/009-versioned-urls.md)) |
-| `core/` | Everything that isn't web code (below): the framework layer, and the models, enums and services the API and the console share ([ADR 005](../docs/adr/005-backend-layout.md)) |
+| `core/` | The framework layer (below): what extends Yii, with no knowledge of any feature ([ADR 005](../docs/adr/005-backend-layout.md)) |
+| `domain/` | The features' code, a folder per feature split by kind: `models/`, `queries/`, `services/`, `enums/`, `exceptions/` (below) ([ADR 005](../docs/adr/005-backend-layout.md)) |
 | `commands/` | The console's controllers (`rbac`) |
 | `migrations/` | Namespaced migrations (`app\migrations\M<yymmddhhmmss><Name>`); `templates/` holds what `./yii migrate/create` writes |
 | `mail/` | Email views |
@@ -34,29 +35,40 @@ docker compose exec api ./yii rbac/sync         # write the Role and Permission 
 | `stubs/` | For PHPStan only: `Application.php`, the type of `Yii::$app` with the app's components |
 | `docker/` | The PHP image (`Dockerfile`: targets `dev`, and `prod` for production), PHP and FPM settings, the dev entrypoint, the production `migrate.sh`, the dev nginx config |
 
-One application, two entry points: `web/index.php` merges `config/common.php` with `config/web.php`, and `yii` merges it with `config/console.php` ([ADR 005](../docs/adr/005-backend-layout.md)). Everything is in the `app\` namespace, autoloaded through Composer's PSR-4 map (`tests\` in development); `@app` is the backend folder. Code the console runs (`core/`) never uses web-only classes such as `Yii::$app->request`.
+One application, two entry points: `web/index.php` merges `config/common.php` with `config/web.php`, and `yii` merges it with `config/console.php` ([ADR 005](../docs/adr/005-backend-layout.md)). Everything is in the `app\` namespace, autoloaded through Composer's PSR-4 map (`tests\` in development); `@app` is the backend folder. Dependencies go one way: `modules/` and `commands/` use `domain/`, which uses `core/` (PHPStan's `disallowedNamespaces` checks it). Code the console runs (`core/`, `domain/`) never uses web-only classes such as `Yii::$app->request`.
 
 ## The core layer (`core`)
 
-The framework layer every feature builds on, and the features' models, enums and services. Nothing in it reaches for `request`, `response` or the signed-in `user`.
+The framework layer every feature builds on. It names no class of `domain/` or `modules/`, and nothing in it reaches for `request`, `response` or the signed-in `user`.
 
 | Folder | What it gives you |
 | --- | --- |
-| `models/`, `enums/`, `services/` | ActiveRecord models (`User`, which mirrors its table: `password_hash` and no password, read-only `roles` and `permissions` from the RBAC assignments, and `UserActiveQuery` with `byEmail()` and `active()`; `AuditLog`: the `audit_log` rows `AuditLogBehavior` writes), backed enums (`Role`, `Permission`, `UserStatus`; the `Values` trait gives each a `values()` list), services behind interfaces bound in `config/common.php` (`UserServiceInterface`, implemented by `UserService`: registration, sign-in, password reset, the access token, and creating and updating users with their password and roles) |
+| `models/`, `enums/` | `AuditLog` (the `audit_log` rows `AuditLogBehavior` writes), and the `Values` trait, which gives a backed enum a `values()` list |
 | `auth/` | `Jwt` (the `jwt` component: signs and verifies access tokens), `JwtHttpBearerAuth` (the bearer-token filter every `Controller` uses), `OpaqueToken` (random tokens, stored hashed), `SystemClock` |
 | `rest/` | `Controller`: JSON (or XML on request), bearer-token auth except for `$noAuthActions`, Yii's `RateLimiter` for signed-in users, `validate($model, $data)`, Yii's `Serializer` (lists as `{items, _links, _meta}`), and a model returned with errors as a 422. `ActiveController`: Yii's index/view/create/update/delete/options actions for one model, with `<resource>:read`/`:write` permissions (Yii's `AccessControl`; `checkAccess()` for rules about one record), pagination (`page`, `limit` ≤ 100), `sort=-name,id`, and a search model |
 | `base/` | `SearchModel`: `q` (a text search ignoring case, over `searchColumns()`), the comma lists `fields`/`expand` checked against the model (the requested columns, and the key, are selected; expanded relations eager-loaded), filters in a subclass's `search()` |
 | `db/` | `ActiveRecord`: the same behaviors for every model (below); `find()` and `delete()` are Yii's. `Migration`: `timestampColumns()`, `blameColumns()`, `versionColumns()`, `positionColumn()`, `addPositionConstraint()` |
 | `behaviors/` | Each works on its own, on any Yii ActiveRecord, and knows no other behavior: `AuditLogBehavior` (writes `AuditLog` rows), `BooleanTypecastBehavior`, `CloneableBehavior` (copy a record and what it owns), `PositionBehavior` (a 1..n order per group), `RequestLoggerBehavior` (one log line per request, and the `X-Request-ID` header; attached to the `response` component in `config/web.php`) |
-| `exceptions/` | `ErrorCode` (the int codes a client tells apart: `EmailNotConfirmed = 1`, `ValidationFailed = 2`), `ValidationException` (422), `EmailNotConfirmedException` (403). Everything else throws Yii's HTTP exceptions ([ADR 011](../docs/adr/011-yii-error-format.md)) |
+| `exceptions/` | `ErrorCode` (the int codes a client tells apart: `EmailNotConfirmed = 1`, `ValidationFailed = 2`), `ValidationException` (422). Everything else throws Yii's HTTP exceptions ([ADR 011](../docs/adr/011-yii-error-format.md)) |
 | `web/` | `ErrorHandler`: Yii's error shape plus a 422's `errors`, and a `StaleObjectException` as a 409 |
 | `components/`, `log/` | `RequestId` (`X-Request-ID`), `FileTarget` (a file under `runtime/logs/`, optionally one a day) |
 | `helpers/` | `ActiveRecordHelper` (the names in a model's `fields()` and `extraFields()`), `CorsHelper` (the origins in `CORS_ALLOWED_ORIGINS`, empty by default), `DateHelper` (a stored timestamp as ISO 8601 in the app's time zone, and the current time as timestamptz columns take it) |
 | `messages/` | pt-BR translations of the `app` and `app/error` categories (English is the source) |
 
+## The features (`domain`)
+
+A folder per feature, `domain/<feature>/`, with only the kinds it needs, the namespace following the folder (`app\domain\users\models\User`). One feature ships with the template, `users`:
+
+| Folder | What it holds |
+| --- | --- |
+| `users/models/`, `users/queries/` | `User`, which mirrors its table: `password_hash` and no password, read-only `roles` and `permissions` from the RBAC assignments; `UserActiveQuery`, with `byEmail()` and `active()` |
+| `users/enums/` | `Role`, `Permission`, `Resource` (the `<resource>` part of each permission) and `UserStatus` |
+| `users/services/` | `UserServiceInterface`, bound in `config/common.php` and implemented by `UserService`: registration, sign-in, password reset, the access token, and creating and updating users with their password and roles |
+| `users/exceptions/` | `EmailNotConfirmedException` (a 403 with its own `ErrorCode`) |
+
 ### Models
 
-Generate a model with Gii, `./yii gii/model --tableName=project --modelClass=Project --ns='app\core\models'` (or the Model Generator at <http://localhost:8080/gii>). Its template, `tools/gii/model/model.php`, writes a final class on `app\core\db\ActiveRecord` with `fields()` (timestamps through `DateHelper`, secret-looking columns left out) and `optimisticLock()` with a default-0 `version` rule when the table has a `version` column. The template also writes a `behaviors()` that unsets what the table has no columns for. Keep only the rules for what a client may set, and the fields clients need ([the feature guide](../docs/adding-a-feature.md), step 2).
+Generate a model with Gii, `./yii gii/model --tableName=project --modelClass=Project --ns='app\domain\projects\models' --queryNs='app\domain\projects\queries'` (or the Model Generator at <http://localhost:8080/gii>). Its template, `tools/gii/model/model.php`, writes a final class on `app\core\db\ActiveRecord` with `fields()` (timestamps through `DateHelper`, secret-looking columns left out) and `optimisticLock()` with a default-0 `version` rule when the table has a `version` column. The template also writes a `behaviors()` that unsets what the table has no columns for. Keep only the rules for what a client may set, and the fields clients need ([the feature guide](../docs/adding-a-feature.md), step 2).
 
 `ActiveRecord::behaviors()` returns the same list for every model, for the columns the migration template gives every table (`Migration`'s column sets):
 
@@ -128,7 +140,7 @@ Requests carry an access token, `Authorization: Bearer <jwt>`: HS256 with `JWT_S
 
 There is no logout endpoint: a client signs out by forgetting its token.
 
-Users have one or more roles (`app\core\enums\Role`: `admin`, `user`), each a set of permissions (`Permission`: `users:read`, `users:write`); a user has the permissions of all their roles. `GET /api/v1/users/me` returns the profile with `roles` and `permissions`; `PATCH /api/v1/users/me` changes the name. `/api/v1/users` is the admin (users:read, users:write): list with `q`, `status`, `role` (users who have it), `?expand=roles,permissions`; create and update take `name`, `email`, `password`, `status`, `roles` (the whole list).
+Users have one or more roles (`app\domain\users\enums\Role`: `admin`, `user`), each a set of permissions (`Permission`: `users:read`, `users:write`); a user has the permissions of all their roles. `GET /api/v1/users/me` returns the profile with `roles` and `permissions`; `PATCH /api/v1/users/me` changes the name. `/api/v1/users` is the admin (users:read, users:write): list with `q`, `status`, `role` (users who have it), `?expand=roles,permissions`; create and update take `name`, `email`, `password`, `status`, `roles` (the whole list).
 
 ### API description
 

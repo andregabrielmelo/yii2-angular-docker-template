@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace app\core\services;
+namespace app\domain\users\services;
 
 use app\core\auth\Jwt;
 use app\core\auth\OpaqueToken;
-use app\core\enums\Role;
-use app\core\enums\UserStatus;
-use app\core\exceptions\EmailNotConfirmedException;
 use app\core\exceptions\ValidationException;
-use app\core\models\User;
+use app\domain\users\enums\Role;
+use app\domain\users\enums\UserStatus;
+use app\domain\users\exceptions\EmailNotConfirmedException;
+use app\domain\users\models\User;
 use DateMalformedStringException;
 use DateTimeImmutable;
 use LogicException;

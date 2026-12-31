@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace app\modules\v1\users\searches;
 
 use app\core\base\SearchModel;
-use app\core\enums\Role;
-use app\core\enums\UserStatus;
-use app\core\models\User;
+use app\domain\users\enums\Role;
+use app\domain\users\enums\UserStatus;
+use app\domain\users\models\User;
 use Override;
 use yii\data\ActiveDataProvider;
 use yii\db\ActiveQuery;

@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 
-namespace app\core\models;
+namespace app\domain\users\models;
 
 use app\core\db\ActiveRecord;
-use app\core\enums\Role;
-use app\core\enums\UserStatus;
 use app\core\helpers\DateHelper;
+use app\domain\users\enums\Role;
+use app\domain\users\enums\UserStatus;
+use app\domain\users\queries\UserActiveQuery;
 use Lcobucci\JWT\Token\RegisteredClaims;
 use Lcobucci\JWT\UnencryptedToken;
 use Override;

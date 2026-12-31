@@ -15,7 +15,7 @@ Each record is one decision that holds today: the situation, what was decided, a
 
 | # | Decision |
 | --- | --- |
-| [005](005-backend-layout.md) | One Yii application: `core/` and `modules/v1/` |
+| [005](005-backend-layout.md) | One Yii application: `core/`, `domain/<feature>/`, `modules/v1/` |
 | [006](006-services-behind-interfaces.md) | Services are plain classes behind an interface, built by the container |
 | [007](007-php-conventions.md) | PHP 8.5, strict types, enums, conventions enforced by tools |
 | [008](008-phpunit.md) | PHPUnit, with an in-process HTTP client |
