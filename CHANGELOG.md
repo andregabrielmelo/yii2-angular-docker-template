@@ -2,6 +2,10 @@
 
 Releases follow [Semantic Versioning](https://semver.org/); each is a `release/<version>` (or, for a fix, `hotfix/<version>`) branch merged into `main` and tagged `v<version>`.
 
+## Unreleased
+
+- **More backend quality checks in `composer check`** ([ADR 007](docs/adr/007-php-conventions.md)), so CI runs them too. PHP Mess Detector 3 (`composer phpmd`, rules in `backend/phpmd.xml`) reports complexity, size, naming, unused code and design problems. PHPStan adds phpstan-phpunit and phpstan-deprecation-rules. `composer deps` runs composer-require-checker and composer-unused, and `composer normalize:check` keeps `composer.json` normalized. The code they flagged is fixed: three complex methods split, `#[Override]` on interface methods, no empty `catch`. `composer.json` now requires `ext-ctype`, `ext-filter` and `ext-mbstring`, which the code calls, and the dev image adds `bcmath` for composer-require-checker. Rebuild `api` (`docker compose build api`) before `composer install`.
+
 ## 0.4.0 (2026-12-31)
 
 - **Automatic deploys over SSH** (`deploy/README.md`). On `main`, `images.yml` pushes the tested images as `:latest` as well as `:<sha>`, and a `Deploy` job, skipped until the `DEPLOY_HOST` variable is set, runs `deploy/server/deploy.sh` on the server as an SSH key's forced command. The script pulls and starts `latest` (or `./deploy.sh <sha>` to roll back), refuses a release whose `compose.prod.yaml` differs from the server's, and starts the previous images again if a deploy fails. `deploy/nginx/example.conf` is a host nginx site for TLS in front of `web`.

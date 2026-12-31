@@ -6,17 +6,22 @@ Status: Accepted (2026-12-26)
 
 Yii 2 code often relies on loose typing and on constant maps for enumerations. Style habits drift apart. Common mistakes, like passing request arrays to `findOne()` or calling `unserialize()` or `rand()`, are otherwise caught only in review.
 
+The first set of tools was PHP-CS-Fixer, PHPStan and Rector. PHP Mess Detector, two PHPStan extensions and three Composer checks joined them later, chosen from [jakzal/phpqa's list](https://github.com/jakzal/phpqa#available-tools). Tools that repeat a check we already have were left out: deptrac and phparkitect (PHPStan's `disallowedNamespaces` checks the layers), Psalm and Phan (PHPStan), PHP_CodeSniffer (PHP-CS-Fixer), phpcpd (abandoned). So were mutation testing (Infection: slow, and most suites need the database) and the reports that gate nothing (phpmetrics, phpinsights, churn).
+
 ## Decision
 
 - PHP 8.5 (Yii 2.0.55 predates 8.6). Every file has `declare(strict_types=1)`, typed properties and returns, and `final` classes unless meant to be extended. Closed sets (roles, permissions, statuses, error codes) are native `enum`s.
 - The rules are in [`docs/php-conventions.md`](../php-conventions.md), drawn from PHP: The Right Way, the Yii 2.0 guide and Php Inspections (EA Extended). `composer check` enforces every one a tool can check:
   - PHP-CS-Fixer (PER-CS plus a few rules, two of them our own in `backend/tools/CodeStyle/`);
-  - PHPStan level 8 with strict-rules and disallowed-calls;
-  - Rector.
+  - PHPStan level 8 with strict-rules, disallowed-calls, phpstan-phpunit (PHPUnit's assertions and mocks) and phpstan-deprecation-rules (calls to anything `@deprecated`, before an update removes it);
+  - PHP Mess Detector (`phpmd.xml`): complexity, size, naming, unused code and design, minus the rules that fight how Yii is written;
+  - Rector;
+  - for `composer.json`: ergebnis/composer-normalize (one order and format), composer-require-checker (every symbol the app uses comes from a package or extension it requires) and composer-unused (every package it requires is used).
 
 ## Consequences
 
 - `composer cs:fix` writes imports and formatting, so nobody has to remember them.
 - `Yii::$app` is typed by `stubs/Application.php`. A new component gets a `@property-read` line there.
-- A banned call that is genuinely needed gets `@phpstan-ignore <identifier> (reason)` on its line. Never lower the level or add a baseline.
+- A banned call that is genuinely needed gets `@phpstan-ignore <identifier> (reason)` on its line. A PHPMD finding that is by design gets `@SuppressWarnings("PHPMD.<Rule>")` in the doc comment, with the reason. Never lower the level, add a baseline, or turn a rule off to get green; a rule that fights Yii itself is excluded in `phpmd.xml` with the reason.
+- The dev image has `bcmath`, which composer-require-checker needs. A file outside Composer's autoload that the app runs (`config/`, `web/index.php`, `yii`) is listed in `composer-require-checker.json` and `composer-unused.php`, so its packages count.
 - New PHP versions wait for Yii's support, so Dependabot doesn't propose PHP 8.6 yet.

@@ -66,7 +66,7 @@ When two designs both work, choose the simpler one and say which principle decid
 ## 7. Style
 
 - LF line endings everywhere; four-space indents in PHP, two elsewhere.
-- PHP: PER-CS (PHP-CS-Fixer), PHPStan level 8 with strict rules and disallowed calls, Rector. TypeScript: Prettier, ESLint strictTypeChecked.
+- PHP: PER-CS (PHP-CS-Fixer), PHPStan level 8 with strict rules, disallowed calls, PHPUnit and deprecation rules, PHP Mess Detector (`phpmd.xml`), Rector, and the Composer checks (normalize, require-checker, unused). TypeScript: Prettier, ESLint strictTypeChecked.
 - PHP style is what `composer cs:fix` writes (imported classes, plain `is_string()`, `"$name"` without braces); PHPStan rejects unsafe calls (`unserialize`, `rand`, `md5`...). Don't hand-format against them.
 - Comments say why, not what. Doc comments on classes say what they're for.
 
@@ -79,7 +79,7 @@ Gitflow and Conventional Commits, as [`CLAUDE.md`](CLAUDE.md#git-workflow) descr
 Run what applies, and report the real results; never claim a check passed without running it.
 
 ```bash
-docker compose exec api composer check          # validate, style, PHPStan, Rector
+docker compose exec api composer check          # validate, normalize, style, PHPStan, PHPMD, Rector, deps
 docker compose exec api composer test
 docker compose exec frontend npm run format:check
 docker compose exec frontend npm run lint
@@ -96,7 +96,7 @@ How AI assistants work here, on top of the rules above ([ADR 019](docs/adr/019-r
 
 - Follow this repository over your defaults: copy the `users` feature and `backend/core`, not code from memory.
 - Check the official docs in [`docs/references.md`](docs/references.md) (the Yii 2 guide and API, the PHP manual, Angular, Spartan...), not memory, and check that a method, option or package exists in the installed version (`backend/vendor`, `frontend/node_modules`) before using it. Add a dependency only when the user agrees or an ADR calls for it.
-- Fix the code, not the checks: never lower PHPStan, add a baseline or `ignoreErrors`, disable a fixer, Rector or ESLint rule, or skip a test to get green. An inline ignore needs its identifier and a reason, and goes in your summary.
+- Fix the code, not the checks: never lower PHPStan, add a baseline or `ignoreErrors`, disable a fixer, PHPMD, Rector or ESLint rule, whitelist a symbol for composer-require-checker, or skip a test to get green. An inline ignore (`@phpstan-ignore`, `@SuppressWarnings("PHPMD.<Rule>")`) needs its identifier and a reason, and goes in your summary.
 - Regenerate generated files (lock files); never edit them.
 - Stay in scope: no drive-by refactors, reformatting or upgrades. If the task or an ADR is unclear, ask or state your assumption.
 - Ask before anything hard to undo (`down --volumes`, dropping data, force-pushing). Commit, push or open a PR only when asked.
