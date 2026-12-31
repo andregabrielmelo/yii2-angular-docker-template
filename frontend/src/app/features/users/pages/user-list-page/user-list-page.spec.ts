@@ -9,7 +9,7 @@ import { SearchDelayMs } from '../../../../shared/components/data-table/data-tab
 import type { UserPage, UserRow } from '../../types/users-model';
 import { CurrentUserService } from '../../../../core/services/current-user-service';
 import { Permission } from '../../../../core/enums/permissions';
-import { button, dialog, menuItemNames } from '../../../../shared/testing/overlay';
+import { button, dialog, menuItemNames, rowAction } from '../../../../shared/testing/overlay';
 import { clearToasts, toastTitles } from '../../../../shared/testing/toasts';
 
 const PAGE_SIZE = 10;
@@ -100,7 +100,7 @@ describe('UserListPage', () => {
     expect(element.querySelector('table[aria-label="Users"]')?.textContent).toContain(
       'Ada Lovelace 1',
     );
-    expect(element.querySelector('button[aria-label^="Delete"]')).toBeNull();
+    expect(element.querySelector('button[aria-label^="Actions for"]')).toBeNull();
     expect(element.textContent).toContain('Page 1 of 1');
     expect(button(element, 'Next')!.disabled).toBe(true);
   });
@@ -168,7 +168,7 @@ describe('UserListPage', () => {
       Permission.UsersWrite,
     ]);
 
-    button(element, 'Delete Ada Lovelace 1')!.click();
+    (await rowAction(element, 'Ada Lovelace 1', 'Delete'))!.click();
     await fixture.whenStable();
     httpMock.expectNone('api/users/17');
     button(dialog('Delete Ada Lovelace 1?')!, 'Delete')!.click();
@@ -183,13 +183,13 @@ describe('UserListPage', () => {
     expect(toastTitles()).toEqual(['Deleted Ada Lovelace 1']);
   });
 
-  it('offers no delete button on your own account', async () => {
+  it('offers no actions on your own account', async () => {
     const { element } = await setup([Permission.UsersRead, Permission.UsersWrite], {
       items: [aUser(ME, 'Me Myself'), aUser(2, 'Grace Hopper')],
     });
 
-    expect(button(element, 'Delete Me Myself')).toBeUndefined();
-    expect(button(element, 'Delete Grace Hopper')).toBeDefined();
+    expect(button(element, 'Actions for Me Myself')).toBeUndefined();
+    expect(button(element, 'Actions for Grace Hopper')).toBeDefined();
   });
 
   it('explains a 403 from the API', async () => {
@@ -198,7 +198,7 @@ describe('UserListPage', () => {
       Permission.UsersWrite,
     ]);
 
-    button(element, 'Delete Ada Lovelace 1')!.click();
+    (await rowAction(element, 'Ada Lovelace 1', 'Delete'))!.click();
     await fixture.whenStable();
     button(dialog('Delete Ada Lovelace 1?')!, 'Delete')!.click();
     httpMock

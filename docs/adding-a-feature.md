@@ -424,6 +424,8 @@ The frontend's request and response types are written by hand ([ADR 009](adr/009
 ```ts
 // Shapes of the API's /api/projects endpoints: app\core\models\Project's fields() and rules().
 
+import type { Page } from '../../../shared/types/page';
+
 export interface Project {
   id: number;
   name: string;
@@ -438,10 +440,7 @@ export interface Project {
 }
 
 /** A page of projects: GET /api/projects. */
-export interface ProjectPage {
-  items: Project[];
-  _meta: { totalCount: number; pageCount: number; currentPage: number; perPage: number };
-}
+export type ProjectPage = Page<Project>;
 
 /** POST /api/projects and PATCH /api/projects/{id}; send `version` on PATCH. */
 export interface ProjectRequest {
@@ -571,11 +570,12 @@ import {
 import type { HttpErrorResponse } from '@angular/common/http';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucidePencil, lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
+import { lucideEllipsis, lucidePencil, lucidePlus, lucideTrash2 } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
 import type { HlmAlertDialog } from '@spartan-ng/helm/alert-dialog';
 import { HlmAlertDialogImports } from '@spartan-ng/helm/alert-dialog';
 import { HlmButton } from '@spartan-ng/helm/button';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { createColumnHelper, injectTable } from '@tanstack/angular-table';
 import { Permission } from '../../../../core/enums/permissions';
 import { CurrentUserService } from '../../../../core/services/current-user-service';
@@ -608,8 +608,15 @@ const SortFieldsByColumn: SortFields = { name: 'name', archived: 'archived' };
  */
 @Component({
   selector: 'app-project-list-page',
-  imports: [NgIcon, HlmAlertDialogImports, HlmButton, DataTable, ProjectFormDialog],
-  providers: [provideIcons({ lucidePencil, lucidePlus, lucideTrash2 })],
+  imports: [
+    NgIcon,
+    HlmAlertDialogImports,
+    HlmButton,
+    HlmDropdownMenuImports,
+    DataTable,
+    ProjectFormDialog,
+  ],
+  providers: [provideIcons({ lucideEllipsis, lucidePencil, lucidePlus, lucideTrash2 })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './project-list-page.html',
 })
@@ -774,30 +781,38 @@ export class ProjectListPage {
 </ng-template>
 
 <ng-template #actionsCell let-context>
-  <div class="flex justify-end gap-1">
+  <div class="flex justify-end">
     <button
       hlmBtn
       variant="ghost"
-      size="sm"
+      size="icon-sm"
       type="button"
-      [attr.aria-label]="'Edit ' + context.row.original.name"
-      (click)="edit(context.row.original)"
+      align="end"
+      [attr.aria-label]="'Actions for ' + context.row.original.name"
+      [hlmDropdownMenuTrigger]="rowMenu"
+      [hlmDropdownMenuTriggerData]="{ $implicit: context.row.original }"
     >
+      <ng-icon name="lucideEllipsis" aria-hidden="true" />
+    </button>
+  </div>
+</ng-template>
+
+<ng-template #rowMenu let-row>
+  <hlm-dropdown-menu class="w-40">
+    <button hlmDropdownMenuItem type="button" (triggered)="edit(row)">
       <ng-icon name="lucidePencil" aria-hidden="true" />
       Edit
     </button>
     <button
-      hlmBtn
-      variant="ghost"
-      size="sm"
+      hlmDropdownMenuItem
+      variant="destructive"
       type="button"
-      [attr.aria-label]="'Delete ' + context.row.original.name"
-      (click)="confirmDelete(context.row.original)"
+      (triggered)="confirmDelete(row)"
     >
       <ng-icon name="lucideTrash2" aria-hidden="true" />
       Delete
     </button>
-  </div>
+  </hlm-dropdown-menu>
 </ng-template>
 
 <hlm-alert-dialog #deleteDialog="hlmAlertDialog">
@@ -1096,10 +1111,11 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { ProjectListPage } from './project-list-page';
-import type { Project, ProjectPage } from '../../types/projects-model';
+import type { Project } from '../../types/projects-model';
 import { CurrentUserService } from '../../../../core/services/current-user-service';
 import { Permission } from '../../../../core/enums/permissions';
-import { button, dialog } from '../../../../shared/testing/overlay';
+import { button, dialog, rowAction } from '../../../../shared/testing/overlay';
+import { aPage } from '../../../../shared/testing/page';
 import { clearToasts, toastTitles } from '../../../../shared/testing/toasts';
 
 const LIST_URL = 'api/projects?page=1&limit=10';
@@ -1115,13 +1131,6 @@ function aProject(id: number, name: string, version = 0): Project {
     updated_at: '2026-12-14T10:00:00+00:00',
     created_by: 1,
     updated_by: 1,
-  };
-}
-
-function aPage(items: Project[]): ProjectPage {
-  return {
-    items,
-    _meta: { totalCount: items.length, pageCount: 1, currentPage: 1, perPage: 10 },
   };
 }
 
@@ -1177,7 +1186,7 @@ describe('ProjectListPage', () => {
 
     expect(element.querySelector('table[aria-label="Projects"]')?.textContent).toContain('Garden');
     expect(button(element, 'New project')).toBeUndefined();
-    expect(button(element, 'Edit Garden')).toBeUndefined();
+    expect(button(element, 'Actions for Garden')).toBeUndefined();
   });
 
   it('creates a project in the dialog, then reloads the list', async () => {
@@ -1209,7 +1218,7 @@ describe('ProjectListPage', () => {
       [aProject(7, 'Garden', 4)],
     );
 
-    button(element, 'Edit Garden')!.click();
+    (await rowAction(element, 'Garden', 'Edit'))!.click();
     await fixture.whenStable();
     fill('project-name', 'Kitchen garden');
     button(dialog('Edit project')!, 'Save')!.click();
@@ -1238,7 +1247,7 @@ describe('ProjectListPage', () => {
       Permission.ProjectsWrite,
     ]);
 
-    button(element, 'Edit Garden')!.click();
+    (await rowAction(element, 'Garden', 'Edit'))!.click();
     await fixture.whenStable();
     document.querySelector<HTMLButtonElement>('#project-archived')!.click();
     button(dialog('Edit project')!, 'Save')!.click();
@@ -1252,7 +1261,7 @@ describe('ProjectListPage', () => {
       Permission.ProjectsWrite,
     ]);
 
-    button(element, 'Edit Garden')!.click();
+    (await rowAction(element, 'Garden', 'Edit'))!.click();
     await fixture.whenStable();
     button(dialog('Edit project')!, 'Save')!.click();
     httpMock
@@ -1274,7 +1283,7 @@ describe('ProjectListPage', () => {
       Permission.ProjectsWrite,
     ]);
 
-    button(element, 'Delete Garden')!.click();
+    (await rowAction(element, 'Garden', 'Delete'))!.click();
     await fixture.whenStable();
     button(dialog('Delete Garden?')!, 'Delete')!.click();
     httpMock.expectOne('api/projects/7').flush(null, { status: 204, statusText: 'No Content' });

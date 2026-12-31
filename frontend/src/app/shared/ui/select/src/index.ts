@@ -31,6 +31,7 @@ export * from './lib/hlm-select-value';
 export * from './lib/hlm-select-value-template';
 export * from './lib/hlm-select-values';
 export * from './lib/hlm-select-values-content';
+export * from './lib/select-labels';
 
 export const HlmSelectImports = [
   HlmSelect,

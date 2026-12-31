@@ -1,3 +1,5 @@
+import { settle } from './settle';
+
 /**
  * Spartan's dialogs, menus and toasts render in the CDK overlay, outside the fixture, so specs
  * find them in `document`, by role and accessible name.
@@ -36,4 +38,22 @@ export function button(root: ParentNode, name: string): HTMLButtonElement | unde
   return [...root.querySelectorAll<HTMLButtonElement>('button')].find(
     (element) => (element.getAttribute('aria-label') ?? element.textContent.trim()) === name,
   );
+}
+
+/**
+ * Opens a list row's actions menu (the button labelled `Actions for <row>` in `root`) and gives
+ * its item with this text; undefined when the row has no menu or the menu lacks the item.
+ */
+export async function rowAction(
+  root: ParentNode,
+  row: string,
+  action: string,
+): Promise<HTMLElement | undefined> {
+  const trigger = button(root, `Actions for ${row}`);
+  if (trigger === undefined) {
+    return undefined;
+  }
+  trigger.click();
+  await settle();
+  return menuItem(action);
 }
