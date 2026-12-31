@@ -1,5 +1,5 @@
 // The API's user, as app\core\models\User::fields() returns it. Written by hand: keep it in step
-// with the backend (ADR 009).
+// with the backend (ADR 010).
 
 export type UserStatus = 'inactive' | 'active' | 'disabled';
 

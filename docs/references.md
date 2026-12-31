@@ -13,7 +13,7 @@ What the template is built on, the version it pins, and where the official docum
 | lcobucci/jwt | 5 | [Documentation](https://lcobucci-jwt.readthedocs.io/en/stable/) |
 | vlucas/phpdotenv | 5 | [README](https://github.com/vlucas/phpdotenv) |
 | Composer | 2 | [Documentation](https://getcomposer.org/doc/) |
-| PHPUnit | 13 | [Documentation](https://docs.phpunit.de/en/13.5/) ([ADR 018](adr/018-phpunit.md)) |
+| PHPUnit | 13 | [Documentation](https://docs.phpunit.de/en/13.5/) ([ADR 008](adr/008-phpunit.md)) |
 | PHPStan | 2 (level 8, strict rules) | [Documentation](https://phpstan.org/user-guide/getting-started), [PHPDoc types](https://phpstan.org/writing-php-code/phpdoc-types), [error identifiers](https://phpstan.org/error-identifiers) |
 | PHP-CS-Fixer | 3 | [Documentation](https://cs.symfony.com/), [rules](https://cs.symfony.com/doc/rules/index.html) |
 | Rector | 2 | [Documentation](https://getrector.com/documentation) |

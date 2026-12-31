@@ -1,6 +1,6 @@
 # PHP and Yii 2 conventions
 
-How the backend's PHP is written, on top of the rules in [`AGENTS.md`](../AGENTS.md) (strict types, `final`, enums, `Yii::$app->db`, exceptions, `Yii::t`). The sources are [PHP: The Right Way](https://phptherightway.com/), the [Yii 2.0 guide](https://www.yiiframework.com/doc/guide/2.0/en) and its [API reference](https://www.yiiframework.com/doc/api/2.0), the [PHP manual](https://www.php.net/manual/en/), [PER Coding Style](https://www.php-fig.org/per/coding-style/) and [Php Inspections (EA Extended)](https://github.com/kalessil/phpinspectionsea/tree/master/docs); [Stack and references](references.md) lists the rest of the stack's docs. [ADR 005](adr/005-php-strict-types-enums-and-conventions.md) records why.
+How the backend's PHP is written, on top of the rules in [`AGENTS.md`](../AGENTS.md) (strict types, `final`, enums, `Yii::$app->db`, exceptions, `Yii::t`). The sources are [PHP: The Right Way](https://phptherightway.com/), the [Yii 2.0 guide](https://www.yiiframework.com/doc/guide/2.0/en) and its [API reference](https://www.yiiframework.com/doc/api/2.0), the [PHP manual](https://www.php.net/manual/en/), [PER Coding Style](https://www.php-fig.org/per/coding-style/) and [Php Inspections (EA Extended)](https://github.com/kalessil/phpinspectionsea/tree/master/docs); [Stack and references](references.md) lists the rest of the stack's docs. [ADR 007](adr/007-php-conventions.md) records why.
 
 **(tool)** marks a rule that `composer check` enforces: PHP-CS-Fixer fixes it (`composer cs:fix`) or PHPStan reports it. The other rules are up to the author and the review.
 
@@ -81,7 +81,7 @@ Never write `"${name}"` (deprecated since PHP 8.2). `App/no_unneeded_string_brac
 
 ### Dependencies
 
-- **B27.** A service is a plain `final readonly` class, not a `Component`, and implements a `<Name>ServiceInterface`. It gets every component and setting it needs through its constructor, never from `Yii::$app->...` or `Yii::$container->get()` halfway through a method. Hidden dependencies are hard to test ([ADR 003](adr/003-services-behind-interfaces.md)).
+- **B27.** A service is a plain `final readonly` class, not a `Component`, and implements a `<Name>ServiceInterface`. It gets every component and setting it needs through its constructor, never from `Yii::$app->...` or `Yii::$container->get()` halfway through a method. Hidden dependencies are hard to test ([ADR 006](adr/006-services-behind-interfaces.md)).
 
 ## C. Yii 2
 
@@ -111,7 +111,7 @@ Never write `"${name}"` (deprecated since PHP 8.2). `App/no_unneeded_string_brac
 ### Components and logging
 
 - **C12.** Log with a category: `Yii::info($message, __METHOD__)`. Never log request data or secrets ([`AGENTS.md`](../AGENTS.md#5-security)).
-- **C13.** Bind each service's interface once, in `container.singletons` in `config/common.php`, with a factory closure that passes the constructor its components (`Yii::$app->jwt`) and its `env()` settings (read when the file loads, outside the closure). `UserServiceInterface` is the example. Inject the interface; don't `new` a service inside an action ([ADR 003](adr/003-services-behind-interfaces.md)).
+- **C13.** Bind each service's interface once, in `container.singletons` in `config/common.php`, with a factory closure that passes the constructor its components (`Yii::$app->jwt`) and its `env()` settings (read when the file loads, outside the closure). `UserServiceInterface` is the example. Inject the interface; don't `new` a service inside an action ([ADR 006](adr/006-services-behind-interfaces.md)).
 - **C14.** Use Yii's helpers instead of writing your own: `ArrayHelper`, `Json` and `Html::encode`. `Json::encode()` and `Json::decode()` throw on bad input, where `json_encode()` and `json_decode()` without flags fail silently.
 
 ### From the Yii 2.0 Cookbook
@@ -124,8 +124,8 @@ The [cookbook](https://github.com/samdark/yii2-cookbook/tree/master/book)'s prac
 - **C18.** Actions return a model, a data provider or an array, and the response formatter writes the JSON. Never `echo` or `json_encode()` a body yourself, nor change `Yii::$app->response->format` [response-formats].
 - **C19.** When an internal failure must reach the client, log its detail with `Yii::error($detail, __METHOD__)` and throw an HTTP exception with a message that's safe to show; never put the internal message (SQL, a path, a library's text) in it [logging-problems-and-solutions].
 - **C20.** Scheduled and long work is a console command (`commands/`) run by a scheduler or a worker, never a URL called by cron [performance-cron].
-- **C21.** The language comes from `Accept-Language`, matched against `params['languages']` by `ContentNegotiator` (which calls `Request::getPreferredLanguage()`) in `app\core\rest\Controller`. Don't set `Yii::$app->language` anywhere else ([ADR 014](adr/014-english-and-pt-br.md)) [i18n-selecting-application-language].
-- **C22.** Keep the app stateless: no session (`enableSession` is off), and no files of its own beyond the logs. Anything several containers must share goes to a shared service (the database, or Redis for the cache: [ADR 019](adr/019-apcu-cache.md)) [scaling].
+- **C21.** The language comes from `Accept-Language`, matched against `params['languages']` by `ContentNegotiator` (which calls `Request::getPreferredLanguage()`) in `app\core\rest\Controller`. Don't set `Yii::$app->language` anywhere else ([ADR 012](adr/012-english-and-pt-br.md)) [i18n-selecting-application-language].
+- **C22.** Keep the app stateless: no session (`enableSession` is off), and no files of its own beyond the logs. Anything several containers must share goes to a shared service (the database, or Redis for the cache: [ADR 016](adr/016-apcu-cache.md)) [scaling].
 - **C23.** Cache with an array key (`[__METHOD__, $id]`) and a duration or a dependency (`TagDependency`, invalidated where the data changes); never assume a hit (`getOrSet()`). The cache is trusted storage: never put request data in it unvalidated [caching].
 
 ## The tools

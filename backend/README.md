@@ -20,10 +20,10 @@ docker compose exec api ./yii rbac/sync         # write the Role and Permission 
 
 | Folder | What goes there |
 | --- | --- |
-| `config/` | `common.php` (shared by both applications: db, the APCu cache ([ADR 019](../docs/adr/019-apcu-cache.md)), mailer, log, i18n, auth), `web.php` (the API), `console.php` (`./yii`, with an `ArrayCache`), `test.php` (the tests), `routes.php` (every route), `params.php`; Gii's settings are in `common.php`, in development only |
+| `config/` | `common.php` (shared by both applications: db, the APCu cache ([ADR 016](../docs/adr/016-apcu-cache.md)), mailer, log, i18n, auth), `web.php` (the API), `console.php` (`./yii`, with an `ArrayCache`), `test.php` (the tests), `routes.php` (every route), `params.php`; Gii's settings are in `common.php`, in development only |
 | `controllers/` | The API's own controllers (`site`) |
-| `modules/v1/` | The endpoints: `Module.php` lists the controllers, and each feature has a folder (`auth/`, `users/`) with `controllers/`, `requests/` input models and `searches/` ([ADR 008](../docs/adr/008-unversioned-urls-and-the-v1-module.md)) |
-| `core/` | Everything that isn't web code (below): the framework layer, and the models, enums and services the API and the console share ([ADR 002](../docs/adr/002-one-yii-application.md)) |
+| `modules/v1/` | The endpoints: `Module.php` lists the controllers, and each feature has a folder (`auth/`, `users/`) with `controllers/`, `requests/` input models and `searches/` ([ADR 009](../docs/adr/009-urls-and-the-v1-module.md)) |
+| `core/` | Everything that isn't web code (below): the framework layer, and the models, enums and services the API and the console share ([ADR 005](../docs/adr/005-backend-layout.md)) |
 | `commands/` | The console's controllers (`rbac`) |
 | `migrations/` | Namespaced migrations (`app\migrations\M<yymmddhhmmss><Name>`); `templates/` holds what `./yii migrate/create` writes |
 | `mail/` | Email views |
@@ -34,7 +34,7 @@ docker compose exec api ./yii rbac/sync         # write the Role and Permission 
 | `stubs/` | For PHPStan only: `Application.php`, the type of `Yii::$app` with the app's components |
 | `docker/` | The PHP image (`Dockerfile`: targets `dev`, and `prod` for production), PHP and FPM settings, the dev entrypoint, the production `migrate.sh`, the dev nginx config |
 
-One application, two entry points: `web/index.php` merges `config/common.php` with `config/web.php`, and `yii` merges it with `config/console.php` ([ADR 002](../docs/adr/002-one-yii-application.md)). Everything is in the `app\` namespace, autoloaded through Composer's PSR-4 map (`tests\` in development); `@app` is the backend folder. Code the console runs (`core/`) never uses web-only classes such as `Yii::$app->request`.
+One application, two entry points: `web/index.php` merges `config/common.php` with `config/web.php`, and `yii` merges it with `config/console.php` ([ADR 005](../docs/adr/005-backend-layout.md)). Everything is in the `app\` namespace, autoloaded through Composer's PSR-4 map (`tests\` in development); `@app` is the backend folder. Code the console runs (`core/`) never uses web-only classes such as `Yii::$app->request`.
 
 ## The core layer (`core`)
 
@@ -48,7 +48,7 @@ The framework layer every feature builds on, and the features' models, enums and
 | `base/` | `SearchModel`: `q` (a text search ignoring case, over `searchColumns()`), the comma lists `fields`/`expand` checked against the model (the requested columns, and the key, are selected; expanded relations eager-loaded), filters in a subclass's `search()` |
 | `db/` | `ActiveRecord`: the same behaviors for every model (below); `find()` and `delete()` are Yii's. `Migration`: `timestampColumns()`, `blameColumns()`, `versionColumns()`, `positionColumn()`, `addPositionConstraint()` |
 | `behaviors/` | Each works on its own, on any Yii ActiveRecord, and knows no other behavior: `AuditLogBehavior` (writes `AuditLog` rows), `BooleanTypecastBehavior`, `CloneableBehavior` (copy a record and what it owns), `PositionBehavior` (a 1..n order per group), `RequestLoggerBehavior` (one log line per request, and the `X-Request-ID` header; attached to the `response` component in `config/web.php`) |
-| `exceptions/` | `ErrorCode` (the int codes a client tells apart: `EmailNotConfirmed = 1`, `ValidationFailed = 2`), `ValidationException` (422), `EmailNotConfirmedException` (403). Everything else throws Yii's HTTP exceptions ([ADR 017](../docs/adr/017-yii-error-format.md)) |
+| `exceptions/` | `ErrorCode` (the int codes a client tells apart: `EmailNotConfirmed = 1`, `ValidationFailed = 2`), `ValidationException` (422), `EmailNotConfirmedException` (403). Everything else throws Yii's HTTP exceptions ([ADR 011](../docs/adr/011-yii-error-format.md)) |
 | `web/` | `ErrorHandler`: Yii's error shape plus a 422's `errors`, and a `StaleObjectException` as a 409 |
 | `components/`, `log/` | `RequestId` (`X-Request-ID`), `FileTarget` (a file under `runtime/logs/`, optionally one a day) |
 | `helpers/` | `ActiveRecordHelper` (the names in a model's `fields()` and `extraFields()`), `CorsHelper` (the origins in `CORS_ALLOWED_ORIGINS`, empty by default), `DateHelper` (a stored timestamp as ISO 8601 in the app's time zone, and back) |
@@ -104,7 +104,7 @@ public function behaviors(): array
 
 ### Errors
 
-Every error response is Yii's own shape, plus the field errors on a 422 ([ADR 017](../docs/adr/017-yii-error-format.md)):
+Every error response is Yii's own shape, plus the field errors on a 422 ([ADR 011](../docs/adr/011-yii-error-format.md)):
 
 ```json
 {"name": "Unprocessable entity", "message": "The data is invalid.", "code": 2, "status": 422,
@@ -115,7 +115,7 @@ Every error response is Yii's own shape, plus the field errors on a 422 ([ADR 01
 
 ### Auth
 
-Requests carry an access token, `Authorization: Bearer <jwt>`: HS256 with `JWT_SECRET`, valid 24 hours (`ACCESS_TOKEN_TTL`), claim `sub` (the user id). It is the only token, and nothing about it is stored ([ADR 011](../docs/adr/011-one-jwt-in-local-storage.md)): it can't be revoked, but the user is looked up on every request, so a disabled or deleted user is refused on their next one.
+Requests carry an access token, `Authorization: Bearer <jwt>`: HS256 with `JWT_SECRET`, valid 24 hours (`ACCESS_TOKEN_TTL`), claim `sub` (the user id). It is the only token, and nothing about it is stored ([ADR 013](../docs/adr/013-one-jwt-in-local-storage.md)): it can't be revoked, but the user is looked up on every request, so a disabled or deleted user is refused on their next one.
 
 | Endpoint (POST, under `/api/auth`) | What it does |
 | --- | --- |
@@ -132,21 +132,21 @@ Users have one or more roles (`app\core\enums\Role`: `admin`, `user`), each a se
 
 ### API description
 
-There is no OpenAPI description for now ([ADR 009](../docs/adr/009-snake-case-json-and-hand-written-types.md)): an endpoint is its route, its action and its models, and the frontend's types mirror `fields()` and the request models by hand. A generator that reads the PHP types and docblocks is an open item in [`TODO.md`](../TODO.md).
+There is no OpenAPI description for now ([ADR 010](../docs/adr/010-snake-case-json-and-hand-written-types.md)): an endpoint is its route, its action and its models, and the frontend's types mirror `fields()` and the request models by hand. A generator that reads the PHP types and docblocks is an open item in [`TODO.md`](../TODO.md).
 
 ### Logs
 
-The API logs to files in `runtime/logs/`, one a day per kind: `error/`, `warning/` (both with the query string), `request/` (one line per request), and `debug/` (warnings logged under the `debug` category), as `<yyyymmdd>_app.log`. In production they are on the `logs` volume (`deploy/compose.prod.yaml`), so they survive a deploy ([ADR 013](../docs/adr/013-log-files-on-a-volume.md)). Apart from that query string, no log target records request variables: bodies hold passwords and tokens, and `$_SERVER` and `$_ENV` the secrets.
+The API logs to files in `runtime/logs/`, one a day per kind: `error/`, `warning/` (both with the query string), `request/` (one line per request), and `debug/` (warnings logged under the `debug` category), as `<yyyymmdd>_app.log`. In production they are on the `logs` volume (`deploy/compose.prod.yaml`), so they survive a deploy ([ADR 015](../docs/adr/015-log-files.md)). Apart from that query string, no log target records request variables: bodies hold passwords and tokens, and `$_SERVER` and `$_ENV` the secrets.
 
 ## Configuration
 
-Settings come from environment variables, read with `env('NAME')` from `GlobalFunctions.php`. Every one is required: `env()` throws when a variable isn't set, and the code writes no defaults (`env('APP_NAME')`, `(int) env('ACCESS_TOKEN_TTL')`). `compose.yaml` and `deploy/compose.prod.yaml` pass them all; the database is one `DB_DSN` (`DB_TEST_DSN` for the tests). To run PHP outside Compose, copy `.env.example` to `.env`: the entry points (`web/index.php`, `yii`, `tests/_bootstrap.php`) load it, and a variable that is already set always wins over it. The images never contain it, and there are no `*-local.php` files ([ADR 006](../docs/adr/006-configuration-from-required-environment-variables.md)).
+Settings come from environment variables, read with `env('NAME')` from `GlobalFunctions.php`. Every one is required: `env()` throws when a variable isn't set, and the code writes no defaults (`env('APP_NAME')`, `(int) env('ACCESS_TOKEN_TTL')`). `compose.yaml` and `deploy/compose.prod.yaml` pass them all; the database is one `DB_DSN` (`DB_TEST_DSN` for the tests). To run PHP outside Compose, copy `.env.example` to `.env`: the entry points (`web/index.php`, `yii`, `tests/_bootstrap.php`) load it, and a variable that is already set always wins over it. The images never contain it, and there are no `*-local.php` files ([ADR 003](../docs/adr/003-configuration-from-environment-variables.md)).
 
 `YII_ENV` (`dev`, `test`, `prod`) and `YII_DEBUG` come from the environment too, defined by the entry points. In `dev`, the debug panel (`/debug`) and Gii (`/gii`) are on, open to any address (the development ports bind to 127.0.0.1).
 
 ## Tests
 
-`composer test` applies the migrations to the test database (`DB_TEST_DSN`, `<DB_NAME>_test`) with `tests/bin/yii`, which also applies `tests/Support/Migrations`, syncs the RBAC tables, and runs PHPUnit ([ADR 018](../docs/adr/018-phpunit.md)). `tests/_bootstrap.php`, which both load, sets `DB_DSN` to `DB_TEST_DSN`, so the app always reads `DB_DSN` and the tests can't reach the development database. Each test builds the app from `tests/_config/test.php` and runs inside a transaction that is rolled back (`tests/Support/TestCase`).
+`composer test` applies the migrations to the test database (`DB_TEST_DSN`, `<DB_NAME>_test`) with `tests/bin/yii`, which also applies `tests/Support/Migrations`, syncs the RBAC tables, and runs PHPUnit ([ADR 008](../docs/adr/008-phpunit.md)). `tests/_bootstrap.php`, which both load, sets `DB_DSN` to `DB_TEST_DSN`, so the app always reads `DB_DSN` and the tests can't reach the development database. Each test builds the app from `tests/_config/test.php` and runs inside a transaction that is rolled back (`tests/Support/TestCase`).
 
 - `Unit`: classes on their own, with the database (`tests/Unit/*Test.php`, extending `TestCase`).
 - `Functional`: HTTP requests through the whole app, in-process (`tests/Functional/*Test.php`, extending `ApiTestCase`). `$this->signInAs(Role::Admin)` or `$this->signInWith('x:read')` signs in as a new user; `$this->get()`, `post()`, `patch()`, `put()` and `delete()` return a `TestResponse` (`assertStatus()`, `assertJsonContains()`, `json()`, `header()`); `sentEmails()` lists what the app sent. An HTTP exception becomes its response; any other exception reaches the test.

@@ -1,4 +1,4 @@
-// Applies the theme before Angular starts, so a dark page doesn't flash light (ADR 025):
+// Applies the theme before Angular starts, so a dark page doesn't flash light:
 // the choice kept by ThemeService (core/services/theme-service.ts), else the system's.
 // Same-origin, so the CSP's script-src 'self' allows it.
 (function () {

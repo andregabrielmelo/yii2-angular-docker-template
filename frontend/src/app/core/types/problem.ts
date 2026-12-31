@@ -11,7 +11,7 @@ export const ErrorCode = {
 
 /**
  * An API error, read from its body: the API answers every error in Yii's shape
- * (`{name, message, code, status}`, ADR 017), with a `code` for programs, a `message` for people
+ * (`{name, message, code, status}`, ADR 011), with a `code` for programs, a `message` for people
  * (in the request's language), and on 422 the `errors` map, field name to messages.
  */
 export interface Problem {
@@ -29,7 +29,7 @@ export interface Problem {
   requestId: string | null;
 }
 
-/** The members of the error body this reads (Yii's error shape, ADR 017). */
+/** The members of the error body this reads (Yii's error shape, ADR 011). */
 interface ErrorBody {
   name?: string;
   message?: string;

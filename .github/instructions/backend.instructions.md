@@ -36,7 +36,7 @@ Extend `app\core\rest\Controller`. Load and check the input with a request model
 - Generate with `./yii gii/model --tableName=<table> --modelClass=<Name> --ns='app\core\models'`, then: strict types, `final`, return types, rules only for client-settable fields, and labels through `Yii::t('app', ...)`.
 - List what clients see in `fields()` (the template does; dates through `DateHelper::datetimeToIso8601()`), never secrets; put relations in `extraFields()` for `?expand=`. A `version` column needs `optimisticLock()` returning `'version'`.
 - A model that shouldn't be audited does `unset($behaviors[AuditLogBehavior::NAME])` after `...parent::behaviors()`.
-- `find()` and `delete()` are Yii's: there is no soft delete (ADR 021). A behavior never references another behavior: each works on any Yii ActiveRecord.
+- `find()` and `delete()` are Yii's: there is no soft delete (ADR 018). A behavior never references another behavior: each works on any Yii ActiveRecord.
 - Every model gets timestamp, blameable and audit: unset in `behaviors()` the ones the table has no columns for (Gii writes it).
 
 ## Errors
@@ -47,7 +47,7 @@ throw new NotFoundHttpException(Yii::t('app/error', 'This item doesn\'t exist.')
 $this->validate($request, $data);                     // 422 with errors by field
 ```
 
-The body is Yii's `{name, message, code, status}`, plus `errors` on a 422 (ADR 017). `code` is 0 unless a client must tell the error from another with the same status: then it gets an `ErrorCode` case, passed as the exception's code by an exception like `EmailNotConfirmedException`. An unexpected exception is a 500 with Yii's generic message; its detail goes to the log.
+The body is Yii's `{name, message, code, status}`, plus `errors` on a 422 (ADR 011). `code` is 0 unless a client must tell the error from another with the same status: then it gets an `ErrorCode` case, passed as the exception's code by an exception like `EmailNotConfirmedException`. An unexpected exception is a 500 with Yii's generic message; its detail goes to the log.
 
 ## Tests
 
@@ -63,7 +63,7 @@ final class ProjectsTest extends ApiTestCase
 }
 ```
 
-- PHPUnit (ADR 018). `tests/Functional/` extends `ApiTestCase`: `$this->signInAs(Role::Admin)`, `$this->signInWith('x:read')`, `$this->haveUser([...])`, `$this->get()`/`post()`/`patch()`/`delete()` returning a `TestResponse` (`assertStatus()`, `assertJsonContains()`, `json()`, `header()`), `$this->sentEmails()`, `$this->tokenFromLastEmail()`. `tests/Unit/` extends `TestCase`. Both run in a rolled-back transaction.
+- PHPUnit (ADR 008). `tests/Functional/` extends `ApiTestCase`: `$this->signInAs(Role::Admin)`, `$this->signInWith('x:read')`, `$this->haveUser([...])`, `$this->get()`/`post()`/`patch()`/`delete()` returning a `TestResponse` (`assertStatus()`, `assertJsonContains()`, `json()`, `header()`), `$this->sentEmails()`, `$this->tokenFromLastEmail()`. `tests/Unit/` extends `TestCase`. Both run in a rolled-back transaction.
 - One test class per resource in `tests/Functional/`, one per class in `tests/Unit/`; method names say the behavior (`testAStaleUpdateIsAConflict`).
 - Test-only models, controllers and tables: `tests/Support/App`, `tests/Support/Migrations`.
 
