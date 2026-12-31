@@ -12,11 +12,12 @@ import {
 import type { HttpErrorResponse } from '@angular/common/http';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideTrash2 } from '@ng-icons/lucide';
+import { lucideEllipsis, lucideTrash2 } from '@ng-icons/lucide';
 import { toast } from '@spartan-ng/brain/sonner';
 import type { HlmAlertDialog } from '@spartan-ng/helm/alert-dialog';
 import { HlmAlertDialogImports } from '@spartan-ng/helm/alert-dialog';
 import { HlmButton } from '@spartan-ng/helm/button';
+import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { createColumnHelper, injectTable } from '@tanstack/angular-table';
 import { problemMessage } from '../../../../core/types/problem';
 import { CurrentUserService } from '../../../../core/services/current-user-service';
@@ -50,8 +51,8 @@ const SortFieldsByColumn: SortFields = { id: 'id', name: 'name', email: 'email',
  */
 @Component({
   selector: 'app-user-list-page',
-  imports: [NgIcon, HlmAlertDialogImports, HlmButton, DataTable],
-  providers: [provideIcons({ lucideTrash2 })],
+  imports: [NgIcon, HlmAlertDialogImports, HlmButton, HlmDropdownMenuImports, DataTable],
+  providers: [provideIcons({ lucideEllipsis, lucideTrash2 })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './user-list-page.html',
 })

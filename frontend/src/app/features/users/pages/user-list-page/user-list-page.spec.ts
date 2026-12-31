@@ -9,7 +9,7 @@ import { SearchDelayMs } from '../../../../shared/components/data-table/data-tab
 import type { UserPage, UserRow } from '../../types/users-model';
 import { CurrentUserService } from '../../../../core/services/current-user-service';
 import { Permission } from '../../../../core/enums/permissions';
-import { button, dialog, menuItemNames } from '../../../../shared/testing/overlay';
+import { button, dialog, menuItemNames, rowAction } from '../../../../shared/testing/overlay';
 import { clearToasts, toastTitles } from '../../../../shared/testing/toasts';
 
 const PAGE_SIZE = 10;
@@ -84,7 +84,7 @@ describe('UserListPage', () => {
     TestBed.tick();
     const page = Number(options.url?.['page'] ?? 1) || 1;
     httpMock
-      .expectOne(options.expectedUrl ?? `api/users?page=1&limit=${PAGE_SIZE}`)
+      .expectOne(options.expectedUrl ?? `api/v1/users?page=1&limit=${PAGE_SIZE}`)
       .flush(aPage(page, options.totalPages ?? 1, options.items));
     await fixture.whenStable();
     fixture.detectChanges();
@@ -100,7 +100,7 @@ describe('UserListPage', () => {
     expect(element.querySelector('table[aria-label="Users"]')?.textContent).toContain(
       'Ada Lovelace 1',
     );
-    expect(element.querySelector('button[aria-label^="Delete"]')).toBeNull();
+    expect(element.querySelector('button[aria-label^="Actions for"]')).toBeNull();
     expect(element.textContent).toContain('Page 1 of 1');
     expect(button(element, 'Next')!.disabled).toBe(true);
   });
@@ -108,7 +108,7 @@ describe('UserListPage', () => {
   it('loads the page, sort and search in the URL', async () => {
     const { element } = await setup([Permission.UsersRead], {
       url: { page: 2, sort: '-name', q: 'ada' },
-      expectedUrl: `api/users?page=2&limit=${PAGE_SIZE}&sort=-name&q=ada`,
+      expectedUrl: `api/v1/users?page=2&limit=${PAGE_SIZE}&sort=-name&q=ada`,
       totalPages: 3,
     });
 
@@ -168,13 +168,15 @@ describe('UserListPage', () => {
       Permission.UsersWrite,
     ]);
 
-    button(element, 'Delete Ada Lovelace 1')!.click();
+    (await rowAction(element, 'Ada Lovelace 1', 'Delete'))!.click();
     await fixture.whenStable();
-    httpMock.expectNone('api/users/17');
+    httpMock.expectNone('api/v1/users/17');
     button(dialog('Delete Ada Lovelace 1?')!, 'Delete')!.click();
-    httpMock.expectOne('api/users/17').flush(null, { status: 204, statusText: 'No Content' });
+    httpMock.expectOne('api/v1/users/17').flush(null, { status: 204, statusText: 'No Content' });
     TestBed.tick();
-    httpMock.expectOne(`api/users?page=1&limit=${PAGE_SIZE}`).flush({ ...aPage(1, 1), items: [] });
+    httpMock
+      .expectOne(`api/v1/users?page=1&limit=${PAGE_SIZE}`)
+      .flush({ ...aPage(1, 1), items: [] });
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -183,13 +185,13 @@ describe('UserListPage', () => {
     expect(toastTitles()).toEqual(['Deleted Ada Lovelace 1']);
   });
 
-  it('offers no delete button on your own account', async () => {
+  it('offers no actions on your own account', async () => {
     const { element } = await setup([Permission.UsersRead, Permission.UsersWrite], {
       items: [aUser(ME, 'Me Myself'), aUser(2, 'Grace Hopper')],
     });
 
-    expect(button(element, 'Delete Me Myself')).toBeUndefined();
-    expect(button(element, 'Delete Grace Hopper')).toBeDefined();
+    expect(button(element, 'Actions for Me Myself')).toBeUndefined();
+    expect(button(element, 'Actions for Grace Hopper')).toBeDefined();
   });
 
   it('explains a 403 from the API', async () => {
@@ -198,11 +200,11 @@ describe('UserListPage', () => {
       Permission.UsersWrite,
     ]);
 
-    button(element, 'Delete Ada Lovelace 1')!.click();
+    (await rowAction(element, 'Ada Lovelace 1', 'Delete'))!.click();
     await fixture.whenStable();
     button(dialog('Delete Ada Lovelace 1?')!, 'Delete')!.click();
     httpMock
-      .expectOne('api/users/17')
+      .expectOne('api/v1/users/17')
       .flush(
         { message: "You don't have permission to delete users." },
         { status: 403, statusText: 'Forbidden' },
@@ -230,7 +232,7 @@ describe('UserListPage', () => {
     const httpMock = TestBed.inject(HttpTestingController);
     TestBed.tick();
     httpMock
-      .expectOne(`api/users?page=1&limit=${PAGE_SIZE}`)
+      .expectOne(`api/v1/users?page=1&limit=${PAGE_SIZE}`)
       .flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
     fixture.detectChanges();

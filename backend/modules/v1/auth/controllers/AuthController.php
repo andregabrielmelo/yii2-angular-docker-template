@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace app\modules\v1\auth\controllers;
 
-use app\core\exceptions\EmailNotConfirmedException;
 use app\core\exceptions\ValidationException;
-use app\core\models\User;
 use app\core\rest\Controller;
-use app\core\services\UserServiceInterface;
+use app\domain\users\exceptions\EmailNotConfirmedException;
+use app\domain\users\models\User;
+use app\domain\users\services\UserServiceInterface;
 use app\modules\v1\auth\requests\ChangePasswordRequest;
 use app\modules\v1\auth\requests\EmailRequest;
 use app\modules\v1\auth\requests\LoginRequest;
@@ -18,6 +18,8 @@ use app\modules\v1\auth\requests\TokenRequest;
 use Override;
 use Random\RandomException;
 use Yii;
+use yii\base\InvalidConfigException;
+use yii\base\Module;
 use yii\web\BadRequestHttpException;
 use yii\web\ForbiddenHttpException;
 use yii\web\UnauthorizedHttpException;
@@ -27,7 +29,7 @@ use yii\web\UnauthorizedHttpException;
  * the request and writes the response.
  *
  * Signing in returns an access token (`{access_token, token_type, expires_in}`), the only token
- * there is (ADR 011); `refresh` trades a still-valid one for a new one. Signing out is the
+ * there is (ADR 013); `refresh` trades a still-valid one for a new one. Signing out is the
  * client forgetting its token.
  */
 final class AuthController extends Controller
@@ -38,20 +40,20 @@ final class AuthController extends Controller
     ];
 
     public function __construct(
-        $id,
-        $module,
+        string $id,
+        Module $module,
         private readonly UserServiceInterface $userService,
-        $config = [],
+        array $config = [],
     ) {
         parent::__construct($id, $module, $config);
     }
 
     /**
-     * @throws ValidationException
+     * @throws ValidationException|InvalidConfigException
      */
     public function actionRegister(): void
     {
-        $request = $this->validate(new RegisterRequest(), Yii::$app->request->getBodyParams());
+        $request = $this->validate(new RegisterRequest(), Yii::$app->request->bodyParams);
         $this->userService->register((string) $request->name, (string) $request->email, (string) $request->password);
         // 202: the account exists but isn't usable until the emailed link is followed.
         Yii::$app->response->setStatusCode(202);
@@ -59,21 +61,21 @@ final class AuthController extends Controller
 
     /**
      * @throws ValidationException
-     * @throws BadRequestHttpException
+     * @throws BadRequestHttpException|InvalidConfigException
      */
     public function actionConfirmEmail(): void
     {
-        $request = $this->validate(new TokenRequest(), Yii::$app->request->getBodyParams());
+        $request = $this->validate(new TokenRequest(), Yii::$app->request->bodyParams);
         $this->userService->confirmEmail((string) $request->token);
         Yii::$app->response->setStatusCode(204);
     }
 
     /**
-     * @throws ValidationException
+     * @throws ValidationException|InvalidConfigException
      */
     public function actionResendConfirmation(): void
     {
-        $request = $this->validate(new EmailRequest(), Yii::$app->request->getBodyParams());
+        $request = $this->validate(new EmailRequest(), Yii::$app->request->bodyParams);
         $this->userService->resendConfirmation((string) $request->email);
         Yii::$app->response->setStatusCode(202);
     }
@@ -84,11 +86,11 @@ final class AuthController extends Controller
      * @throws UnauthorizedHttpException
      * @throws ValidationException
      * @throws EmailNotConfirmedException
-     * @throws ForbiddenHttpException
+     * @throws ForbiddenHttpException|InvalidConfigException
      */
     public function actionLogin(): array
     {
-        $request = $this->validate(new LoginRequest(), Yii::$app->request->getBodyParams());
+        $request = $this->validate(new LoginRequest(), Yii::$app->request->bodyParams);
 
         return $this->userService->generateAccessToken($this->userService->authenticate((string) $request->email, (string) $request->password));
     }
@@ -108,35 +110,34 @@ final class AuthController extends Controller
     }
 
     /**
-     * @throws ValidationException
+     * @throws ValidationException|InvalidConfigException
      */
     public function actionForgotPassword(): void
     {
-        $request = $this->validate(new EmailRequest(), Yii::$app->request->getBodyParams());
+        $request = $this->validate(new EmailRequest(), Yii::$app->request->bodyParams);
         $this->userService->requestPasswordReset((string) $request->email);
         Yii::$app->response->setStatusCode(202);
     }
 
     /**
      * @throws ValidationException
-     * @throws BadRequestHttpException
+     * @throws BadRequestHttpException|InvalidConfigException
      */
     public function actionResetPassword(): void
     {
-        $request = $this->validate(new ResetPasswordRequest(), Yii::$app->request->getBodyParams());
+        $request = $this->validate(new ResetPasswordRequest(), Yii::$app->request->bodyParams);
         $this->userService->resetPassword((string) $request->token, (string) $request->password);
         Yii::$app->response->setStatusCode(204);
     }
 
     /**
-     * Changes the password; the token this client holds keeps working (ADR 011).
+     * Changes the password; the token this client holds keeps working (ADR 013).
      *
-     * @throws UnauthorizedHttpException
-     * @throws ValidationException
+     * @throws ValidationException|InvalidConfigException
      */
     public function actionChangePassword(): void
     {
-        $request = $this->validate(new ChangePasswordRequest(), Yii::$app->request->getBodyParams());
+        $request = $this->validate(new ChangePasswordRequest(), Yii::$app->request->bodyParams);
         /** @var User $user the authenticator let only a signed-in user through */
         $user = Yii::$app->user->identity;
         $this->userService->changePassword($user, (string) $request->current_password, (string) $request->password);

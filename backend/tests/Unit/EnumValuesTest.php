@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace tests\Unit;
 
-use app\core\enums\UserStatus;
+use app\domain\users\enums\UserStatus;
 use tests\Support\TestCase;
 
 /**

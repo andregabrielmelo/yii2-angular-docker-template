@@ -4,108 +4,81 @@ declare(strict_types=1);
 
 namespace app\core\behaviors;
 
-use app\core\db\ActiveRecord;
-use BackedEnum;
+use app\core\helpers\DateHelper;
 use Closure;
 use Throwable;
 use yii\base\Behavior;
-use yii\base\Component;
+use yii\base\Event;
 use yii\base\InvalidCallException;
 use yii\base\InvalidConfigException;
 use yii\base\ModelEvent;
-use yii\db\AfterSaveEvent;
+use yii\db\ActiveRecord;
 
 /**
- * Soft delete: instead of removing a row, delete() sets some of its columns ("deleted" values),
- * and restore() sets them back. ActiveRecord attaches it to every model as SoftDeleteBehavior::NAME,
- * with `deleted_at` set to the current time; a model whose table has no such column unsets it or
- * replaces it. Which rows count as deleted is the model's: ActiveRecord::notDeletedCondition() and
- * deletedCondition(), which ActiveQuery's notDeleted() and deleted() add.
- *
- * Each change raises a before event (cancellable through ModelEvent::$isValid) and an after event
- * (an AfterSaveEvent with the changed attributes), which the audit log and PositionBehavior use.
- * It runs in a transaction, events included: what the handlers write commits or rolls back with
- * the row. It saves through save(), with $touchAttributes, so `updated_at`, `updated_by` and the
- * optimistic lock change with it, and a stale version throws.
- *
- * Another column, replacing ActiveRecord's after `...parent::behaviors()` (add `touchAttributes`
- * for the columns other behaviors set on update), with the model's conditions to match:
+ * Soft delete: softDelete() marks a row deleted instead of removing it, restore() marks it back.
+ * Only a model that keeps its deleted rows attaches it, with SoftDeleteQueryBehavior on its query
+ * for the notDeleted() and deleted() scopes (ADR 018). Ported from yii2tech/ar-softdelete and
+ * cornernote/yii2-softdelete, without what nothing here uses (hard and "safe" deletes, a
+ * replaced delete()).
  *
  * ```php
- * SoftDeleteBehavior::NAME => [
- *     'class' => SoftDeleteBehavior::class,
- *     'softDeleteAttributeValues' => ['is_deleted' => true],
- *     'restoreAttributeValues' => ['is_deleted' => false],
- * ],
- *
- * public static function notDeletedCondition(string $alias): array
+ * public function behaviors(): array
  * {
- *     return ["$alias.is_deleted" => false];
+ *     return [...parent::behaviors(), SoftDeleteBehavior::NAME => SoftDeleteBehavior::class];
  * }
  *
- * public static function deletedCondition(string $alias): array
+ * // Yii's DeleteAction calls delete(), and answers 500 when it returns false.
+ * public function delete(): false|int
  * {
- *     return ["$alias.is_deleted" => true];
+ *     return $this->softDelete() ? 1 : false;
  * }
  * ```
  *
- * Both value lists are required, there are no defaults. Values may be scalars, null, backed enums
- * (stored as their value) or closures taking the model; other callables are values, not
- * computed: wrap one in a closure, `strtotime(...)`.
+ * By default a deleted row has `deleted_at` set to the current time (a timestamptz) and a kept one
+ * has it null; $softDeleteAttributeValues and $restoreAttributeValues change that, for the same
+ * attributes. The restore values are plain values the query behavior turns into conditions, and
+ * compared strictly with the attributes as the model holds them (typecast by their columns).
  *
- * Deciding whether to remove a row instead is the model's: ActiveRecord::hardDelete() and
- * safeDelete().
+ * Each change saves through save(), without validation, with the attributes and $touchAttributes:
+ * the timestamp, blame and audit behaviors run, a model with optimisticLock() bumps its version
+ * once, and a stale version throws StaleObjectException. It runs in a transaction with its events:
+ * EVENT_BEFORE_SOFT_DELETE and EVENT_BEFORE_RESTORE (ModelEvents: set $isValid to false to cancel,
+ * and what their handlers wrote rolls back), EVENT_AFTER_SOFT_DELETE and EVENT_AFTER_RESTORE. Both
+ * are idempotent: a row already deleted (or kept) is left alone, with no event and no save.
  *
  * @extends Behavior<ActiveRecord>
  */
 final class SoftDeleteBehavior extends Behavior
 {
-    /** The name ActiveRecord attaches the behavior with. */
+    /** The name models attach the behavior with. */
     public const string NAME = 'softDelete';
 
-    /**
-     * @event ModelEvent raised before a row is marked deleted. Set ModelEvent::$isValid to false
-     * to cancel it.
-     */
     public const string EVENT_BEFORE_SOFT_DELETE = 'beforeSoftDelete';
-
-    /**
-     * @event AfterSaveEvent raised after a row is marked deleted, with the old values of the
-     * attributes that changed.
-     */
     public const string EVENT_AFTER_SOFT_DELETE = 'afterSoftDelete';
-
-    /**
-     * @event ModelEvent raised before a row is restored. Set ModelEvent::$isValid to false to
-     * cancel it.
-     */
     public const string EVENT_BEFORE_RESTORE = 'beforeRestore';
-
-    /**
-     * @event AfterSaveEvent raised after a row is restored, with the old values of the attributes
-     * that changed.
-     */
     public const string EVENT_AFTER_RESTORE = 'afterRestore';
 
     /**
-     * What a soft delete sets: `[attribute => value]`. Required.
+     * What softDelete() sets, `[attribute => value]`; a closure is called with the record. null
+     * means `deleted_at` set to the current time.
      *
-     * @var array<string, scalar|BackedEnum|Closure(ActiveRecord): mixed|null>
+     * @var array<string, scalar|Closure(ActiveRecord): mixed|null>|null
      */
-    public array $softDeleteAttributeValues = [];
+    public ?array $softDeleteAttributeValues = null;
 
     /**
-     * What a restore sets, for the same attributes: `[attribute => value]`. Required.
+     * What restore() sets, for the same attributes, and what a kept row holds: scalars or null,
+     * since SoftDeleteQueryBehavior turns them into conditions.
      *
-     * @var array<string, scalar|BackedEnum|Closure(ActiveRecord): mixed|null>
+     * @var array<string, mixed>
      */
-    public array $restoreAttributeValues = [];
+    public array $restoreAttributeValues = ['deleted_at' => null];
 
     /**
      * @var list<string> Attributes saved with each change because other behaviors set them on
-     * update (`updated_at`, `updated_by`).
+     *     update; a column the table lacks is never dirty, so it is skipped.
      */
-    public array $touchAttributes = [];
+    public array $touchAttributes = ['updated_at', 'updated_by'];
 
     /**
      * @throws InvalidConfigException
@@ -113,195 +86,107 @@ final class SoftDeleteBehavior extends Behavior
     public function init(): void
     {
         parent::init();
-        if ($this->softDeleteAttributeValues === []) {
-            throw new InvalidConfigException(self::class . ' needs softDeleteAttributeValues and restoreAttributeValues.');
+        $this->softDeleteAttributeValues ??= ['deleted_at' => DateHelper::now(...)];
+
+        $deleted = array_keys($this->softDeleteAttributeValues);
+        $restored = array_keys($this->restoreAttributeValues);
+        sort($deleted);
+        sort($restored);
+        if ($deleted === [] || $deleted !== $restored) {
+            throw new InvalidConfigException(self::class . ' needs $softDeleteAttributeValues and $restoreAttributeValues for the same attributes.');
         }
-        // Same names, in any order.
-        if (array_diff_key($this->restoreAttributeValues, $this->softDeleteAttributeValues) !== [] || array_diff_key($this->softDeleteAttributeValues, $this->restoreAttributeValues) !== []) {
-            throw new InvalidConfigException(self::class . ' needs a restore value for each soft-delete value, and no other.');
+        foreach ($this->restoreAttributeValues as $attribute => $value) {
+            if ($value !== null && !is_scalar($value)) {
+                throw new InvalidConfigException(self::class . "::\$restoreAttributeValues['$attribute'] must be a scalar or null.");
+            }
         }
     }
 
     /**
-     * Its columns aren't checked here but when used: ActiveRecord attaches it to every model, and a
-     * model whose table lacks them (or Gii's wrapper of the base class) unsets it; a forgotten one
-     * fails on its first query, soft delete or restore, naming the column.
-     *
-     * @param Component $owner
-     *
-     * @throws InvalidConfigException
+     * Whether the record is marked deleted: an attribute differs from its restore value.
      */
-    public function attach($owner): void
+    public function getIsDeleted(): bool
     {
-        if (!$owner instanceof ActiveRecord) {
-            throw new InvalidConfigException(self::class . ' can only be attached to an ' . ActiveRecord::class . '.');
-        }
-
-        parent::attach($owner);
+        $owner = $this->record();
+        return array_any($this->restoreAttributeValues, fn($value, $attribute): bool => $owner->getAttribute($attribute) !== $value);
     }
 
     /**
      * Marks the record deleted.
      *
-     * @return false|int 1|false 1 when the row is (or already was) marked, false when an event cancelled it
+     * @return bool false when an EVENT_BEFORE_SOFT_DELETE handler or a beforeSave() cancelled it;
+     *     true once the record is deleted, or when it already was
      *
-     * @throws Throwable a stale `version` (StaleObjectException), or a handler's exception
+     * @throws Throwable
      */
-    public function softDelete(): false|int
+    public function softDelete(): bool
     {
-        if ($this->isDeleted()) {
-            return 1;
+        if ($this->getIsDeleted()) {
+            return true;
         }
 
-        return $this->change($this->softDeleteAttributeValues, $this->beforeSoftDelete(...), $this->afterSoftDelete(...));
+        return $this->change(self::EVENT_BEFORE_SOFT_DELETE, $this->softDeleteAttributeValues ?? [], self::EVENT_AFTER_SOFT_DELETE);
     }
 
     /**
-     * Whether the record is soft-deleted: any of its attributes differs from its restore value.
+     * Marks the record kept again.
      *
-     * @throws InvalidConfigException when the model has no such attribute (softDelete() and
-     * restore() check here first)
+     * @return bool false when an EVENT_BEFORE_RESTORE handler or a beforeSave() cancelled it;
+     *     true once the record is restored, or when it wasn't deleted
+     *
+     * @throws Throwable
      */
-    public function isDeleted(): bool
+    public function restore(): bool
     {
-        $record = $this->record();
-        foreach (array_keys($this->restoreAttributeValues) as $name) {
-            if (!$record->hasAttribute($name)) {
-                throw new InvalidConfigException(sprintf('%s has no attribute "%s" to soft-delete with: unset SoftDeleteBehavior::NAME or configure it.', $record::class, $name));
-            }
+        if (!$this->getIsDeleted()) {
+            return true;
         }
 
-        return array_any($this->restoreAttributeValues, fn(int|float|string|bool|BackedEnum|Closure|null $value, $name): bool => !self::same($this->record()->getAttribute($name), $this->resolve($value)));
+        return $this->change(self::EVENT_BEFORE_RESTORE, $this->restoreAttributeValues, self::EVENT_AFTER_RESTORE);
+    }
+
+    /**
+     * Raises $before, sets $values and saves them, then raises $after, in one transaction.
+     *
+     * @param array<string, scalar|Closure(ActiveRecord): mixed|null> $values
+     *
+     * @throws Throwable
+     */
+    private function change(string $before, array $values, string $after): bool
+    {
+        $owner = $this->record();
+        $transaction = $owner::getDb()->beginTransaction();
+        try {
+            $event = new ModelEvent();
+            $owner->trigger($before, $event);
+            if (!$event->isValid) {
+                $transaction->rollBack();
+
+                return false;
+            }
+
+            foreach ($values as $attribute => $value) {
+                $owner->setAttribute($attribute, $value instanceof Closure ? $value($owner) : $value);
+            }
+            if (!$owner->save(false, [...array_keys($values), ...$this->touchAttributes])) {
+                $transaction->rollBack();
+
+                return false;
+            }
+
+            $owner->trigger($after, new Event());
+            $transaction->commit();
+
+            return true;
+        } catch (Throwable $e) {
+            $transaction->rollBack();
+
+            throw $e;
+        }
     }
 
     private function record(): ActiveRecord
     {
         return $this->owner ?? throw new InvalidCallException(self::class . ' is not attached to a record.');
-    }
-
-    /**
-     * Compares an attribute with a configured value; an attribute set from a request may be a
-     * string ("0") where the configured value is an int or a bool.
-     */
-    private static function same(mixed $actual, mixed $expected): bool
-    {
-        if ($actual === $expected) {
-            return true;
-        }
-        if (!is_scalar($actual) || !is_scalar($expected)) {
-            return false;
-        }
-
-        return (string) $actual === (string) $expected;
-    }
-
-    /**
-     * A configured value as it's stored: a closure's result, an enum's value.
-     *
-     * @param scalar|BackedEnum|Closure(ActiveRecord): mixed|null $value
-     */
-    public function resolve(mixed $value): mixed
-    {
-        return match (true) {
-            $value instanceof Closure => $value($this->record()),
-            $value instanceof BackedEnum => $value->value,
-            default => $value,
-        };
-    }
-
-    /**
-     * @param array<string, scalar|BackedEnum|Closure(ActiveRecord): mixed|null> $values
-     * @param Closure(): bool $before
-     * @param Closure(array<string, mixed>): void $after
-     *
-     * @return false|int 1|false
-     *
-     * @throws Throwable
-     */
-    private function change(array $values, Closure $before, Closure $after): false|int
-    {
-        /** @var 1|false */
-        return $this->record()::getDb()->transaction(function () use ($values, $before, $after): false|int {
-            if (!$before()) {
-                return false;
-            }
-
-            $record = $this->record();
-            $old = $record->getOldAttributes();
-            foreach ($values as $name => $value) {
-                $record->setAttribute($name, $this->resolve($value));
-            }
-            // Through save(), so the timestamp, blame and version columns change with it.
-            $attributes = [...array_keys($values), ...$this->touchAttributes];
-            if (!$record->save(false, $attributes)) {
-                return false;
-            }
-            // As Yii's own after-update event: an attribute the model never loaded was null.
-            $changed = [];
-            foreach (array_keys($values) as $name) {
-                $changed[$name] = $old[$name] ?? null;
-            }
-            $after($changed);
-
-            return 1;
-        });
-    }
-
-    /**
-     * Brings a soft-deleted record back.
-     *
-     * @return false|int 1|false 1 when the row is (or already was) visible, false when an event cancelled it
-     *
-     * @throws Throwable a stale `version` (StaleObjectException), or a handler's exception
-     */
-    public function restore(): false|int
-    {
-        if (!$this->isDeleted()) {
-            return 1;
-        }
-
-        return $this->change($this->restoreAttributeValues, $this->beforeRestore(...), $this->afterRestore(...));
-    }
-
-    private function beforeSoftDelete(): bool
-    {
-        return $this->before(self::EVENT_BEFORE_SOFT_DELETE);
-    }
-
-    private function before(string $name): bool
-    {
-        $event = new ModelEvent();
-        $this->record()->trigger($name, $event);
-
-        return $event->isValid;
-    }
-
-    /**
-     * @param array<string, mixed> $changedAttributes
-     */
-    private function afterSoftDelete(array $changedAttributes): void
-    {
-        $this->after(self::EVENT_AFTER_SOFT_DELETE, $changedAttributes);
-    }
-
-    /**
-     * @param array<string, mixed> $changedAttributes
-     */
-    private function after(string $name, array $changedAttributes): void
-    {
-        $this->record()->trigger($name, new AfterSaveEvent(['changedAttributes' => $changedAttributes]));
-    }
-
-    private function beforeRestore(): bool
-    {
-        return $this->before(self::EVENT_BEFORE_RESTORE);
-    }
-
-    /**
-     * @param array<string, mixed> $changedAttributes
-     */
-    private function afterRestore(array $changedAttributes): void
-    {
-        $this->after(self::EVENT_AFTER_RESTORE, $changedAttributes);
     }
 }

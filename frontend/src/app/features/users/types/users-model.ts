@@ -1,16 +1,8 @@
 import type { User } from '../../../core/types/user';
+import type { Page } from '../../../shared/types/page';
 
-// Shapes returned by the API's /api/users endpoints.
+// Shapes returned by the API's /api/v1/users endpoints.
 export type UserRow = User;
 
-/** A page of users: GET /api/users. */
-export interface UserPage {
-  items: User[];
-  _meta: {
-    totalCount: number;
-    pageCount: number;
-    /** From 1. */
-    currentPage: number;
-    perPage: number;
-  };
-}
+/** A page of users: GET /api/v1/users. */
+export type UserPage = Page<User>;

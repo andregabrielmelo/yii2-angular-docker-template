@@ -17,13 +17,19 @@ On the server, with Docker and Compose v2:
 
 1. Copy `compose.prod.yaml` and `env.template` to a folder of their own, e.g. `/srv/app`.
 2. `cp env.template .env` and fill it in. The required values are `APP_URL`, `DB_PASSWORD` (`openssl rand -base64 32`), `JWT_SECRET` (`openssl rand -base64 48`), `MAILER_DSN` and `MAILER_FROM`; Compose refuses to start without them, and the API refuses the development JWT secret. Keep the file on the server only (`chmod 600 .env`).
-3. Point `API_IMAGE` and `WEB_IMAGE` at your registry's images, tagged per release (CI builds and pushes them; by hand, `docker compose -f deploy/compose.prod.yaml build` and `docker push`).
+3. Point `API_IMAGE` and `WEB_IMAGE` at your registry's images. CI pushes each release to `ghcr.io/<owner>/<repo>/api` and `/web` as `:latest` and as its commit; name `latest` (by hand, `docker compose -f deploy/compose.prod.yaml build` and `docker push`, and a tag per release). The packages start private: make them public, or `docker login ghcr.io` on the server with a token that can read them.
 4. Start it:
 
    ```bash
    docker compose -f compose.prod.yaml --env-file .env pull
    docker compose -f compose.prod.yaml --env-file .env up -d --wait
    curl http://127.0.0.1:8080/api/health-check   # "OK"
+   ```
+
+5. Sign up in the app, confirm the address, then make yourself the first admin:
+
+   ```bash
+   docker compose -f compose.prod.yaml --env-file .env exec api ./yii user/assign-role you@example.com admin
    ```
 
 ## TLS
@@ -37,18 +43,35 @@ app.example.com {
 }
 ```
 
-nginx or Traefik work the same way: pass everything to `127.0.0.1:8080`, send `X-Forwarded-For`, and add HSTS. Then set `TRUSTED_PROXIES` to the proxy's address as `web` sees it (with Docker's port mapping, the bridge network's gateway, so `172.16.0.0/12` covers it): nginx then takes the client's address from `X-Forwarded-For`, which the API's logs and rate limits use. Leave it empty while nothing is in front, so a client can't choose its own address.
+With nginx, [`nginx/example.conf`](nginx/example.conf) is a complete site (TLS from certbot, HSTS, the forwarded headers, and the redirect from HTTP). Traefik works the same way: pass everything to `127.0.0.1:8080`, send `X-Forwarded-For`, and add HSTS. Then set `TRUSTED_PROXIES` to the proxy's address as `web` sees it (with Docker's port mapping, the bridge network's gateway, so `172.16.0.0/12` covers it): nginx then takes the client's address from `X-Forwarded-For`, which the API's logs and rate limits use. Leave it empty while nothing is in front, so a client can't choose its own address.
 
 ## Updating
 
-Set the new tags in `.env`, then `pull` and `up -d --wait` again. `migrate` runs first; `api` and `web` are replaced once it has succeeded. To roll back, put the previous tags back. A migration that already ran stays applied, so write migrations the previous release can live with, or roll them back by hand (`docker compose ... run --rm api ./yii migrate/down 1`).
+[`server/deploy.sh`](server/deploy.sh), copied next to `compose.prod.yaml` and `.env` (`chmod 755`), pulls and starts what `.env` names: `./deploy.sh` runs `latest`, and `./deploy.sh <commit SHA>` rolls back (or forward) to one published release without changing `.env`, so the next deploy is back on `latest`. If pulling or starting fails, it starts the images that were running before again and exits non-zero. By hand, it's `pull` and `up -d --wait` again. Either way `migrate` runs first; `api` and `web` are replaced once it has succeeded. A migration that already ran stays applied, so write migrations the previous release can live with, or roll them back by hand (`docker compose ... run --rm api ./yii migrate/down 1`).
 
-The cache (rate-limit counts, RBAC data, the schema) is APCu, in the `api` container's memory ([ADR 019](../docs/adr/019-apcu-cache.md)): each deploy starts it empty. After changing roles or permissions outside a deploy (`./yii rbac/sync`), restart `api` so it drops the old RBAC data. Run one `api` container: with more, each keeps its own cache and rate-limit counts, so switch the cache to Redis first.
+The cache (rate-limit counts, RBAC data, the schema) is APCu, in the `api` container's memory ([ADR 016](../docs/adr/016-apcu-cache.md)): each deploy starts it empty. After changing roles or permissions outside a deploy (`./yii rbac/sync`), restart `api` so it drops the old RBAC data. Run one `api` container: with more, each keeps its own cache and rate-limit counts, so switch the cache to Redis first.
+
+## Automatic deploys
+
+Once set up, every merge into `main` deploys itself: `images.yml` pushes the tested images, and its `Deploy` job connects to the server over SSH, where the key's forced command is `deploy.sh`. The job is skipped until the repository variable `DEPLOY_HOST` is set. The key can do nothing but deploy: `authorized_keys` gives it `deploy.sh` as its forced command, with `restrict`, and the script accepts nothing but an optional commit SHA.
+
+1. On the server, a `deploy` user who can run Docker owns the app's folder (`sudo install -d -o deploy -g deploy /srv/app`), which holds `compose.prod.yaml`, `.env` and `deploy.sh` (First deploy). For another folder, set it in the forced command below (sshd runs it through the user's shell): `command="APP_DEPLOYMENT=/opt/myapp /opt/myapp/deploy.sh"`.
+2. On your machine, make a key used for nothing else: `ssh-keygen -t ed25519 -N '' -C app-deploy -f app-deploy`.
+3. On the server, add its public half to `~deploy/.ssh/authorized_keys`:
+
+   ```text
+   restrict,command="/srv/app/deploy.sh" ssh-ed25519 AAAA… app-deploy
+   ```
+
+4. The host key, so the job trusts only your server: on the server, `echo "app.example.com $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"`. The first word must be exactly `DEPLOY_HOST`'s value.
+5. In the GitHub repository, Settings → Environments → `production`: add the secrets `DEPLOY_SSH_KEY` (the private key file) and `DEPLOY_KNOWN_HOSTS` (the line from step 4). Under Settings → Secrets and variables → Actions → Variables, add `DEPLOY_HOST` (the server's name). Delete the key from your machine.
+
+The job sends the release's `compose.prod.yaml` on standard input. If it differs from the server's, `deploy.sh` prints the difference and stops: copy the new file to the server (and any new variable from `env.template` into `.env`), then run `./deploy.sh`. Don't run `docker compose build` or `up --build` on the server: it has no source, and a failed pull would make Compose try to build.
 
 ## Day to day
 
 ```bash
-docker compose -f compose.prod.yaml --env-file .env exec api sh -c 'tail -f runtime/logs/request/*_app.log'   # one line per request (error/, warning/ too; the logs volume)
+docker compose -f compose.prod.yaml --env-file .env exec api sh -c 'tail -f runtime/logs/request/*_app.log'   # one line per request, with its status (error/ has server errors, warning/ too; the logs volume)
 docker compose -f compose.prod.yaml --env-file .env exec db pg_dump -U app app | gzip > app-$(date +%F).sql.gz   # a backup
 ```
 

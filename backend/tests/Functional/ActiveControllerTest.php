@@ -64,21 +64,30 @@ final class ActiveControllerTest extends ApiTestCase
         $this->assertSame([], $response->json()['items']);
     }
 
-    public function testSearchIgnoresCaseButNotAccents(): void
+    public function testSearchIgnoresCaseAndAccents(): void
     {
         $this->signInWith('test-items:read', 'test-items:write');
-        $response = $this->get('/api/test-items', ['q' => 'BOWL']);
-        $this->assertSame(['Açaí bowl'], array_column($response->json()['items'], 'name'));
+        $names = function (string $q): array {
+            $names = array_column($this->get('/api/test-items', ['q' => $q])->json()['items'], 'name');
+            sort($names); // byte order, not the database's collation
 
-        $response = $this->get('/api/test-items', ['q' => 'AC']);
-        $this->assertSame(['Acerola'], array_column($response->json()['items'], 'name'), 'not Açaí');
+            return $names;
+        };
+
+        $this->assertSame(['Açaí bowl'], $names('BOWL'));
+        $this->assertSame(['Acerola', 'Açaí bowl'], $names('AC'));
+        $this->assertSame(['Açaí bowl'], $names('acai'));
+        $this->assertSame(['Pão de queijo'], $names('PAO'));
+        $this->assertSame(['Café'], $names('café'));
     }
 
     public function testSearchMatchesWildcardsLiterally(): void
     {
         $this->signInWith('test-items:read', 'test-items:write');
         $response = $this->get('/api/test-items', ['q' => '%']);
+        $this->assertSame([], $response->json()['items']);
 
+        $response = $this->get('/api/test-items', ['q' => '_']);
         $this->assertSame([], $response->json()['items']);
     }
 
@@ -90,16 +99,13 @@ final class ActiveControllerTest extends ApiTestCase
         $this->assertSame(['Banana'], array_column($response->json()['items'], 'name'));
     }
 
-    public function testUnknownFieldsOrExpandsAreRejected(): void
+    public function testASearchThatIsntTextIsRejected(): void
     {
         $this->signInWith('test-items:read', 'test-items:write');
-        $response = $this->get('/api/test-items', ['fields' => 'name,password', 'expand' => 'tags,owner']);
+        $response = $this->get('/api/test-items', ['q' => ['banana']]);
 
         $response->assertStatus(422);
-        $response->assertJsonContains(['errors' => [
-            'fields' => ['Unknown name in fields: password.'],
-            'expand' => ['Unknown name in expand: owner.'],
-        ]]);
+        $response->assertJsonContains(['errors' => ['q' => ['Q must be a string.']]]);
     }
 
     public function testFieldsAndExpandShapeTheItems(): void
@@ -111,21 +117,15 @@ final class ActiveControllerTest extends ApiTestCase
         $this->assertSame(['id', 'name', 'tags'], array_keys($response->json()['items'][0]));
     }
 
-    public function testFieldsAreACommaListNotAnArray(): void
+    public function testFieldsOfAnExpandedRelationShapeIt(): void
     {
+        $id = $this->idOf('Banana');
+        $this->assertTrue(new TestTag(['item_id' => $id, 'label' => 'fruit'])->save(false));
         $this->signInWith('test-items:read', 'test-items:write');
-        $response = $this->get('/api/test-items', ['fields' => ['id', 'name']]);
+        $response = $this->get('/api/test-items', ['fields' => 'id,tags.label', 'expand' => 'tags', 'q' => 'banana']);
 
-        $response->assertStatus(422);
-        $response->assertJsonContains(['errors' => ['fields' => ['Fields must be a string.']]]);
-
-        $response = $this->get('/api/test-items', ['fields' => 'name , id,', 'limit' => 1]);
         $response->assertStatus(200);
-        $this->assertSame(['id', 'name'], array_keys($response->json()['items'][0]));
-
-        // Yii's serializer would show nothing for " name": it's rejected instead.
-        $response = $this->get('/api/test-items', ['fields' => ' name']);
-        $response->assertStatus(422);
+        $this->assertSame([['label' => 'fruit']], $response->json()['items'][0]['tags']);
     }
 
     public function testExpandedRelationsLoadWithoutTheKeyAmongTheFields(): void
@@ -191,7 +191,7 @@ final class ActiveControllerTest extends ApiTestCase
         $this->assertSame('First', TestItem::findOne($id)?->name);
     }
 
-    public function testDeleteHidesTheItemAndKeepsTheRow(): void
+    public function testDeleteRemovesTheItem(): void
     {
         $id = $this->idOf('Café');
         $this->signInWith('test-items:read', 'test-items:write');
@@ -205,9 +205,7 @@ final class ActiveControllerTest extends ApiTestCase
         $response = $this->get('/api/test-items', ['q' => 'cafe']);
         $this->assertSame(0, $response->json()['_meta']['totalCount']);
 
-        $row = TestItem::find()->andWhere(['id' => $id])->one();
-        $this->assertInstanceOf(TestItem::class, $row);
-        $this->assertNotNull($row->deleted_at);
+        $this->assertNull(TestItem::findOne($id));
     }
 
     private function idOf(string $name): int

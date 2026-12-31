@@ -7,8 +7,9 @@ namespace app\migrations;
 use app\core\db\Migration;
 
 /**
- * Users (app\core\models\User). Tokens sent by email (confirmation, password reset) are stored
- * as SHA-256 hashes. An email address is unique among users that aren't deleted.
+ * Users (app\domain\users\models\User). Tokens sent by email (confirmation, password reset) are stored
+ * as SHA-256 hashes. A deleted user keeps the row (`deleted_at`, ADR 018); an email address is
+ * unique among users that aren't deleted.
  */
 final class M261215100000CreateUserTable extends Migration
 {
@@ -28,7 +29,7 @@ final class M261215100000CreateUserTable extends Migration
             ...$this->versionColumns(),
             ...$this->timestampColumns(),
             ...$this->blameColumns(),
-            ...$this->softDeleteColumns(),
+            'deleted_at' => $this->timestamptz(),
         ]);
         $this->execute("ALTER TABLE {{%user}} ADD CONSTRAINT user_status_check CHECK (status IN ('inactive', 'active', 'disabled'))");
         $this->execute('CREATE UNIQUE INDEX user_email_unique ON {{%user}} (email) WHERE deleted_at IS NULL');

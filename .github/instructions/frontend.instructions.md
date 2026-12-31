@@ -11,7 +11,7 @@ These extend [`AGENTS.md`](../../AGENTS.md); read it first. [Adding a feature, s
 ```
 src/app/
 ├── core/        what the app runs on: constants/, enums/ (Permission), interceptors/, router/ (guards), services/ (AuthService, CurrentUserService, ThemeService), types/ (User, CurrentUser, problem.ts)
-├── shared/      what features reuse: components/ (layouts, data-table, field-errors...), validators/, ui/ (Spartan), testing/
+├── shared/      what features reuse: components/ (layouts, data-table, field-errors...), types/ (Page), validators/, ui/ (Spartan), testing/
 └── features/<feature>/
     ├── <feature>.routes.ts   loaded by app.routes.ts with loadChildren
     ├── pages/<name>-page/    one per route
@@ -24,8 +24,8 @@ Features never import each other; no folder exists empty. `npm run lint` checks 
 
 ## HTTP and the session
 
-- Call the API with relative `api/...` URLs (`API_BASE`). The interceptor adds the bearer token (kept in `localStorage`, ADR 011), refreshes it in its last hour, and on a 401 sends the user to `/auth/login?returnUrl=...`; pages don't handle 401.
-- Types: written by hand, mirroring the backend's `fields()` and request models (snake_case). Change them in the same change as the endpoint (ADR 009).
+- Call the API with relative `api/v1/...` URLs (`API_BASE`). The interceptor adds the bearer token (kept in `localStorage`, ADR 013), refreshes it in its last hour, and on a 401 sends the user to `/auth/login?returnUrl=...`; pages don't handle 401.
+- Types: written by hand, mirroring the backend's `fields()` and request models (snake_case). Change them in the same change as the endpoint (ADR 010).
 - Guard routes with `permissionGuard(Permission.X)`; show or hide actions with `CurrentUserService.hasPermission()`. The API enforces permissions regardless.
 
 ## Components
@@ -58,7 +58,9 @@ return submit(this.form, async () => {
 
 - Spartan components from `shared/ui` (`ng g @spartan-ng/cli:ui <name>` adds one), imported as `@spartan-ng/helm/<name>`; lucide icons through `@ng-icons`.
 - Theme tokens only (`bg-background`, `text-muted-foreground`, `text-destructive`); no palette colors or `dark:` variants.
-- Lists: `app-data-table` with an `actions` column; create and edit in a dialog component that saves itself; destructive actions confirmed in `hlm-alert-dialog`; success as a `toast`.
+- Lists: `app-data-table` with an `actions` column holding one ellipsis button per row (`aria-label="Actions for <name>"`) that opens an `hlm-dropdown-menu` of the row's actions; a list endpoint's response is a `Page<T>` (`shared/types/page.ts`); create and edit in a dialog component that saves itself; destructive actions confirmed in `hlm-alert-dialog`; success as a `toast`.
+- An `hlm-select` shows `itemToString(value)` in its trigger, never the chosen item's text, so one whose values aren't their labels (ids, enum values) gets `[itemToString]`, built with `selectLabels()` from `@spartan-ng/helm/select`.
+- The top bar's section links are `SECTIONS` in `shared/components/app-header/app-header.ts`, each shown to those with its permission: a feature with a page of its own adds a line there.
 
 ## Accessibility
 
@@ -66,7 +68,7 @@ Every control has a label; icon-only buttons have an `aria-label`; errors are `r
 
 ## Tests
 
-Vitest specs next to the file (`*.spec.ts`), run with `npm test`. `provideHttpClientTesting()` and `HttpTestingController` for requests; a fake `CurrentUserService` for permissions; overlays found in `document` through `shared/testing` (`button`, `dialog`, `menuItemNames`). After a save that reloads a list, let the promise settle and `TestBed.tick()` rather than `whenStable()`, which waits for the unanswered request.
+Vitest specs next to the file (`*.spec.ts`), run with `npm test`. `provideHttpClientTesting()` and `HttpTestingController` for requests; a fake `CurrentUserService` for permissions; overlays found in `document` through `shared/testing` (`button`, `dialog`, `menuItemNames`, `rowAction(root, row, action)` for a row's menu item), and `aPage(items)` for a list's response. After a save that reloads a list, let the promise settle and `TestBed.tick()` rather than `whenStable()`, which waits for the unanswered request.
 
 ## Checks
 

@@ -89,10 +89,12 @@ final class Jwt extends Component
      */
     public function issue(string $subject, array $claims = []): string
     {
+        $id = bin2hex(random_bytes(16));
+
         $now = $this->now->now();
         $builder = $this->configuration->builder()
             ->relatedTo($subject)
-            ->identifiedBy(bin2hex(random_bytes(16)))
+            ->identifiedBy($id)
             ->issuedBy(self::nonEmpty($this->issuer))
             ->permittedFor(self::nonEmpty($this->audience))
             ->issuedAt($now)
@@ -132,6 +134,7 @@ final class Jwt extends Component
             return null;
         }
 
+        // Parser::parse() only promises a Token; claims() exists on UnencryptedToken alone.
         return $token instanceof UnencryptedToken
             && $this->configuration->validator()->validate($token, ...$this->configuration->validationConstraints())
             ? $token

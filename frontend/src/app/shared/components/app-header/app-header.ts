@@ -27,6 +27,11 @@ export function initialsOf(
   return letter === '' ? '?' : letter.toUpperCase();
 }
 
+/** The app's sections, in the top bar for those who may open them. A feature adds its own here. */
+const SECTIONS: readonly { path: string; label: string; permission: Permission }[] = [
+  { path: '/users', label: 'Users', permission: Permission.UsersRead },
+];
+
 /**
  * The signed-in pages' top bar: the logo to home and the app's sections on the left;
  * the theme toggle and the account menu (who is signed in, edit profile, manage users, sign out)
@@ -56,6 +61,11 @@ export class AppHeader {
   protected readonly profile = this.currentUser.profile;
   protected readonly initials = computed(() =>
     initialsOf(this.profile()?.name, this.profile()?.email),
+  );
+  protected readonly links = computed(() =>
+    this.profile() === null
+      ? []
+      : SECTIONS.filter((section) => this.currentUser.hasPermission(section.permission)),
   );
   protected readonly canManageUsers = computed(
     () => this.profile() !== null && this.currentUser.hasPermission(Permission.UsersRead),

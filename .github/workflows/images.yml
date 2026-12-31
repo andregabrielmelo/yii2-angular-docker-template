@@ -3,7 +3,9 @@ name: Images
 # Builds the production images and checks them together (scripts/smoke-test.sh: the app, its
 # headers and cache, signing in, an authenticated request), on every change that could break
 # them. On main (a merged release or hotfix) it then pushes the images it tested to GitHub's
-# registry, tagged with the commit: ghcr.io/<owner>/<repo>/api and /web.
+# registry, tagged with the commit and as latest: ghcr.io/<owner>/<repo>/api and /web. Then, once
+# the server is set up for it (the DEPLOY_HOST variable), Deploy runs deploy/server/deploy.sh on the
+# server over SSH, which pulls and starts latest (deploy/README.md, Automatic deploys).
 on:
   push:
     branches:
@@ -68,18 +70,60 @@ jobs:
           # GHCR names must be lowercase.
           prefix="ghcr.io/${REPOSITORY,,}"
           echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$REGISTRY_USER" --password-stdin
+          # latest is what the server runs; the commit's tag stays for rolling back. main's runs
+          # never cancel one another (concurrency above), so latest only moves forward.
           for image in api web; do
-            docker tag "app-$image:smoke" "$prefix/$image:$SHA"
-            docker push "$prefix/$image:$SHA"
+            for tag in "$SHA" latest; do
+              docker tag "app-$image:smoke" "$prefix/$image:$tag"
+              docker push "$prefix/$image:$tag"
+            done
           done
           docker logout ghcr.io
           {
             echo "### Images"
             echo
-            echo "Set these in the server's deploy/.env, then pull and up (deploy/README.md):"
+            echo "Pushed as latest (what the server's .env names) and as this commit, to roll back to (deploy/README.md):"
             echo
             echo '```'
-            echo "API_IMAGE=$prefix/api:$SHA"
-            echo "WEB_IMAGE=$prefix/web:$SHA"
+            echo "API_IMAGE=$prefix/api:latest"
+            echo "WEB_IMAGE=$prefix/web:latest"
+            echo "./deploy.sh $SHA   # roll back to this release"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy
+    needs: images
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_HOST != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # No command: the key's forced command, deploy.sh, deploys latest. The Compose file goes on
+      # standard input: deploy.sh refuses the release if it differs from the server's copy.
+      # The host key is pinned (DEPLOY_KNOWN_HOSTS), never scanned at deploy time.
+      - name: Deploy over SSH
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          : "${DEPLOY_SSH_KEY:?Set the DEPLOY_SSH_KEY secret in the production environment}"
+          : "${DEPLOY_KNOWN_HOSTS:?Set the DEPLOY_KNOWN_HOSTS secret in the production environment}"
+          ssh_dir="$RUNNER_TEMP/ssh"
+          install -m 0700 -d "$ssh_dir"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$ssh_dir/key"
+          chmod 0600 "$ssh_dir/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          ssh -T -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+            "deploy@$DEPLOY_HOST" < deploy/compose.prod.yaml

@@ -1,4 +1,4 @@
-// Fails when src/app strays from its structure (ADR 027, the frontend rules' Project structure):
+// Fails when src/app strays from its structure (the frontend rules' Project structure):
 // - core/, shared/ and each feature hold only their own kinds of folders;
 // - a component's file is named after its folder, under a feature's pages/ or components/, or
 //   shared/components/;

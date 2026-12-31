@@ -6,188 +6,192 @@ namespace tests\Unit;
 
 use app\core\behaviors\SoftDeleteBehavior;
 use app\core\models\AuditLog;
+use Closure;
+use LogicException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use tests\Support\App\TestFlag;
-use tests\Support\App\TestFlagStatus;
-use tests\Support\App\TestItem;
 use tests\Support\TestCase;
 use yii\base\InvalidConfigException;
 use yii\base\ModelEvent;
-use yii\db\AfterSaveEvent;
 use yii\db\Query;
+use yii\db\StaleObjectException;
 
+/**
+ * SoftDeleteBehavior on TestFlag, which marks deleted rows with `is_deleted` and has an
+ * optimistic lock.
+ */
 final class SoftDeleteBehaviorTest extends TestCase
 {
-    public function testAFlagIsSetAndClearedAndTheScopesFollowIt(): void
+    public function testSoftDeleteAndRestoreSaveTheValuesThroughSave(): void
     {
-        $flag = $this->flag('Caqui');
-        $version = $flag->version;
+        $flag = $this->flag('Caju');
+        $this->assertFalse($flag->getIsDeleted());
 
-        $this->assertSame(1, $flag->delete());
-        $this->assertTrue($flag->is_deleted);
-        $this->assertTrue($flag->isDeleted());
-        $this->assertSame($version + 1, $flag->version);
-        $this->assertNull(TestFlag::find()->notDeleted()->andWhere(['id' => $flag->id])->one());
-        $this->assertNotNull(TestFlag::find()->deleted()->andWhere(['id' => $flag->id])->one());
+        $this->assertTrue($flag->softDelete());
+        $this->assertTrue($flag->getIsDeleted());
+        $this->assertSame(['is_deleted' => true, 'version' => 1], $this->stored($flag));
 
-        $this->assertSame(1, $flag->restore());
-        $this->assertFalse($flag->is_deleted);
-        $this->assertFalse($flag->isDeleted());
-        $this->assertNotNull(TestFlag::find()->notDeleted()->andWhere(['id' => $flag->id])->one());
-        $this->assertSame(['soft_deleted', 'restored'], $this->auditActions('test_flag', $flag->id));
+        $this->assertTrue($flag->restore());
+        $this->assertFalse($flag->getIsDeleted());
+        $this->assertSame(['is_deleted' => false, 'version' => 2], $this->stored($flag));
     }
 
-    public function testDeletingTwiceOrRestoringAVisibleRowChangesNothing(): void
+    public function testBothAreIdempotent(): void
     {
-        $flag = $this->flag('Lima');
-        $this->assertSame(1, $flag->restore());
-        $flag->delete();
-        $version = $flag->version;
+        $flag = $this->flag('Jambo');
+        $events = $this->countEvents($flag);
 
-        $this->assertSame(1, $flag->delete());
-        $this->assertSame($version, $flag->version);
-        $this->assertSame(['beforeSoftDelete', 'afterSoftDelete'], $flag->hookCalls);
+        $this->assertTrue($flag->restore());
+        $this->assertTrue($flag->softDelete());
+        $updatedAt = $flag->updated_at;
+        $this->assertTrue($flag->softDelete());
+
+        $this->assertSame(['is_deleted' => true, 'version' => 1], $this->stored($flag));
+        $this->assertSame($updatedAt, $flag->updated_at);
+        $this->assertSame([SoftDeleteBehavior::EVENT_BEFORE_SOFT_DELETE, SoftDeleteBehavior::EVENT_AFTER_SOFT_DELETE], $events());
     }
 
-    public function testTheAfterEventCarriesTheOldValues(): void
+    public function testEachChangeRaisesItsEvents(): void
     {
-        $flag = $this->flag('Pitanga');
-        $changed = null;
-        $flag->on(SoftDeleteBehavior::EVENT_AFTER_SOFT_DELETE, static function (AfterSaveEvent $event) use (&$changed): void {
-            $changed = $event->changedAttributes;
-        });
+        $flag = $this->flag('Amora');
+        $events = $this->countEvents($flag);
 
-        $flag->delete();
-
-        $this->assertSame(['is_deleted' => false], $changed);
-    }
-
-    public function testTheAfterEventCarriesAnAttributeTheModelNeverLoaded(): void
-    {
-        // A new model doesn't load its column defaults, so `deleted_at` isn't among its old values.
-        $item = new TestItem(['name' => 'Cajá']);
-        $item->save();
-        $changed = null;
-        $item->on(SoftDeleteBehavior::EVENT_AFTER_SOFT_DELETE, static function (AfterSaveEvent $event) use (&$changed): void {
-            $changed = $event->changedAttributes;
-        });
-
-        $item->delete();
-
-        $this->assertSame(['deleted_at' => null], $changed);
-    }
-
-    public function testSafeDeleteRemovesTheRowWhenNothingPointsAtIt(): void
-    {
-        $flag = $this->flag('Acerola');
-
-        $this->assertSame(1, $flag->safeDelete());
-        $this->assertNull(TestFlag::find()->andWhere(['id' => $flag->id])->one());
-    }
-
-    public function testSafeDeleteFallsBackToSoftDeleteOnAForeignKey(): void
-    {
-        $flag = $this->flag('Graviola');
-        TestFlag::getDb()->createCommand()->insert('{{%test_flag_child}}', ['flag_id' => $flag->id])->execute();
-
-        $this->assertSame(1, $flag->safeDelete());
-        $this->assertTrue(TestFlag::find()->andWhere(['id' => $flag->id])->one()?->is_deleted);
-    }
-
-    public function testHooksRunAroundTheChangeAndCanCancelIt(): void
-    {
-        $flag = $this->flag('Umbu');
-        $flag->delete();
+        $flag->softDelete();
         $flag->restore();
-        $this->assertSame(['beforeSoftDelete', 'afterSoftDelete', 'beforeRestore', 'afterRestore'], $flag->hookCalls);
 
-        $locked = $this->flag('locked');
-        $this->assertFalse($locked->delete());
-        $this->assertFalse(TestFlag::find()->andWhere(['id' => $locked->id])->one()?->is_deleted);
+        $this->assertSame([
+            SoftDeleteBehavior::EVENT_BEFORE_SOFT_DELETE,
+            SoftDeleteBehavior::EVENT_AFTER_SOFT_DELETE,
+            SoftDeleteBehavior::EVENT_BEFORE_RESTORE,
+            SoftDeleteBehavior::EVENT_AFTER_RESTORE,
+        ], $events());
     }
 
-    public function testABeforeEventCanCancelARestore(): void
+    public function testAStaleVersionThrows(): void
     {
-        $flag = $this->flag('Jaca');
-        $flag->delete();
-        $flag->on(SoftDeleteBehavior::EVENT_BEFORE_RESTORE, static function (ModelEvent $event): void {
+        $flag = $this->flag('Ameixa');
+        $sameRow = TestFlag::findOne($flag->id);
+        $this->assertNotNull($sameRow);
+        $this->assertTrue($flag->softDelete());
+        $this->assertTrue($flag->restore());
+
+        $this->expectException(StaleObjectException::class);
+        $sameRow->softDelete();
+    }
+
+    public function testABeforeHandlerCancelsAndWhatItWroteRollsBack(): void
+    {
+        $flag = $this->flag('Damasco');
+        $flag->on(SoftDeleteBehavior::EVENT_BEFORE_SOFT_DELETE, static function (ModelEvent $event) use ($flag): void {
+            TestFlag::updateAll(['name' => 'Written'], ['id' => $flag->id]);
             $event->isValid = false;
         });
 
-        $this->assertFalse($flag->restore());
-        $this->assertTrue(TestFlag::find()->andWhere(['id' => $flag->id])->one()?->is_deleted);
+        $this->assertFalse($flag->softDelete());
+
+        $this->assertFalse($flag->getIsDeleted());
+        $this->assertSame(['name' => 'Damasco', 'is_deleted' => false, 'version' => 0], $this->stored($flag, ['name']));
     }
 
-    public function testEnumsAreStoredAsTheirValueAndCallableStringsAsThemselves(): void
+    public function testAnAfterHandlerRunsInTheTransaction(): void
     {
-        $flag = $this->flag('Sapoti');
-        $flag->attachBehavior(SoftDeleteBehavior::NAME, [
-            'class' => SoftDeleteBehavior::class,
-            'softDeleteAttributeValues' => ['status' => TestFlagStatus::Deleted],
-            'restoreAttributeValues' => ['status' => TestFlagStatus::Active],
-        ]);
-        $flag->delete();
-        $this->assertSame('deleted', $this->statusOf($flag));
-        $flag->restore();
-        $this->assertSame('active', $this->statusOf($flag));
+        $flag = $this->flag('Durião');
+        $flag->on(SoftDeleteBehavior::EVENT_AFTER_SOFT_DELETE, static fn(): never => throw new LogicException('After failed.'));
 
-        $flag->attachBehavior(SoftDeleteBehavior::NAME, [
-            'class' => SoftDeleteBehavior::class,
-            'softDeleteAttributeValues' => ['status' => 'date'],
-            'restoreAttributeValues' => ['status' => 'active'],
-        ]);
-        $flag->delete();
-        $this->assertSame('date', $this->statusOf($flag));
+        try {
+            $flag->softDelete();
+            $this->fail('The handler threw.');
+        } catch (LogicException) {
+        }
+
+        $this->assertSame(['is_deleted' => false, 'version' => 0], $this->stored($flag));
     }
 
-    public function testAnUnknownAttributeFailsWhenUsed(): void
+    public function testTheAuditLogRecordsAnUpdate(): void
     {
-        $item = new TestItem(['name' => 'Trash']);
-        $this->assertTrue($item->save());
-        $item->attachBehavior(SoftDeleteBehavior::NAME, [
-            'class' => SoftDeleteBehavior::class,
-            'softDeleteAttributeValues' => ['is_trashed' => true],
-            'restoreAttributeValues' => ['is_trashed' => false],
-        ]);
+        $flag = $this->flag('Jabuticaba');
+        $flag->softDelete();
 
+        $rows = new Query()->from(AuditLog::tableName())
+            ->where(['table_name' => 'test_flag', 'record_id' => (string) $flag->id])
+            ->orderBy(['id' => SORT_ASC])
+            ->all();
+        $this->assertSame(['created', 'updated'], array_column($rows, 'action'));
+        $newValues = $rows[1]['new_values'];
+        $this->assertSame(['is_deleted' => true], is_string($newValues) ? json_decode($newValues, true, flags: JSON_THROW_ON_ERROR) : $newValues);
+    }
+
+    public function testByDefaultItSetsDeletedAtToTheTime(): void
+    {
+        $behavior = new SoftDeleteBehavior();
+
+        $this->assertSame(['deleted_at' => null], $behavior->restoreAttributeValues);
+        $value = $behavior->softDeleteAttributeValues['deleted_at'] ?? null;
+        $this->assertInstanceOf(Closure::class, $value);
+        $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{6}[+-]\d{2}:\d{2}$/', $value(new TestFlag()));
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    #[DataProvider('invalidConfigs')]
+    public function testItNeedsValuesForTheSameAttributes(array $config): void
+    {
         $this->expectException(InvalidConfigException::class);
-        $this->expectExceptionMessage('"is_trashed"');
-        $item->delete();
+        new SoftDeleteBehavior($config);
     }
 
-    public function testAMissingRestoreValueFailsOnAttach(): void
+    /**
+     * @return array<string, array{array<string, mixed>}>
+     */
+    public static function invalidConfigs(): array
     {
-        $this->expectException(InvalidConfigException::class);
-        new TestFlag()->attachBehavior(SoftDeleteBehavior::NAME, [
-            'class' => SoftDeleteBehavior::class,
-            'softDeleteAttributeValues' => ['is_deleted' => true],
-        ]);
-    }
-
-    private function statusOf(TestFlag $flag): mixed
-    {
-        return new Query()->select('status')->from('{{%test_flag}}')->where(['id' => $flag->id])->scalar();
+        return [
+            'no values' => [['softDeleteAttributeValues' => [], 'restoreAttributeValues' => []]],
+            'other attributes' => [['softDeleteAttributeValues' => ['is_deleted' => true], 'restoreAttributeValues' => ['deleted_at' => null]]],
+            'a computed restore value' => [['softDeleteAttributeValues' => ['is_deleted' => true], 'restoreAttributeValues' => ['is_deleted' => static fn(): bool => false]]],
+        ];
     }
 
     private function flag(string $name): TestFlag
     {
         $flag = new TestFlag(['name' => $name]);
-        $this->assertTrue($flag->save());
-        // As the row is: is_deleted is the column's default, which a new model doesn't load.
-        $flag->refresh();
+        $this->assertTrue($flag->save(), json_encode($flag->errors, JSON_THROW_ON_ERROR));
 
         return $flag;
     }
 
     /**
-     * @return list<string>
+     * The row as stored: `is_deleted`, `version` and the $columns asked for.
+     *
+     * @param list<string> $columns
+     *
+     * @return array<string, mixed>
      */
-    private function auditActions(string $table, int $id): array
+    private function stored(TestFlag $flag, array $columns = []): array
     {
-        /** @var list<string> */
-        return new Query()->select('action')->from(AuditLog::tableName())
-            ->where(['table_name' => $table, 'record_id' => (string) $id])
-            ->andWhere(['not', ['action' => 'created']])
-            ->orderBy(['id' => SORT_ASC])
-            ->column();
+        $row = new Query()->select([...$columns, 'is_deleted', 'version'])->from(TestFlag::tableName())->where(['id' => $flag->id])->one();
+        $this->assertIsArray($row);
+
+        return array_map(static fn(mixed $value): mixed => is_numeric($value) ? (int) $value : $value, $row);
+    }
+
+    /**
+     * Records the behavior's events $flag raises.
+     *
+     * @return Closure(): list<string> the events so far, in order
+     */
+    private function countEvents(TestFlag $flag): Closure
+    {
+        $events = [];
+        foreach ([SoftDeleteBehavior::EVENT_BEFORE_SOFT_DELETE, SoftDeleteBehavior::EVENT_AFTER_SOFT_DELETE, SoftDeleteBehavior::EVENT_BEFORE_RESTORE, SoftDeleteBehavior::EVENT_AFTER_RESTORE] as $name) {
+            $flag->on($name, static function () use (&$events, $name): void {
+                $events[] = $name;
+            });
+        }
+
+        return static function () use (&$events): array {
+            return $events;
+        };
     }
 }

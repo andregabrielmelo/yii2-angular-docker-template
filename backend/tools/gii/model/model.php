@@ -38,13 +38,6 @@ foreach (['timestamp' => ['created_at' => 'createdAtAttribute', 'updated_at' => 
         $behaviorLines[] = "\$behaviors['$key'] = [$off] + \$$key;";
     }
 }
-$softDelete = $has('deleted_at');
-if (!$softDelete) {
-    $behaviorLines[] = 'unset($behaviors[SoftDeleteBehavior::NAME]);';
-} elseif (!$has('updated_at') || !$has('updated_by')) {
-    $touch = implode(', ', array_map(static fn(string $c): string => "'$c'", array_filter(['updated_at', 'updated_by'], $has)));
-    $behaviorLines[] = "\$behaviors[SoftDeleteBehavior::NAME]['touchAttributes'] = [$touch];";
-}
 $hasDates = false;
 foreach ($tableSchema->columns as $name => $column) {
     $hasDates = $hasDates || (!$hidden($name) && $isDate($column->type));
@@ -58,12 +51,9 @@ declare(strict_types=1);
 namespace <?= $generator->ns ?>;
 
 <?php if ($relations !== []): ?>
-use app\core\db\ActiveQuery;
+use yii\db\ActiveQuery;
 <?php endif ?>
 use <?= ltrim($generator->baseClass, '\\') ?>;
-<?php if ($behaviorLines !== []): ?>
-use app\core\behaviors\SoftDeleteBehavior;
-<?php endif ?>
 <?php if ($hasDates): ?>
 use app\core\helpers\DateHelper;
 <?php endif ?>

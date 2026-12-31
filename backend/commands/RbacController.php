@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace app\commands;
 
-use app\core\enums\Permission;
-use app\core\enums\Role;
+use app\domain\users\enums\Permission;
+use app\domain\users\enums\Role;
 use Exception;
 use LogicException;
+use yii\base\Module;
 use yii\console\Controller;
 use yii\console\ExitCode;
 use yii\rbac\ManagerInterface;
@@ -18,10 +19,10 @@ use yii\rbac\ManagerInterface;
 final class RbacController extends Controller
 {
     public function __construct(
-        $id,
-        $module,
+        string $id,
+        Module $module,
         private readonly ManagerInterface $authManager,
-        $config = [],
+        array $config = [],
     ) {
         parent::__construct($id, $module, $config);
     }

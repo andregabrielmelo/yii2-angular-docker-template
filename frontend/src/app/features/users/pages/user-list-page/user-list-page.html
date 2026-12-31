@@ -27,18 +27,35 @@
 
 <ng-template #actionsCell let-context>
   @if (context.row.original.id !== myId()) {
+    <div class="flex justify-end">
+      <button
+        hlmBtn
+        variant="ghost"
+        size="icon-sm"
+        type="button"
+        align="end"
+        [attr.aria-label]="'Actions for ' + context.row.original.name"
+        [hlmDropdownMenuTrigger]="rowMenu"
+        [hlmDropdownMenuTriggerData]="{ $implicit: context.row.original }"
+      >
+        <ng-icon name="lucideEllipsis" aria-hidden="true" />
+      </button>
+    </div>
+  }
+</ng-template>
+
+<ng-template #rowMenu let-row>
+  <hlm-dropdown-menu class="w-40">
     <button
-      hlmBtn
-      variant="ghost"
-      size="sm"
+      hlmDropdownMenuItem
+      variant="destructive"
       type="button"
-      [attr.aria-label]="'Delete ' + context.row.original.name"
-      (click)="confirmDelete(context.row.original)"
+      (triggered)="confirmDelete(row)"
     >
       <ng-icon name="lucideTrash2" aria-hidden="true" />
       Delete
     </button>
-  }
+  </hlm-dropdown-menu>
 </ng-template>
 
 <hlm-alert-dialog #deleteDialog="hlmAlertDialog">
