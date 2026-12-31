@@ -27,7 +27,7 @@ Write `"$name"` and `"$user->email"`, not `"{$name}"`. Use braces only when the 
 
 ```php
 "removed role $name"            // a variable
-"/api/users/$user->id"          // one property
+"/api/v1/users/$user->id"          // one property
 "{$row['id']}"                  // array access
 "{$order->customer->name}"      // a chain
 "{$item->label()}"              // a call

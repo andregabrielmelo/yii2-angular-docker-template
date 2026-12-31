@@ -22,5 +22,5 @@ export interface User {
   permissions?: string[];
 }
 
-/** GET /api/users/me: the user, with their roles and permissions always present. */
+/** GET /api/v1/users/me: the user, with their roles and permissions always present. */
 export type CurrentUser = User & Required<Pick<User, 'roles' | 'permissions'>>;

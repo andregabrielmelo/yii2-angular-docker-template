@@ -7,7 +7,7 @@ namespace app\modules\v1\users\requests;
 use yii\base\Model;
 
 /**
- * What an admin sends to create a user (POST /api/users) or change one (PATCH /api/users/{id}),
+ * What an admin sends to create a user (POST /api/v1/users) or change one (PATCH /api/v1/users/{id}),
  * where a field left out stays as it is.
  */
 final class UserRequest extends Model

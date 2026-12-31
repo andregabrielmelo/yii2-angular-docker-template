@@ -58,7 +58,7 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
     public const int RATE_LIMIT = 300;
     public const int RATE_WINDOW = 60;
 
-    /** Someone signs up (/api/auth/register). */
+    /** Someone signs up (/api/v1/auth/register). */
     public const string SCENARIO_REGISTER = 'register';
     /** An admin creates or changes a user (UsersController). */
     public const string SCENARIO_ADMIN_CREATE = 'admin-create';

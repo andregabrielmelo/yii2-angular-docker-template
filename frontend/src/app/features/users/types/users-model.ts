@@ -1,9 +1,9 @@
 import type { User } from '../../../core/types/user';
 
-// Shapes returned by the API's /api/users endpoints.
+// Shapes returned by the API's /api/v1/users endpoints.
 export type UserRow = User;
 
-/** A page of users: GET /api/users. */
+/** A page of users: GET /api/v1/users. */
 export interface UserPage {
   items: User[];
   _meta: {

@@ -58,7 +58,7 @@ final class ProjectsTest extends ApiTestCase
     {
         $this->signInWith('projects:read');
 
-        $this->post('/api/projects', ['name' => 'Garden'])->assertStatus(403);
+        $this->post('/api/v1/projects', ['name' => 'Garden'])->assertStatus(403);
     }
 }
 ```

@@ -17,16 +17,16 @@ final class RateLimitTest extends ApiTestCase
     public function testSignedInRequestsAreCountedPerUser(): void
     {
         $this->signInAs();
-        $response = $this->get('/api/users/me');
+        $response = $this->get('/api/v1/users/me');
         $response->assertStatus(200);
         $response->assertHeader('X-Rate-Limit-Limit', (string) User::RATE_LIMIT);
         $response->assertHeader('X-Rate-Limit-Remaining', (string) (User::RATE_LIMIT - 1));
 
-        $response = $this->get('/api/users/me');
+        $response = $this->get('/api/v1/users/me');
         $response->assertHeader('X-Rate-Limit-Remaining', (string) (User::RATE_LIMIT - 2));
 
         $this->signInAs();
-        $response = $this->get('/api/users/me');
+        $response = $this->get('/api/v1/users/me');
         $response->assertHeader('X-Rate-Limit-Remaining', (string) (User::RATE_LIMIT - 1));
     }
 
@@ -35,7 +35,7 @@ final class RateLimitTest extends ApiTestCase
         $user = $this->signInAs();
         Yii::$app->cache->set([User::class, 'rate-limit', $user->id], [0, time()]);
 
-        $response = $this->get('/api/users/me');
+        $response = $this->get('/api/v1/users/me');
 
         $response->assertStatus(429);
         $response->assertJsonContains(['code' => 0]);
@@ -45,7 +45,7 @@ final class RateLimitTest extends ApiTestCase
     public function testGuestsArentLimitedByTheApi(): void
     {
         $this->withHeader('Content-Type', 'application/json');
-        $response = $this->post('/api/auth/login', ['email' => 'nobody@example.com', 'password' => 'guess']);
+        $response = $this->post('/api/v1/auth/login', ['email' => 'nobody@example.com', 'password' => 'guess']);
 
         $response->assertStatus(401);
         $response->assertHeaderMissing('X-Rate-Limit-Limit');

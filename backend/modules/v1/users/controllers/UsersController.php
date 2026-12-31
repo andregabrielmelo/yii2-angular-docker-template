@@ -21,7 +21,7 @@ use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
 
 /**
- * The users admin: /api/users and /api/users/{id}, behind users:read and users:write.
+ * The users admin: /api/v1/users and /api/v1/users/{id}, behind users:read and users:write.
  * `?expand=roles,permissions` adds each user's roles and permissions. Create and update go through
  * UserService, which hashes the password and assigns the roles.
  *

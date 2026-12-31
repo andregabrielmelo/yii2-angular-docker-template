@@ -7,7 +7,7 @@ import { API_BASE } from '../constants/api-paths';
 import type { CurrentUser } from '../types/user';
 
 /**
- * The signed-in user, their roles and the permissions they grant, from GET /api/users/me (sent
+ * The signed-in user, their roles and the permissions they grant, from GET /api/v1/users/me (sent
  * with the access token, by authInterceptor). The answer is kept until the session changes (`clear()`, which
  * signing in and out call): a profile, or a 401 meaning no one is signed in. Any other failure
  * gives `null` but isn't kept, so the next `load()` asks again. Calls made while a request is
@@ -74,7 +74,7 @@ export class CurrentUserService {
     this.generation++;
   }
 
-  /** Applies a change the API has confirmed (PATCH /api/users/me answers with the profile). */
+  /** Applies a change the API has confirmed (PATCH /api/v1/users/me answers with the profile). */
   set(profile: CurrentUser): void {
     this.profileSignal.set(profile);
   }

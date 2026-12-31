@@ -24,7 +24,7 @@ Each record is one decision that holds today: the situation, what was decided, a
 
 | # | Decision |
 | --- | --- |
-| [009](009-urls-and-the-v1-module.md) | Unversioned URLs; the endpoints in a `v1` module |
+| [009](009-versioned-urls.md) | Versioned URLs: the endpoints under `/api/v1` |
 | [010](010-snake-case-json-and-hand-written-types.md) | snake_case JSON and hand-written frontend types |
 | [011](011-yii-error-format.md) | Errors in Yii's own shape, plus field errors and an integer code |
 | [012](012-english-and-pt-br.md) | Messages in English and pt-BR |

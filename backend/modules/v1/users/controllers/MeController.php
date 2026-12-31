@@ -13,8 +13,8 @@ use yii\db\Exception;
 use yii\web\UnauthorizedHttpException;
 
 /**
- * The signed-in user's own account: GET /api/users/me (profile, roles and permissions, what the
- * frontend loads after signing in) and PATCH /api/users/me (name).
+ * The signed-in user's own account: GET /api/v1/users/me (profile, roles and permissions, what the
+ * frontend loads after signing in) and PATCH /api/v1/users/me (name).
  */
 final class MeController extends Controller
 {

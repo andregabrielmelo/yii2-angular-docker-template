@@ -12,7 +12,7 @@ Bearer tokens need no server session and no CSRF protection. The template once h
   - an HS256 JWT signed with `JWT_SECRET` (at least 32 bytes);
   - claims `sub`, `jti`, `iss`, `aud`, `iat`, `nbf` and `exp`;
   - 30 seconds of leeway.
-- `POST /api/auth/refresh` trades a still-valid token for a new one.
+- `POST /api/v1/auth/refresh` trades a still-valid token for a new one.
 - `lcobucci/jwt` is used directly. `app\core\auth\Jwt` issues and verifies tokens, and `JwtHttpBearerAuth` hands the verified token to `User::findIdentityByAccessToken()`. A bad token is a 401, even on an optional action.
 - Nothing about tokens is stored, and there is no logout endpoint: signing out is the client forgetting its token. Every request looks the user up by `sub` among active users.
 - The Angular app keeps the token in `AuthService` and `localStorage['app.auth.token']`, refreshes it in its last hour, and follows other tabs through the `storage` event.

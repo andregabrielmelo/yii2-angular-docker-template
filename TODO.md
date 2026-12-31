@@ -12,7 +12,7 @@ Sign-in is one 24-hour JWT for now, kept in the browser's `localStorage`, with n
 
 The design to bring back when a project needs it (it was built and tested once, on this branch's history):
 
-- **Two tokens.** A 15-minute JWT kept only in `AuthService`'s memory. A refresh token, a random `OpaqueToken`, in an HttpOnly, `Secure`, `SameSite=Strict` cookie on `/api/auth` (`AUTH_COOKIE_SECURE` off for plain-HTTP development). Clients that aren't browsers send `"client": "cli"` and get it in the body.
+- **Two tokens.** A 15-minute JWT kept only in `AuthService`'s memory. A refresh token, a random `OpaqueToken`, in an HttpOnly, `Secure`, `SameSite=Strict` cookie on `/api/v1/auth` (`AUTH_COOKIE_SECURE` off for plain-HTTP development). Clients that aren't browsers send `"client": "cli"` and get it in the body.
 - **A `user_session` row per sign-in**, with:
   - `user_id`;
   - `token_hash` (SHA-256 of the current refresh token, unique) and `previous_token_hash`;
