@@ -15,7 +15,7 @@ What the template is built on, the version it pins, and where the official docum
 | Composer | 2 | [Documentation](https://getcomposer.org/doc/) |
 | PHPUnit | 13 | [Documentation](https://docs.phpunit.de/en/13.5/) ([ADR 008](adr/008-phpunit.md)) |
 | PHPStan | 2 (level 8, strict rules) | [Documentation](https://phpstan.org/user-guide/getting-started), [PHPDoc types](https://phpstan.org/writing-php-code/phpdoc-types), [error identifiers](https://phpstan.org/error-identifiers) |
-| PHP-CS-Fixer | 3 | [Documentation](https://cs.symfony.com/), [rules](https://cs.symfony.com/doc/rules/index.html) |
+| PHP-CS-Fixer | 3 | [Documentation](https://cs.symfony.com/), [rules](https://cs.symfony.com/doc/rules/index.html), [rule sets](https://cs.symfony.com/doc/ruleSets/index.html) |
 | phpstan-phpunit, phpstan-deprecation-rules | 2 | [phpstan-phpunit](https://github.com/phpstan/phpstan-phpunit), [phpstan-deprecation-rules](https://github.com/phpstan/phpstan-deprecation-rules) |
 | yii2-extensions/phpstan | 0.7 | [Repository](https://github.com/yii2-extensions/phpstan), [documentation](https://yii2-framework.github.io/docs/extensions/phpstan/) |
 | PHP Mess Detector | 3 | [Documentation](https://phpmd.org/documentation/index.html), [rules](https://phpmd.org/rules/index.html) |
@@ -28,13 +28,19 @@ What the template is built on, the version it pins, and where the official docum
 
 | Reference | What it's for here |
 | --- | --- |
-| [PER Coding Style](https://www.php-fig.org/per/coding-style/) | The code style PHP-CS-Fixer applies |
-| [PHP-FIG PSRs](https://www.php-fig.org/psr/) | Autoloading (PSR-4), logging and container interfaces |
-| [PHP The Right Way](https://phptherightway.com/) | General good practice, and a source of the conventions |
+| [PER Coding Style](https://www.php-fig.org/per/coding-style/) | The code style PHP-CS-Fixer applies (`@PER-CS`); it replaces PSR-12 |
+| [PSR-1: Basic Coding Standard](https://www.php-fig.org/psr/psr-1/) | Tags, encoding, names, and side effects ([conventions](php-conventions.md#s-standards) S1) |
+| [PSR-4: Autoloader](https://www.php-fig.org/psr/psr-4/) | Namespaces and file paths, checked by `composer psr4` (S2) |
+| [PSR-12: Extended Coding Style](https://www.php-fig.org/psr/psr-12/) | PER-CS's predecessor; read PER-CS instead |
+| [PHP-FIG PSRs](https://www.php-fig.org/psr/) | The rest of PHP-FIG's interfaces, such as PSR-20's clock (`psr/clock`) |
+| [PHP The Right Way](https://phptherightway.com/) | General good practice, and a source of the conventions; its [Code Style Guide](https://phptherightway.com/#code_style_guide) is the source of section S |
+| [Clean Code PHP](https://github.com/jupeter/clean-code-php) | Naming, functions, objects and SOLID in PHP: the source of section D of the conventions |
 | [PHP Books](https://php-books.net/) | A curated list of PHP books, for going deeper than the manual and the guides |
 | [The Definitive Guide to Yii 2.0](https://www.yiiframework.com/doc/guide/2.0/en) | How Yii is meant to be used: the source for the framework parts of the conventions (the Backend table above links its REST, Active Record, behaviors and RBAC chapters) |
 | [Yii 2.0 Cookbook](https://github.com/samdark/yii2-cookbook/tree/master/book) | Practices from Yii's maintainers; the ones that fit a REST API are C15 to C23 in the conventions. It predates PHP 8 and Yii 2.0.5x: check its samples against the guide |
 | [PHP and Yii 2 conventions](php-conventions.md) | This repository's own rules, built on the above |
+
+Not used here, for comparison: [PEAR Coding Standards](https://pear.php.net/manual/en/standards.php), [Symfony Coding Standards](https://symfony.com/doc/current/contributing/code/standards.html) (PER-CS plus Symfony's own rules) and [PHP_CodeSniffer](https://github.com/PHPCSStandards/PHP_CodeSniffer) (`phpcs`/`phpcbf`). PHP-CS-Fixer and PHPMD already check what they would ([ADR 007](adr/007-php-conventions.md)).
 
 ## Database
 

@@ -1,8 +1,25 @@
 # PHP and Yii 2 conventions
 
-How the backend's PHP is written, on top of the rules in [`AGENTS.md`](../AGENTS.md) (strict types, `final`, enums, `Yii::$app->db`, exceptions, `Yii::t`). The sources are [PHP: The Right Way](https://phptherightway.com/), the [Yii 2.0 guide](https://www.yiiframework.com/doc/guide/2.0/en) and its [API reference](https://www.yiiframework.com/doc/api/2.0), the [PHP manual](https://www.php.net/manual/en/), [PER Coding Style](https://www.php-fig.org/per/coding-style/) and [Php Inspections (EA Extended)](https://github.com/kalessil/phpinspectionsea/tree/master/docs); [Stack and references](references.md) lists the rest of the stack's docs. [ADR 007](adr/007-php-conventions.md) records why.
+How the backend's PHP is written, on top of the rules in [`AGENTS.md`](../AGENTS.md) (strict types, `final`, enums, `Yii::$app->db`, exceptions, `Yii::t`). The sources are [PHP: The Right Way](https://phptherightway.com/) (its [Code Style Guide](https://phptherightway.com/#code_style_guide) above all), the PHP-FIG standards ([PSR-1](https://www.php-fig.org/psr/psr-1/), [PSR-4](https://www.php-fig.org/psr/psr-4/), [PSR-12](https://www.php-fig.org/psr/psr-12/) and [PER Coding Style](https://www.php-fig.org/per/coding-style/), which replaces PSR-12), [Clean Code PHP](https://github.com/jupeter/clean-code-php), the [Yii 2.0 guide](https://www.yiiframework.com/doc/guide/2.0/en) and its [API reference](https://www.yiiframework.com/doc/api/2.0), the [PHP manual](https://www.php.net/manual/en/) and [Php Inspections (EA Extended)](https://github.com/kalessil/phpinspectionsea/tree/master/docs); [Stack and references](references.md) lists the rest of the stack's docs. [ADR 007](adr/007-php-conventions.md) records why.
 
 **(tool)** marks a rule that `composer check` enforces: PHP-CS-Fixer fixes it (`composer cs:fix`), or PHPStan or PHPMD reports it. The other rules are up to the author and the review.
+
+## S. Standards
+
+The code follows the PHP-FIG standards, as [PHP: The Right Way](https://phptherightway.com/#code_style_guide) recommends. That way it reads like the packages it runs with. Each standard is enforced here as follows:
+
+| Standard | What it covers | How it's enforced |
+| --- | --- | --- |
+| [PSR-1](https://www.php-fig.org/psr/psr-1/) | `<?php` tags and UTF-8; StudlyCaps classes, camelCase methods, UPPER_CASE constants; a file declares symbols *or* has side effects, not both | PHP-CS-Fixer (`@PER-CS` includes `@PSR1`); PHPMD's `CamelCaseClassName`, `CamelCaseMethodName` and `ConstantNamingConventions`; the side-effects rule by review (S1) |
+| [PER Coding Style](https://www.php-fig.org/per/coding-style/) ([PSR-12](https://www.php-fig.org/psr/psr-12/)) | Layout: indentation, braces, spacing, `declare`, imports, keywords | PHP-CS-Fixer, `@PER-CS` and `@PER-CS:risky`. PER-CS replaces PSR-12 and includes it |
+| [PSR-4](https://www.php-fig.org/psr/psr-4/) | One class per file; the namespace follows the folder and the class follows the file name (S2) | `composer psr4`, part of `composer check`: Composer fails on a class that doesn't match its path |
+
+PHP_CodeSniffer, the PEAR and the Symfony standards aren't used: PHP-CS-Fixer and PHPMD already cover what they check ([ADR 007](adr/007-php-conventions.md)).
+
+- **S1.** A file either declares symbols (a class, an enum, an interface, functions) or does something (an entry point like `web/index.php` or `yii`, a config file that returns an array). Never both: loading a class must not change any state.
+- **S2.** One class, interface, trait or enum per file. The file is named after it, in the folder its namespace names (`app\domain\users\models\User` is `domain/users/models/User.php`).
+- **S3.** Yii's exceptions to the naming rules, which PSR-1 and PSR-4 allow or which `phpmd.xml` lists: lowercase namespaces (`app\commands`, `yii\web`); snake_case properties on request models, which are the JSON's field names ([ADR 010](adr/010-snake-case-json-and-hand-written-types.md)); enum cases in PascalCase (`Role::Admin`), as in the PHP manual.
+- **S4.** English for everything in the code: class, method, variable and file names, comments, log messages and commit messages. Text a user reads is English source text in `Yii::t()`, with its pt-BR translation ([ADR 012](adr/012-english-and-pt-br.md)).
 
 ## A. Imports and strings
 
@@ -128,9 +145,26 @@ The [cookbook](https://github.com/samdark/yii2-cookbook/tree/master/book)'s prac
 - **C22.** Keep the app stateless: no session (`enableSession` is off), and no files of its own beyond the logs. Anything several containers must share goes to a shared service (the database, or Redis for the cache: [ADR 016](adr/016-apcu-cache.md)) [scaling].
 - **C23.** Cache with an array key (`[__METHOD__, $id]`) and a duration or a dependency (`TagDependency`, invalidated where the data changes); never assume a hit (`getOrSet()`). The cache is trusted storage: never put request data in it unvalidated [caching].
 
+## D. Clean code
+
+From [Clean Code PHP](https://github.com/jupeter/clean-code-php), only the rules not already above. PHPMD enforces the ones marked (tool) at its limits; below those limits they're up to review.
+
+- **D1.** Names say what something is and can be read aloud: `$user`, `$expiresAt`, not `$u` or `$d`. Don't make the reader remember what a name stands for. (tool: `ShortVariable`, except Yii's `$id`, `$db` and `$q`)
+- **D2.** No redundant context: a class's name already says what its members belong to, so `$user->email`, not `$user->userEmail`.
+- **D3.** One word for one concept across the code: if finders are `find…()`, don't add `fetch…()` or `retrieve…()` for the same thing.
+- **D4.** Few parameters: three at most, as a rule. More usually means a request model or a small value object should carry them. (tool: `ExcessiveParameterList` at 10)
+- **D5.** No boolean flag parameters (`send(true)`): a flag means the function does two things, so write two functions. (tool: `BooleanArgumentFlag`)
+- **D6.** A function does one thing at one level of detail, and its name says what that is. Split a long method into well-named private ones rather than commenting its parts. (tool: `CyclomaticComplexity` 10, `NPathComplexity` 200, `ExcessiveMethodLength`)
+- **D7.** Put a condition with a meaning in a method named after it: `if ($user->isActive)` (`User::getIsActive()`), not `if ($user->status === UserStatus::Active->value && !$user->isDeleted)` at every call. Name it positively: `isActive`, not `isNotInactive`.
+- **D8.** Don't branch on an object's type (`instanceof` chains, `match` on a class): put the behavior in the type, or in an enum's method (`Role::permissions()`).
+- **D9.** Composition over inheritance. Extend Yii's and `core/`'s base classes, which are meant for it (B7); otherwise inject a collaborator (B27).
+- **D10.** No dead or commented-out code: delete it, git keeps the history. (tool: PHPMD's unused code rules, Rector's dead code set)
+
 ## The tools
 
-- `backend/.php-cs-fixer.dist.php`: PER-CS plus the rules marked (tool) above, and the template's own `App/no_unneeded_string_braces` (A2). `composer cs:fix` runs it twice (A1).
+- `backend/.php-cs-fixer.dist.php`: `@PER-CS` and `@PER-CS:risky` (S), `@PHP8x5Migration`, the rules marked (tool) above, and the template's own `App/no_unneeded_string_braces` (A2). `composer cs:fix` runs it twice (A1).
+- `composer psr4`: `composer dump-autoload --optimize --strict-psr --dry-run`, which fails when a class's namespace or file name doesn't match its PSR-4 folder (S2). It writes nothing.
+- `.githooks/pre-commit` (opt-in: `git config core.hooksPath .githooks`): PHP-CS-Fixer `--dry-run` on the staged backend PHP files, in the `api` container, so a style error stops the commit instead of failing CI ([ADR 020](adr/020-opt-in-pre-commit-hook.md)).
 - `backend/phpstan.neon`: level 8, phpstan-strict-rules (minus dynamic static calls, short ternaries and Yii's loose signatures), and phpstan-disallowed-calls (its dangerous, execution, insecure and loose lists, and `unserialize()`). A call that's genuinely needed gets `// @phpstan-ignore <identifier> (why)` on its line, or an `ignoreErrors` entry with a path.
 - `backend/phpstan.neon` also loads phpstan-phpunit (PHPUnit's assertions and mocks: `assertSame()` with types that can't match is an error) and phpstan-deprecation-rules (a call to anything `@deprecated` in Yii, PHP or a package).
 - `backend/phpmd.xml`: PHP Mess Detector's six rulesets (clean code, code size, controversial, design, naming, unused code), minus the rules that fight Yii (static `Yii::` calls, lowercase namespaces, `getIsX()` getters, snake_case request fields, long test names), each with the reason. It reports unused parameters, locals and private methods, complex methods (cyclomatic 10, NPath 200), big classes, empty `catch` blocks and superglobals. A method that implements an interface or overrides a parent gets `#[Override]`, which also tells PHPMD its unused parameters are the signature's. A finding that is by design gets `@SuppressWarnings("PHPMD.<Rule>")` in the doc comment with the reason (`env()` reads `$_ENV`, `UserService` holds one feature's flows); split a complex method rather than suppress it.

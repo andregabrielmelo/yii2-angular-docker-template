@@ -17,8 +17,9 @@ docker compose up -d              # start the stack (reads .env; every variable 
 docker compose ps                 # db should report "healthy"
 curl localhost:8080/api/health-check
 docker compose logs -f api        # PHP-FPM's output; the app logs to backend/runtime/logs/
-docker compose exec api composer check        # validate + normalize + PHP-CS-Fixer + PHPStan (level 8) + PHPMD + Rector + composer deps; must pass
+docker compose exec api composer check        # validate + normalize + PSR-4 + PHP-CS-Fixer + PHPStan (level 8) + PHPMD + Rector + composer deps; must pass
 docker compose exec api composer cs:fix       # fix code style
+git config core.hooksPath .githooks          # opt in to the pre-commit hook: PHP-CS-Fixer on the staged PHP files (ADR 020)
 docker compose exec api composer test         # migrate the test database (tests/bin/yii), then run the Unit and Functional suites; must pass
 docker compose exec api vendor/bin/phpunit --filter ActiveControllerTest   # one class or test (--testsuite Unit for a suite)
 docker compose exec api bin/yii migrate       # also runs when the api container starts

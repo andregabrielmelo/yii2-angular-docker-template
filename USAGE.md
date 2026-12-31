@@ -27,10 +27,11 @@ Another project on the same ports? Set `FRONTEND_HOST_PORT`, `API_HOST_PORT`, `D
 ## Backend
 
 ```bash
-docker compose exec api composer check        # validate, normalize, code style, PHPStan (level 8), PHPMD, Rector, deps
+docker compose exec api composer check        # validate, normalize, PSR-4, code style, PHPStan (level 8), PHPMD, Rector, deps
 docker compose exec api composer phpmd        # PHP Mess Detector alone (phpmd.xml)
 docker compose exec api composer deps         # composer-require-checker and composer-unused alone
 docker compose exec api composer normalize    # put composer.json in order
+docker compose exec api composer psr4         # PSR-4 alone: every class's namespace and file match its folder
 docker compose exec api composer test         # migrate the test database (tests/bin/yii), run Unit and Functional
 docker compose exec api vendor/bin/phpunit --filter UsersTest                    # one class
 docker compose exec api vendor/bin/phpunit --filter 'UsersTest::testMeNeedsASignedInUser'   # one test
@@ -88,7 +89,7 @@ Deploying, TLS, updates and backups: [deploy/README.md](deploy/README.md).
 
 ## Before you push
 
-What CI runs ([.github/workflows/README.md](.github/workflows/README.md)):
+What CI runs ([.github/workflows/README.md](.github/workflows/README.md)). To have Git check the code style of the staged PHP files on every commit, turn on the repository's hook once per clone: `git config core.hooksPath .githooks` ([ADR 020](docs/adr/020-opt-in-pre-commit-hook.md)).
 
 ```bash
 docker compose exec api composer check
