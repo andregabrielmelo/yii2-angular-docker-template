@@ -11,4 +11,5 @@ namespace tests\Support\App;
 enum TestResource: string
 {
     case TestItems = 'test-items';
+    case TestFlags = 'test-flags';
 }

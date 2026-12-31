@@ -8,6 +8,7 @@ use app\core\exceptions\ValidationException;
 use app\core\rest\ActiveController;
 use app\domain\users\enums\Resource;
 use app\domain\users\models\User;
+use app\domain\users\queries\UserActiveQuery;
 use app\domain\users\services\UserServiceInterface;
 use app\modules\v1\users\requests\UserRequest;
 use app\modules\v1\users\searches\UserSearch;
@@ -75,6 +76,20 @@ final class UsersController extends ActiveController
         Yii::$app->response->getHeaders()->set('Location', Url::toRoute(['view', 'id' => $user->id], true));
 
         return $user;
+    }
+
+    /**
+     * Users who aren't deleted: a deleted user is a 404 for view, update and delete, and the plain
+     * index never lists one.
+     *
+     * @return UserActiveQuery<User>
+     *
+     * @throws InvalidConfigException
+     */
+    #[Override]
+    protected function query(): UserActiveQuery
+    {
+        return User::find()->notDeleted();
     }
 
     /**

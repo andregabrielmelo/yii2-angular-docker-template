@@ -43,7 +43,7 @@ Each record is one decision that holds today: the situation, what was decided, a
 | # | Decision |
 | --- | --- |
 | [017](017-single-tenant.md) | Single-tenant; tenancy as a later add-on |
-| [018](018-behaviors-and-soft-delete.md) | Each behavior works on its own; no soft delete |
+| [018](018-behaviors-and-soft-delete.md) | Each behavior works on its own; soft delete is opt-in |
 
 ## Process
 

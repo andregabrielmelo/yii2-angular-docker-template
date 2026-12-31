@@ -13,7 +13,7 @@ use yii\db\ActiveQuery;
 use yii\db\Query;
 
 /**
- * The users list: `q` searches name and email (ignoring case and accents); filters `status`, and
+ * The users list, without deleted users: `q` searches name and email (ignoring case and accents); filters `status`, and
  * `role` (users who have that role, among others).
  *
  * @extends SearchModel<User>
@@ -38,7 +38,7 @@ final class UserSearch extends SearchModel
     protected function query(): ActiveQuery
     {
         $userTableName = User::tableName();
-        $query = User::find();
+        $query = User::find()->notDeleted();
         if (is_string($this->q) && $this->q !== '') {
             $query->andWhere($this->textMatches("$userTableName.name", "$userTableName.email"));
         }

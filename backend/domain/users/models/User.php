@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\domain\users\models;
 
+use app\core\behaviors\SoftDeleteBehavior;
 use app\core\db\ActiveRecord;
 use app\core\helpers\DateHelper;
 use app\domain\users\enums\Role;
@@ -13,6 +14,7 @@ use Lcobucci\JWT\Token\RegisteredClaims;
 use Lcobucci\JWT\UnencryptedToken;
 use Override;
 use SensitiveParameter;
+use Throwable;
 use Yii;
 use yii\base\InvalidConfigException;
 use yii\base\NotSupportedException;
@@ -23,7 +25,8 @@ use yii\web\IdentityInterface;
  * A user account: the `user` table. Signs in with email and password (only its hash is stored);
  * requests carry an access token (a JWT whose sub is the user's id, issued by UserService). Only
  * active users are found by it, so a disabled or deleted user is refused on their next request.
- * Deleting a user deletes the row and revokes their roles, in one transaction.
+ * Deleting a user soft-deletes them (`deleted_at`, ADR 018): the row stays, for the blame columns
+ * and the audit log that point at it, and so do their roles.
  *
  * Passwords and roles are set through UserService: it hashes the password into `password_hash`
  * and assigns the roles (RBAC assignments in the authManager, a DbManager). `roles` and
@@ -47,11 +50,14 @@ use yii\web\IdentityInterface;
  * @property string $updated_at
  * @property int|null $created_by
  * @property int|null $updated_by
+ * @property string|null $deleted_at
  * @property-read list<string> $roles
  * @property-read list<string> $permissions
  * @property-read bool $isActive
  * @property-read never $authKey
  * @property-read array{class-string, string, int} $rateLimitKey
+ *
+ * @mixin SoftDeleteBehavior
  */
 class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
 {
@@ -99,7 +105,7 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
      */
     public static function findIdentity($id): ?static
     {
-        return static::find()->active()->andWhere(['id' => $id])->one();
+        return static::find()->active()->andWhere([static::tableName() . '.id' => $id])->one();
     }
 
     /**
@@ -120,24 +126,27 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
     }
 
     /**
-     * A delete runs in a transaction, so the row and its role assignments go together.
-     *
-     * @return array<string, int>
+     * @return array<int|string, mixed>
      */
     #[Override]
-    public function transactions(): array
+    public function behaviors(): array
     {
-        return [self::SCENARIO_DEFAULT => self::OP_DELETE];
+        return [...parent::behaviors(), SoftDeleteBehavior::NAME => SoftDeleteBehavior::class];
     }
 
     /**
-     * The user's roles are RBAC assignments, not rows that point at the user: revoke them too.
+     * Soft-deletes the user instead of removing the row; the email address is free again
+     * (`user_email_unique` covers only rows without `deleted_at`). The audit log records it as an
+     * update.
+     *
+     * @return false|int 1|false
+     *
+     * @throws Throwable
      */
     #[Override]
-    public function afterDelete(): void
+    public function delete(): false|int
     {
-        parent::afterDelete();
-        Yii::$app->authManager->revokeAll($this->id);
+        return $this->softDelete() ? 1 : false;
     }
 
     /**
@@ -168,7 +177,7 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
             [['name'], 'string', 'max' => 100],
             [['email'], 'string', 'max' => 255],
             [['email'], 'email'],
-            [['email'], 'unique', 'message' => Yii::t('app/error', 'This email address is already in use.')],
+            [['email'], 'unique', 'filter' => static fn(UserActiveQuery $query): UserActiveQuery => $query->notDeleted(), 'message' => Yii::t('app/error', 'This email address is already in use.')],
             // The column's default, so a new user answers with it (a new record doesn't load defaults).
             [['status'], 'default', 'value' => UserStatus::Inactive->value],
             [['status'], 'in', 'range' => UserStatus::values()],
@@ -189,7 +198,7 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
     }
 
     /**
-     * What clients see: never the password hash or the tokens.
+     * What clients see: never the password hash, the tokens or `deleted_at`.
      *
      * @return array<int|string, string|callable>
      */
@@ -253,7 +262,7 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
 
     public function getIsActive(): bool
     {
-        return $this->status === UserStatus::Active->value;
+        return $this->status === UserStatus::Active->value && !$this->getIsDeleted();
     }
 
     public function validatePassword(#[SensitiveParameter] string $password): bool

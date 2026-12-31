@@ -35,7 +35,8 @@ use yii\db\ActiveRecord as YiiActiveRecord;
  * }
  * ```
  *
- * find() and delete() are Yii's: every row, and a real delete.
+ * find() returns every row and delete() removes it, as Yii's do. A model that keeps its deleted
+ * rows attaches SoftDeleteBehavior, and SoftDeleteQueryBehavior to its query (ADR 018).
  *
  * A model with a `version` column returns it from optimisticLock() and defaults it to 0 in its
  * rules (a new record doesn't load the column's default); a stale update throws
