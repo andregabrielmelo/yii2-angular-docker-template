@@ -206,7 +206,7 @@ docker compose exec api ./yii rbac/sync
 
 The feature's web code lives in a folder of the `v1` module, `modules/v1/projects/`, with `controllers/`, `searches/` and, for actions that aren't CRUD, `requests/` ([ADR 009](adr/009-versioned-urls.md): the module serves `/api/v1/`).
 
-**The search model** turns the list's query string into a query. `SearchModel` handles `q` (a text search, ignoring case, over the columns `searchColumns()` names) and the comma lists `fields` and `expand` (checked against the model's `fields()` and `extraFields()`); the controller handles `page`, `limit` and `sort`. Add the feature's own filters: their attributes and rules, and a `search()` that adds their conditions to `parent::search()`'s query, with the columns qualified by the table name. A boolean in a query string arrives as `true`/`false` (what the browser sends) or `1`/`0`:
+**The search model** turns the list's query string into a query. It extends `app\core\base\SearchModel` (the type of the controller's `$searchModelClass`), which has `q` (a text search, at most 200 characters) and loads and validates the parameters (a 422 when one is invalid). The feature adds its filters (attributes, and rules after `...parent::rules()`) and builds the query in `query()`, with the columns qualified by the table name. `textMatches()` matches `q` against columns ignoring case and accents (`unaccent` and `ILIKE`, `%` and `_` taken literally). The controller handles `page`, `limit` and `sort`, and the serializer handles `fields` and `expand`, which only shape the JSON: the query reads every column. So `query()` eager-loads (`with()`) the relations the list's clients expand, or each row costs a query. A boolean in a query string arrives as `true`/`false` (what the browser sends) or `1`/`0`. The [to-do list](../TODO.md) has the design for narrowing the select from `fields`, which is left for later:
 
 `modules/v1/projects/searches/ProjectSearch.php`:
 
@@ -220,22 +220,17 @@ namespace app\modules\v1\projects\searches;
 use app\core\base\SearchModel;
 use app\domain\projects\models\Project;
 use Override;
-use yii\data\ActiveDataProvider;
 use yii\db\ActiveQuery;
 
 /**
- * The projects list: `q` searches the name and description; `archived` filters.
+ * The projects list: `q` searches the name and description (ignoring case and accents);
+ * `archived` filters.
  *
  * @extends SearchModel<Project>
  */
 final class ProjectSearch extends SearchModel
 {
     public mixed $archived = null;
-
-    public function modelClass(): string
-    {
-        return Project::class;
-    }
 
     public function rules(): array
     {
@@ -244,23 +239,18 @@ final class ProjectSearch extends SearchModel
     }
 
     #[Override]
-    public function search(array $params): ActiveDataProvider
+    protected function query(): ActiveQuery
     {
-        $dataProvider = parent::search($params);
-        /** @var ActiveQuery<Project> $query parent::search() built it from Project::find() */
-        $query = $dataProvider->query;
-        $tableName = Project::tableName();
-
+        $projectTableName = Project::tableName();
+        $query = Project::find();
+        if (is_string($this->q) && $this->q !== '') {
+            $query->andWhere($this->textMatches("$projectTableName.name", "$projectTableName.description"));
+        }
         if (is_string($this->archived) && $this->archived !== '') {
-            $query->andWhere(["$tableName.archived" => filter_var($this->archived, FILTER_VALIDATE_BOOL)]);
+            $query->andWhere(["$projectTableName.archived" => filter_var($this->archived, FILTER_VALIDATE_BOOL)]);
         }
 
-        return $dataProvider;
-    }
-
-    protected function searchColumns(): array
-    {
-        return ['name', 'description'];
+        return $query;
     }
 }
 ```

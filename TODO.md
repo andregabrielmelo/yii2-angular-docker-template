@@ -57,6 +57,32 @@ Options:
 
 To decide: which one, then make `testRolesMustBeAListOfKnownRoles` pass again.
 
+## Efficient lists: narrowed selects and eager loading from `fields` and `expand`
+
+In Yii 2's REST API, `fields` and `expand` only decide what the serializer puts in the JSON; they are not database instructions. Left alone, a list runs `SELECT *` (`?fields=id,name` still reads every column and drops the rest in PHP, which matters for wide text or jsonb rows), and loads each expanded relation lazily, one query per row: `?expand=tags` on a page of 100 rows costs 1 + 100 queries, where `with()` makes it 2 (one per relation path, not per row).
+
+`SearchModel` used to do both for every list: it selected the requested `fields` that were columns, plus the primary key, eager-loaded the root of each `expand` name that was a relation, and rejected unknown names with a 422. That was removed because serializer fields aren't columns, and guessing one from the other gets lists wrong:
+
+- **Fields computed from other columns** come back wrong when the columns they read aren't selected.
+- **Belongs-to relations** need their link column: `?fields=id&expand=owner` without `owner_id` loads no owner.
+- **Nested paths** (`expand=lines.product`) were only eager-loaded at the root.
+- **Extras that aren't relations**, such as `User`'s `roles` and `permissions` (one auth-manager call per user), can't be helped by `with()`.
+- **The serializer's syntax**: `fields=id,tags.label&expand=tags` is valid for Yii, and the check rejected it.
+
+Now each search model extends the thin `SearchModel` (`q`, loading and validation) and builds its own query in `query()`, with the `with()` its list needs, always. Lists read every column; unknown `fields`/`expand` names are ignored, as Yii does.
+
+The design to bring back when a list needs it:
+
+- **Layers.** The search model parses and validates the query string. `ActiveQuery` builds the SQL with scopes. `ActiveRecord` describes attributes, relations, `fields()`/`extraFields()` and computed values. The serializer builds the JSON. The query layer optimizes for what the serializer will need, without becoming the serializer.
+- **Scopes** on per-model query classes (Yii's pattern), qualified with the query's real alias: `selectFields($fields, $expand)` (the primary key, the requested columns, each expanded relation's local link columns, and the columns each computed field declares), and `withExpand($expand, $map)` (each search maps expand names to `with()` paths, nested ones kept and checked segment by segment, so only what the request names is loaded).
+- **Fields that aren't columns.** Plain attributes can be found from `getTableSchema()`; a computed field needs a small declared map of what it reads. `fields=*` means no narrowing.
+- **Extras that aren't relations** need a per-list load: a correlated subquery in `addSelect()`, or one grouped query over the page's keys. A `limit()` inside an eager-loaded has-many limits the whole related query, not each parent's rows.
+- **Pages.** A sort on a column that isn't unique needs `id` as a tie-breaker, or rows can move between pages. Exports and jobs use `batch()`/`each()` with `with()`, never `all()`. Keyset pagination if offset pages drift on large, busy lists.
+- **Tests first.** A functional test that lists a full page with relations and asserts both the response and the query count, so a change to `fields()` or `extraFields()` can't bring back N+1 unnoticed.
+- **References.** In the Yii 2 guide, [Active Record: lazy and eager loading](https://www.yiiframework.com/doc/guide/2.0/en/db-active-record#lazy-eager-loading) (with `select()`, `with()` needs the link columns) and [REST resources](https://www.yiiframework.com/doc/guide/2.0/en/rest-resources).
+
+To decide: when a list's rows are wide, or its pages slow, enough to narrow the select; and whether unknown `fields`/`expand` names should be a 422 again.
+
 ## A stricter type for `ActiveController::$resource`
 
 `ActiveController::$resource` is a `?BackedEnum`, so the app's controllers set a `Resource` case (`Resource::Users`) and the test endpoint `/api/test-items` its own `TestResource::TestItems`. The type accepts any backed enum: `Role::Admin` passes PHPStan, and only fails at run time as a 403, because nobody holds `admin:read`. It can't be `?Resource`: PHP enums are final, so the tests can't add a case or subclass it, and a `TestItems` case in `Resource` would put a test resource in production code and in `rbac/sync`.
