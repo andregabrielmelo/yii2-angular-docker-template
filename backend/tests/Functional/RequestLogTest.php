@@ -43,7 +43,7 @@ final class RequestLogTest extends ApiTestCase
         // Refused after the token is checked: a plain user can't list users. The request log has
         // every request; the error log is for what the error handler logs (ConfigTest).
         $user = $this->signInAs();
-        $response = $this->get('/api/users');
+        $response = $this->get('/api/v1/users');
 
         $response->assertStatus(403);
         [$message, $level] = $this->requestLog();
@@ -57,7 +57,7 @@ final class RequestLogTest extends ApiTestCase
     {
         // A plain user can't list users.
         $user = $this->signInAs();
-        $this->get('/api/users')->assertStatus(403);
+        $this->get('/api/v1/users')->assertStatus(403);
 
         $denials = array_values(array_filter(
             Yii::getLogger()->messages,

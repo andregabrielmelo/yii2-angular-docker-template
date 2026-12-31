@@ -41,7 +41,7 @@ final class CorsTest extends ApiTestCase
     {
         $this->signInAs();
         $this->withHeader('Origin', self::ORIGIN);
-        $response = $this->get('/api/users/me');
+        $response = $this->get('/api/v1/users/me');
 
         $response->assertStatus(200);
         $response->assertHeader('Access-Control-Allow-Origin', self::ORIGIN);
@@ -52,7 +52,7 @@ final class CorsTest extends ApiTestCase
     {
         $this->signInAs();
         $this->withHeader('Origin', 'https://evil.example.com');
-        $response = $this->get('/api/users/me');
+        $response = $this->get('/api/v1/users/me');
 
         $this->assertNull($response->header('Access-Control-Allow-Origin'));
         $this->assertNull($response->header('Access-Control-Allow-Credentials'));

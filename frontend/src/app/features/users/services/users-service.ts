@@ -7,7 +7,7 @@ import { type TableQuery, toQueryParams } from '../../../shared/components/data-
 
 const BASE = `${API_BASE}/users`;
 
-/** The users admin API, /api/users (users:read to list, users:write to change). */
+/** The users admin API, /api/v1/users (users:read to list, users:write to change). */
 @Injectable({ providedIn: 'root' })
 export class UsersService {
   private readonly http = inject(HttpClient);

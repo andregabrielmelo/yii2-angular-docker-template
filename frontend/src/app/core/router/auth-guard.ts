@@ -6,7 +6,7 @@ import { AuthService } from '../services/auth-service';
 
 /**
  * Lets signed-in users through: there is a stored access token and the API answers
- * GET /api/users/me; anyone else goes to sign in, and comes back afterwards.
+ * GET /api/v1/users/me; anyone else goes to sign in, and comes back afterwards.
  */
 export const authGuard: CanActivateFn = (_route, state) => {
   const authService = inject(AuthService);

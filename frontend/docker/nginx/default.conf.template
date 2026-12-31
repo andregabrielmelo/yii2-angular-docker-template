@@ -9,7 +9,7 @@ map $uri $content_security_policy {
     default "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 }
 
-# Per client address, for the public endpoints (/api/auth/): sign-in, sign-up and password
+# Per client address, for the public endpoints (/api/v1/auth/): sign-in, sign-up and password
 # resets. 40-real-ip.sh makes the remote address the client's.
 limit_req_zone $binary_remote_addr zone=auth:10m rate=10r/m;
 
@@ -34,7 +34,7 @@ server {
 
     # The API limits only signed-in users (User::getRateLimit()); the public endpoints are
     # limited here: 10 a minute, and a burst of 10 more.
-    location ^~ /api/auth/ {
+    location ^~ /api/v1/auth/ {
         include /etc/nginx/snippets/security-headers.conf;
         limit_req zone=auth burst=10 nodelay;
         limit_req_status 429;

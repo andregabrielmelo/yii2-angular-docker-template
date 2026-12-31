@@ -204,7 +204,7 @@ docker compose exec api ./yii rbac/sync
 
 ## 4. The API
 
-The feature's web code lives in a folder of the `v1` module, `modules/v1/projects/`, with `controllers/`, `searches/` and, for actions that aren't CRUD, `requests/` ([ADR 009](adr/009-urls-and-the-v1-module.md): the URLs have no version, the module is where the code sits).
+The feature's web code lives in a folder of the `v1` module, `modules/v1/projects/`, with `controllers/`, `searches/` and, for actions that aren't CRUD, `requests/` ([ADR 009](adr/009-versioned-urls.md): the module serves `/api/v1/`).
 
 **The search model** turns the list's query string into a query. `SearchModel` handles `q` (a text search, ignoring case, over the columns `searchColumns()` names) and the comma lists `fields` and `expand` (checked against the model's `fields()` and `extraFields()`); the controller handles `page`, `limit` and `sort`. Add the feature's own filters: their attributes and rules, and a `search()` that adds their conditions to `parent::search()`'s query, with the columns qualified by the table name. A boolean in a query string arrives as `true`/`false` (what the browser sends) or `1`/`0`:
 
@@ -284,7 +284,7 @@ use BackedEnum;
 use Override;
 
 /**
- * Projects: /api/projects and /api/projects/{id}, behind projects:read and projects:write.
+ * Projects: /api/v1/projects and /api/v1/projects/{id}, behind projects:read and projects:write.
  *
  * @extends ActiveController<Project>
  */
@@ -312,13 +312,13 @@ public $controllerMap = [
 ];
 ```
 
-**The route**, in `config/routes.php`. URL parsing is strict, so an unlisted URL is a 404. A `UrlRule` maps the REST verbs (`GET`/`POST /api/projects`, `GET`/`PATCH`/`PUT`/`DELETE /api/projects/{id}`):
+**The route**, in `config/routes.php`. URL parsing is strict, so an unlisted URL is a 404. A `UrlRule` maps the REST verbs (`GET`/`POST /api/v1/projects`, `GET`/`PATCH`/`PUT`/`DELETE /api/v1/projects/{id}`):
 
 ```php
-['class' => UrlRule::class, 'prefix' => 'api', 'pluralize' => false, 'controller' => ['projects' => 'v1/projects']],
+['class' => UrlRule::class, 'prefix' => 'api/v1', 'pluralize' => false, 'controller' => ['projects' => 'v1/projects']],
 ```
 
-An action that isn't CRUD (`POST /api/projects/{id}/archive`, say) is a method on the controller plus a rule of its own, as `/api/users/me` has. Its input is a request model in `requests/`, checked with `$this->validate($model, $data)`, which throws the 422.
+An action that isn't CRUD (`POST /api/v1/projects/{id}/archive`, say) is a method on the controller plus a rule of its own, as `/api/v1/users/me` has. Its input is a request model in `requests/`, checked with `$this->validate($model, $data)`, which throws the 422.
 
 ## 5. The API's tests
 
@@ -339,7 +339,7 @@ use tests\Support\ApiTestCase;
 use yii\db\StaleObjectException;
 
 /**
- * /api/projects: projects:read and projects:write.
+ * /api/v1/projects: projects:read and projects:write.
  */
 final class ProjectsTest extends ApiTestCase
 {
@@ -347,28 +347,28 @@ final class ProjectsTest extends ApiTestCase
     {
         $this->signInWith();
 
-        $this->get('/api/projects')->assertStatus(403);
+        $this->get('/api/v1/projects')->assertStatus(403);
     }
 
     public function testCreateListAndSearch(): void
     {
         $this->signInWith('projects:read', 'projects:write');
-        $this->post('/api/projects', ['name' => 'Ação social', 'description' => 'Food bank'])
+        $this->post('/api/v1/projects', ['name' => 'Ação social', 'description' => 'Food bank'])
             ->assertStatus(201)
             ->assertJsonContains(['name' => 'Ação social', 'archived' => false, 'version' => 0]);
-        $this->post('/api/projects', ['name' => 'Garden', 'archived' => true]);
+        $this->post('/api/v1/projects', ['name' => 'Garden', 'archived' => true]);
 
-        $response = $this->get('/api/projects', ['q' => 'acao'])->assertStatus(200);
+        $response = $this->get('/api/v1/projects', ['q' => 'acao'])->assertStatus(200);
         $this->assertSame(['Ação social'], array_column($response->json()['items'], 'name'));
 
-        $response = $this->get('/api/projects', ['archived' => 'true']);
+        $response = $this->get('/api/v1/projects', ['archived' => 'true']);
         $this->assertSame(['Garden'], array_column($response->json()['items'], 'name'));
     }
 
     public function testInvalidInputIsA422ByField(): void
     {
         $this->signInWith('projects:write');
-        $response = $this->post('/api/projects', ['name' => '', 'description' => str_repeat('x', 2001)]);
+        $response = $this->post('/api/v1/projects', ['name' => '', 'description' => str_repeat('x', 2001)]);
 
         $response->assertStatus(422)->assertJsonContains(['code' => ErrorCode::ValidationFailed->value]);
         $this->assertSame(['name', 'description'], array_keys($response->json()['errors']));
@@ -378,7 +378,7 @@ final class ProjectsTest extends ApiTestCase
     {
         $this->signInWith('projects:read');
 
-        $this->post('/api/projects', ['name' => 'Garden'])->assertStatus(403);
+        $this->post('/api/v1/projects', ['name' => 'Garden'])->assertStatus(403);
     }
 
     public function testAStaleUpdateIsAConflict(): void
@@ -387,13 +387,13 @@ final class ProjectsTest extends ApiTestCase
         $project = new Project(['name' => 'Garden']);
         $this->assertTrue($project->save());
 
-        $this->patch("/api/projects/$project->id", ['name' => 'Kitchen garden', 'version' => 0])
+        $this->patch("/api/v1/projects/$project->id", ['name' => 'Kitchen garden', 'version' => 0])
             ->assertStatus(200)
             ->assertJsonContains(['name' => 'Kitchen garden', 'version' => 1]);
 
         // The test client rethrows the StaleObjectException the ErrorHandler answers as a 409.
         $this->expectException(StaleObjectException::class);
-        $this->patch("/api/projects/$project->id", ['name' => 'Orchard', 'version' => 0]);
+        $this->patch("/api/v1/projects/$project->id", ['name' => 'Orchard', 'version' => 0]);
     }
 
     public function testDeletedProjectsAreGone(): void
@@ -402,8 +402,8 @@ final class ProjectsTest extends ApiTestCase
         $project = new Project(['name' => 'Garden']);
         $this->assertTrue($project->save());
 
-        $this->delete("/api/projects/$project->id")->assertStatus(204);
-        $this->get("/api/projects/$project->id")->assertStatus(404);
+        $this->delete("/api/v1/projects/$project->id")->assertStatus(204);
+        $this->get("/api/v1/projects/$project->id")->assertStatus(404);
     }
 }
 ```
@@ -422,7 +422,7 @@ The frontend's request and response types are written by hand ([ADR 010](adr/010
 `src/app/features/projects/types/projects-model.ts`:
 
 ```ts
-// Shapes of the API's /api/projects endpoints: app\core\models\Project's fields() and rules().
+// Shapes of the API's /api/v1/projects endpoints: app\core\models\Project's fields() and rules().
 
 export interface Project {
   id: number;
@@ -437,13 +437,13 @@ export interface Project {
   updated_by: number | null;
 }
 
-/** A page of projects: GET /api/projects. */
+/** A page of projects: GET /api/v1/projects. */
 export interface ProjectPage {
   items: Project[];
   _meta: { totalCount: number; pageCount: number; currentPage: number; perPage: number };
 }
 
-/** POST /api/projects and PATCH /api/projects/{id}; send `version` on PATCH. */
+/** POST /api/v1/projects and PATCH /api/v1/projects/{id}; send `version` on PATCH. */
 export interface ProjectRequest {
   name: string;
   description?: string | null;
@@ -481,7 +481,7 @@ import { type TableQuery, toQueryParams } from '../../../shared/components/data-
 
 const BASE = `${API_BASE}/projects`;
 
-/** The projects API, /api/projects (projects:read to list, projects:write to change). */
+/** The projects API, /api/v1/projects (projects:read to list, projects:write to change). */
 @Injectable({ providedIn: 'root' })
 export class ProjectsService {
   private readonly http = inject(HttpClient);
@@ -1054,7 +1054,7 @@ describe('ProjectsService', () => {
 
     service.list({ page: 2, perPage: 20, sort: '-name', q: 'garden' }).subscribe();
 
-    httpMock.expectOne('api/projects?page=2&limit=20&sort=-name&q=garden').flush({
+    httpMock.expectOne('api/v1/projects?page=2&limit=20&sort=-name&q=garden').flush({
       items: [],
       _meta: { totalCount: 0, pageCount: 0, currentPage: 2, perPage: 20 },
     });
@@ -1065,18 +1065,18 @@ describe('ProjectsService', () => {
     const { service, httpMock } = setup();
 
     service.create({ name: 'Garden', description: null, archived: false }).subscribe();
-    const create = httpMock.expectOne('api/projects');
+    const create = httpMock.expectOne('api/v1/projects');
     expect(create.request.method).toBe('POST');
     create.flush({});
 
     service.update(7, { name: 'Orchard', version: 3 }).subscribe();
-    const update = httpMock.expectOne('api/projects/7');
+    const update = httpMock.expectOne('api/v1/projects/7');
     expect(update.request.method).toBe('PATCH');
     expect(update.request.body).toEqual({ name: 'Orchard', version: 3 });
     update.flush({});
 
     service.delete(7).subscribe();
-    const remove = httpMock.expectOne('api/projects/7');
+    const remove = httpMock.expectOne('api/v1/projects/7');
     expect(remove.request.method).toBe('DELETE');
     remove.flush(null, { status: 204, statusText: 'No Content' });
     httpMock.verify();
@@ -1102,7 +1102,7 @@ import { Permission } from '../../../../core/enums/permissions';
 import { button, dialog } from '../../../../shared/testing/overlay';
 import { clearToasts, toastTitles } from '../../../../shared/testing/toasts';
 
-const LIST_URL = 'api/projects?page=1&limit=10';
+const LIST_URL = 'api/v1/projects?page=1&limit=10';
 
 function aProject(id: number, name: string, version = 0): Project {
   return {
@@ -1190,7 +1190,7 @@ describe('ProjectListPage', () => {
     await fixture.whenStable();
     fill('project-name', '  Orchard ');
     button(dialog('New project')!, 'Create project')!.click();
-    const create = httpMock.expectOne('api/projects');
+    const create = httpMock.expectOne('api/v1/projects');
     expect(create.request.body).toEqual({ name: 'Orchard', description: null, archived: false });
     create.flush(aProject(8, 'Orchard'));
     await settle();
@@ -1213,7 +1213,7 @@ describe('ProjectListPage', () => {
     await fixture.whenStable();
     fill('project-name', 'Kitchen garden');
     button(dialog('Edit project')!, 'Save')!.click();
-    const update = httpMock.expectOne('api/projects/7');
+    const update = httpMock.expectOne('api/v1/projects/7');
     expect(update.request.body).toEqual({
       name: 'Kitchen garden',
       description: null,
@@ -1243,7 +1243,7 @@ describe('ProjectListPage', () => {
     document.querySelector<HTMLButtonElement>('#project-archived')!.click();
     button(dialog('Edit project')!, 'Save')!.click();
 
-    expect(httpMock.expectOne('api/projects/7').request.body).toMatchObject({ archived: true });
+    expect(httpMock.expectOne('api/v1/projects/7').request.body).toMatchObject({ archived: true });
   });
 
   it('says when the project changed elsewhere, and reloads the list', async () => {
@@ -1256,7 +1256,7 @@ describe('ProjectListPage', () => {
     await fixture.whenStable();
     button(dialog('Edit project')!, 'Save')!.click();
     httpMock
-      .expectOne('api/projects/7')
+      .expectOne('api/v1/projects/7')
       .flush(
         { status: 409, detail: 'Someone else changed this record.' },
         { status: 409, statusText: 'Conflict' },
@@ -1277,7 +1277,7 @@ describe('ProjectListPage', () => {
     button(element, 'Delete Garden')!.click();
     await fixture.whenStable();
     button(dialog('Delete Garden?')!, 'Delete')!.click();
-    httpMock.expectOne('api/projects/7').flush(null, { status: 204, statusText: 'No Content' });
+    httpMock.expectOne('api/v1/projects/7').flush(null, { status: 204, statusText: 'No Content' });
     TestBed.tick();
     httpMock.expectOne(LIST_URL).flush(aPage([]));
     await fixture.whenStable();

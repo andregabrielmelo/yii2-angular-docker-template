@@ -26,7 +26,7 @@ The API's request and response types are written by hand, in snake_case like the
 | `core/enums` | `Permission` (mirrors the backend's), `Theme` |
 | `core/interceptors` | `authInterceptor`: the bearer token, refreshed in its last hour; a 401 signs out |
 | `core/router` | `authGuard`, `permissionGuard`, `safeReturnUrl`, `takeFragmentParams` |
-| `core/services` | `AuthService` (the session), `CurrentUserService` (`/api/users/me`), `ThemeService` |
+| `core/services` | `AuthService` (the session), `CurrentUserService` (`/api/v1/users/me`), `ThemeService` |
 | `core/types` | `User` and `CurrentUser` (the API's user), `readProblem`/`problemMessage` |
 | `shared/components` | the layouts, the top bar, the data table, field errors, the theme and password toggles |
 | `shared/ui` | Spartan components (`ng g @spartan-ng/cli:ui <name>`), imported as `@spartan-ng/helm/<name>` |
@@ -37,9 +37,9 @@ The API's request and response types are written by hand, in snake_case like the
 ## The session
 
 - **One token, in storage.** Signing in returns a JWT valid 24 hours, the only token there is ([ADR 013](../docs/adr/013-one-jwt-in-local-storage.md)). `AuthService` keeps it in a signal and in `localStorage['app.auth.token']`, so a reload or a new tab stays signed in, and `authInterceptor` sends it as `Authorization: Bearer` to every `api/` request except the public auth endpoints.
-- **Expiry.** The interceptor trades the token for a new one (`POST api/auth/refresh`) in its last hour before sending; calls made while one is on its way share it. A 401 means the token is no longer valid: it forgets the user and sends them to `/auth/login?returnUrl=…`.
+- **Expiry.** The interceptor trades the token for a new one (`POST api/v1/auth/refresh`) in its last hour before sending; calls made while one is on its way share it. A 401 means the token is no longer valid: it forgets the user and sends them to `/auth/login?returnUrl=…`.
 - **Signing out** forgets the token; the API keeps nothing to revoke. A `storage` event signs the other tabs in and out with this one.
-- **Who is signed in** comes from `GET /api/users/me` (`CurrentUserService`): the user, their roles and permissions. `authGuard` and `permissionGuard` use it; the API enforces every permission itself.
+- **Who is signed in** comes from `GET /api/v1/users/me` (`CurrentUserService`): the user, their roles and permissions. `authGuard` and `permissionGuard` use it; the API enforces every permission itself.
 
 There's no XSRF token: the API takes no cookies, and a cross-site page can't send the bearer token. Any script on the page can read the token, so keep it free of XSS.
 

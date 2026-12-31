@@ -10,7 +10,7 @@ The backend began with yii2-app-advanced's `api/`, `console/` and `common/`. Tha
 
 - **One application** in the `app\` namespace, laid out like Yii's basic template: `config/`, `controllers/`, `modules/`, `core/`, `commands/`, `migrations/`, `mail/`, `web/`, `tests/`. `config/common.php` holds what both entry points share. `web/index.php` adds `config/web.php`, `yii` adds `config/console.php`, and the tests use `tests/_config/test.php`.
 - **`core/`** holds everything that isn't web code, in a folder named for its kind: `models/`, `enums/`, `services/` ([006](006-services-behind-interfaces.md)), or a more specific one when it exists (`auth/`, `behaviors/`, `exceptions/`). Gii writes models to `app\core\models`.
-- **`modules/v1/<feature>/`** holds the endpoints: `controllers/`, `requests/`, `searches/`. The controllers are listed in `v1\Module::$controllerMap` ([009](009-urls-and-the-v1-module.md)).
+- **`modules/v1/<feature>/`** holds the endpoints: `controllers/`, `requests/`, `searches/`. The controllers are listed in `v1\Module::$controllerMap` ([009](009-versioned-urls.md)).
 - Code under `core/` also runs in the console, so it never reaches for `request`, `response` or the signed-in `user`: controllers pass those in.
 
 ## Consequences

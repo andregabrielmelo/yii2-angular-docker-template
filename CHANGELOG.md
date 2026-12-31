@@ -4,6 +4,7 @@ Releases follow [Semantic Versioning](https://semver.org/); each is a `release/<
 
 ## Unreleased
 
+- **Breaking: the endpoints are under `/api/v1/`** ([ADR 009](docs/adr/009-versioned-urls.md)): `POST /api/v1/auth/login`, `GET /api/v1/users/me`... The old `/api/...` URLs answer 404; the health check stays at `/api/health-check`. The frontend's `API_BASE` is `api/v1`, and nginx rate-limits `/api/v1/auth/`.
 - **`./yii user/assign-role <email> <role>`** gives a user a role from the server, so the first admin needs no SQL (`deploy/README.md`, First deploy).
 - **Security: the public endpoints are rate limited.** The `web` image's nginx limits `/api/auth/` to 10 requests a minute per client address (a burst of 10 more, then 429), closing the TODO in its config; the smoke test checks it. Every 403 from the access filter goes through `Controller::denyAccess()`, which logs the user and route to the new `business/` log ([ADR 015](docs/adr/015-log-files.md)).
 - The auth route rule no longer lists `logout`, which had no action: `/api/auth/logout` stays a 404 ([ADR 013](docs/adr/013-one-jwt-in-local-storage.md)).

@@ -20,7 +20,7 @@ describe('UsersService', () => {
     let received: UserPage | undefined;
 
     service.list({ page: 2, perPage: 20 }).subscribe((page) => (received = page));
-    const request = httpMock.expectOne('api/users?page=2&limit=20');
+    const request = httpMock.expectOne('api/v1/users?page=2&limit=20');
     request.flush({
       items: [],
       _meta: { totalCount: 0, pageCount: 0, currentPage: 2, perPage: 20 },
@@ -36,7 +36,7 @@ describe('UsersService', () => {
 
     service.list({ page: 1, perPage: 10, sort: '-name', q: 'ada' }).subscribe();
 
-    httpMock.expectOne('api/users?page=1&limit=10&sort=-name&q=ada').flush({
+    httpMock.expectOne('api/v1/users?page=1&limit=10&sort=-name&q=ada').flush({
       items: [],
       _meta: { totalCount: 0, pageCount: 0, currentPage: 1, perPage: 10 },
     });
@@ -47,7 +47,7 @@ describe('UsersService', () => {
     const { service, httpMock } = setup();
 
     service.delete(7).subscribe();
-    const request = httpMock.expectOne('api/users/7');
+    const request = httpMock.expectOne('api/v1/users/7');
     request.flush(null, { status: 204, statusText: 'No Content' });
 
     expect(request.request.method).toBe('DELETE');
