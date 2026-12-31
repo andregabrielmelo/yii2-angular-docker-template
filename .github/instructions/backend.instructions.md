@@ -25,7 +25,7 @@ final class ProjectsController extends ActiveController
 
 - Permissions are checked by Yii's `AccessControl` (`ActiveController` builds it from `$resource`; other controllers configure it with `'permissions' => [...]`). A rule about one record goes in `checkAccess()` (`UsersController` refuses deleting your own account), a filter on every query in `scope()`.
 - The controller lives in `modules/v1/<feature>/controllers/` and is listed in `v1\Module::$controllerMap` (`'projects' => ProjectsController::class`). The route is a `yii\rest\UrlRule` in `config/routes.php` (`'prefix' => 'api/v1', 'pluralize' => false, 'controller' => ['projects' => 'v1/projects']`).
-- The search model extends `app\core\base\SearchModel`: `modelClass()`, `searchColumns()` (what `q` searches), the filters' `rules()`, and a `search()` that adds the filters to `parent::search()`'s query (columns qualified by the model's static `tableName()`). `fields` and `expand` are comma lists. Query-string booleans arrive as `true`/`false` or `1`/`0`.
+- The search model extends `app\core\base\SearchModel`: the filters' attributes and `rules()` (after `...parent::rules()`), and `query()`, which builds the list's query (columns qualified by the model's static `tableName()`), matches `q` with `textMatches(...$columns)` (case and accents ignored) and eager-loads the relations clients expand. `fields` and `expand` only shape the JSON. Query-string booleans arrive as `true`/`false` or `1`/`0`.
 
 ## Any other endpoint
 
