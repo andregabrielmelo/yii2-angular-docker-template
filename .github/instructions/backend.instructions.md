@@ -73,4 +73,4 @@ Follow [PHP and Yii 2 conventions](../../docs/php-conventions.md). `composer cs:
 
 ## Checks
 
-`composer check` (validate, PHP-CS-Fixer, PHPStan level 8, Rector) and `composer test` must pass. `composer cs:fix` and `composer rector:fix` fix what they can.
+`composer check` (validate, normalize, PHP-CS-Fixer, PHPStan level 8, PHPMD, Rector, composer-require-checker, composer-unused) and `composer test` must pass. `composer cs:fix` and `composer rector:fix` fix what they can.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace tools\CodeStyle;
 
+use Override;
 use PhpCsFixer\Fixer\FixerInterface;
 use PhpCsFixer\FixerDefinition\CodeSample;
 use PhpCsFixer\FixerDefinition\FixerDefinition;
@@ -22,11 +23,13 @@ use SplFileInfo;
  */
 final class NoUnneededStringBracesFixer implements FixerInterface
 {
+    #[Override]
     public function getName(): string
     {
         return 'App/no_unneeded_string_braces';
     }
 
+    #[Override]
     public function getDefinition(): FixerDefinitionInterface
     {
         return new FixerDefinition(
@@ -38,21 +41,25 @@ final class NoUnneededStringBracesFixer implements FixerInterface
     /**
      * @param Tokens<Token> $tokens
      */
+    #[Override]
     public function isCandidate(Tokens $tokens): bool
     {
         return $tokens->isAnyTokenKindsFound([T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES]);
     }
 
+    #[Override]
     public function isRisky(): bool
     {
         return false;
     }
 
+    #[Override]
     public function getPriority(): int
     {
         return 0;
     }
 
+    #[Override]
     public function supports(SplFileInfo $file): bool
     {
         return true;
@@ -61,6 +68,7 @@ final class NoUnneededStringBracesFixer implements FixerInterface
     /**
      * @param Tokens<Token> $tokens
      */
+    #[Override]
     public function fix(SplFileInfo $file, Tokens $tokens): void
     {
         for ($index = count($tokens) - 1; $index >= 0; --$index) {

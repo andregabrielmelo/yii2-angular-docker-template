@@ -22,9 +22,9 @@ final class CorsHelper
     {
         $origins = 'CORS_ALLOWED_ORIGINS'
                 |> env(...)
-                |> (static fn($x): array => explode(',', $x))
-                |> (static fn($x): array => array_map(trim(...), $x))
-                |> (static fn($x): array => array_filter($x, static fn(string $origin): bool => $origin !== ''))
+                |> (static fn($list): array => explode(',', $list))
+                |> (static fn($parts): array => array_map(trim(...), $parts))
+                |> (static fn($parts): array => array_filter($parts, static fn(string $origin): bool => $origin !== ''))
                 |> array_values(...);
         foreach ($origins as $origin) {
             if (filter_var($origin, FILTER_VALIDATE_URL) === false) {

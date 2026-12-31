@@ -18,6 +18,8 @@ use yii\base\InvalidConfigException;
  * Reads $_ENV first, where the entry points load backend/.env, then getenv(): Compose, the
  * server, putenv(). Never $_SERVER, which also holds the request's headers.
  *
+ * @SuppressWarnings("PHPMD.Superglobals") $_ENV is where the dotenv loader writes
+ *
  * @throws InvalidConfigException when the variable isn't set
  */
 function env(string $name): string

@@ -183,11 +183,13 @@ final class ActiveControllerTest extends ApiTestCase
 
         $response->assertStatus(200);
         // The test client rethrows it; ErrorHandlerTest checks it answers a 409.
+        $thrown = null;
         try {
             $this->patch("/api/test-items/$id", ['name' => 'Second', 'version' => 0]);
-            $this->fail('Expected a StaleObjectException.');
-        } catch (StaleObjectException) {
+        } catch (StaleObjectException $e) {
+            $thrown = $e;
         }
+        $this->assertInstanceOf(StaleObjectException::class, $thrown);
         $this->assertSame('First', TestItem::findOne($id)?->name);
     }
 

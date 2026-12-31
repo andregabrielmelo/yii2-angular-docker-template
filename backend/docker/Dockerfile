@@ -27,13 +27,13 @@ ARG UID=1000
 ARG GID=1000
 
 # www-data takes the host user's ids, and FPM runs as it (no root master), so composer, yii and
-# the app write files the host user owns.
+# the app write files the host user owns. bcmath is for composer-require-checker (composer deps).
 RUN apk add --no-cache shadow \
     && groupmod --non-unique --gid "${GID}" www-data \
     && usermod --non-unique --uid "${UID}" --gid "${GID}" www-data \
     && apk del shadow \
     && sed -i -e '/^user = /d' -e '/^group = /d' /usr/local/etc/php-fpm.d/www.conf \
-    && install-php-extensions xdebug \
+    && install-php-extensions bcmath xdebug \
     && cp "${PHP_INI_DIR}/php.ini-development" "${PHP_INI_DIR}/php.ini" \
     && mkdir -p /tmp/composer/cache \
     && chown -R www-data:www-data /tmp/composer

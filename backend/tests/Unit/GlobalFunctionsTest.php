@@ -8,6 +8,11 @@ use Override;
 use tests\Support\TestCase;
 use yii\base\InvalidConfigException;
 
+/**
+ * env(), which reads $_ENV first and getenv() then.
+ *
+ * @SuppressWarnings("PHPMD.Superglobals") it writes $_ENV as the dotenv loader does
+ */
 final class GlobalFunctionsTest extends TestCase
 {
     private const string NAME = 'TEST_ENV_VALUE';

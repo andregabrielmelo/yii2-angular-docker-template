@@ -1,5 +1,10 @@
 includes:
     - vendor/phpstan/phpstan-strict-rules/rules.neon
+    # PHPUnit's assertions and mocks typed, and its rules (assertSame() over assertEquals()...).
+    - vendor/phpstan/phpstan-phpunit/extension.neon
+    - vendor/phpstan/phpstan-phpunit/rules.neon
+    # Calls to anything marked @deprecated (Yii, PHP, vendor packages), before an update removes it.
+    - vendor/phpstan/phpstan-deprecation-rules/rules.neon
     - vendor/spaze/phpstan-disallowed-calls/extension.neon
     - vendor/spaze/phpstan-disallowed-calls/disallowed-dangerous-calls.neon
     - vendor/spaze/phpstan-disallowed-calls/disallowed-execution-calls.neon
@@ -48,9 +53,9 @@ parameters:
 
     tmpDir: runtime/phpstan
 
-    # phpstan-strict-rules, minus what doesn't fit Yii or Codeception:
+    # phpstan-strict-rules, minus what doesn't fit Yii or PHPUnit:
     strictRules:
-        # $this->assertSame() is how Codeception tests are written.
+        # $this->assertSame() is how PHPUnit tests are written.
         dynamicCallOnStaticMethod: false
         # `glob(...) ?: []` is the plain way to handle PHP's false returns.
         disallowedShortTernary: false

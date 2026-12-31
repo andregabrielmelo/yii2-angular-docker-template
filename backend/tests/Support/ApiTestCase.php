@@ -11,12 +11,15 @@ use app\domain\users\services\UserServiceInterface;
 use Exception;
 use Override;
 use RuntimeException;
+use Throwable;
 use Yii;
 use yii\base\ExitException;
 use yii\base\UserException;
 use yii\rbac\ManagerInterface;
 use yii\symfonymailer\Message;
 use yii\web\Application;
+use yii\web\Request;
+use yii\web\Response;
 
 /**
  * The base of the API tests: requests go through the whole application in-process (routing,
@@ -189,7 +192,7 @@ abstract class ApiTestCase extends TestCase
         $text = (string) $email->getSymfonyEmail()->getTextBody();
         $this->assertSame(1, preg_match('~/auth/[a-z-]+#token=([A-Za-z0-9_-]+)~', $text, $matches), $text);
 
-        return $matches[1] ?? '';
+        return $matches[1];
     }
 
     /**
@@ -203,36 +206,12 @@ abstract class ApiTestCase extends TestCase
     private function request(string $method, string $url, array $query = [], array|string|null $body = null): TestResponse
     {
         $app = Yii::$app;
-        $this->assertInstanceOf(Application::class, $app);
 
         $path = (string) parse_url($url, PHP_URL_PATH);
         parse_str((string) parse_url($url, PHP_URL_QUERY), $fromUrl);
         $query = [...$fromUrl, ...$query];
-        $queryString = http_build_query($query);
 
-        $_GET = $query;
-        $_POST = $_COOKIE = $_FILES = [];
-        unset($_SERVER['CONTENT_TYPE'], $_SERVER['CONTENT_LENGTH']);
-        // The headers as PHP-FPM would pass them too: some code reads $_SERVER rather than the
-        // request's headers (Yii's Cors filter). An earlier request's headers don't carry over.
-        $serverHeaders = [];
-        foreach ($this->headers as $name => $value) {
-            $serverHeaders['HTTP_' . strtoupper(str_replace('-', '_', $name))] = $value;
-        }
-        $_SERVER = [
-            ...array_filter($_SERVER, static fn(string|int $key): bool => !str_starts_with((string) $key, 'HTTP_'), ARRAY_FILTER_USE_KEY),
-            ...$serverHeaders,
-            'REQUEST_METHOD' => $method,
-            'REQUEST_URI' => $queryString === '' ? $path : "$path?$queryString",
-            'QUERY_STRING' => $queryString,
-            'SCRIPT_NAME' => '/index.php',
-            'SCRIPT_FILENAME' => Yii::getAlias('@app/web/index.php'),
-            'PHP_SELF' => '/index.php',
-            'SERVER_NAME' => 'localhost',
-            'SERVER_PORT' => '80',
-            'HTTP_HOST' => 'localhost',
-            'REMOTE_ADDR' => '127.0.0.1',
-        ];
+        $this->setGlobals($method, $path, $query);
 
         $definitions = $app->getComponents();
         foreach (self::PER_REQUEST as $id) {
@@ -255,6 +234,61 @@ abstract class ApiTestCase extends TestCase
         $request->setRawBody($body ?? '');
         $request->setQueryParams($query);
 
+        [$response, $content] = $this->handle($app, $request);
+
+        // As strings, as they reach a client: Yii keeps the values it was given (the rate limiter's are ints).
+        $responseHeaders = array_map(
+            static fn(array $values): array => array_values(array_map(strval(...), $values)),
+            $response->getHeaders()->toArray(),
+        );
+
+        return new TestResponse($response->statusCode, $content, $responseHeaders);
+    }
+
+    /**
+     * Sets the superglobals as PHP-FPM would for this request, since no PHP-FPM runs in a test:
+     * some code reads $_SERVER rather than the request's headers (Yii's Cors filter).
+     *
+     * @SuppressWarnings("PHPMD.Superglobals") setting them is what this method is for
+     *
+     * @param array<mixed> $query
+     */
+    private function setGlobals(string $method, string $path, array $query): void
+    {
+        $queryString = http_build_query($query);
+        $_GET = $query;
+        $_POST = $_COOKIE = $_FILES = [];
+        unset($_SERVER['CONTENT_TYPE'], $_SERVER['CONTENT_LENGTH']);
+        // The headers as PHP-FPM passes them; an earlier request's headers don't carry over.
+        $serverHeaders = [];
+        foreach ($this->headers as $name => $value) {
+            $serverHeaders['HTTP_' . strtoupper(str_replace('-', '_', $name))] = $value;
+        }
+        $_SERVER = [
+            ...array_filter($_SERVER, static fn(string|int $key): bool => !str_starts_with((string) $key, 'HTTP_'), ARRAY_FILTER_USE_KEY),
+            ...$serverHeaders,
+            'REQUEST_METHOD' => $method,
+            'REQUEST_URI' => $queryString === '' ? $path : "$path?$queryString",
+            'QUERY_STRING' => $queryString,
+            'SCRIPT_NAME' => '/index.php',
+            'SCRIPT_FILENAME' => Yii::getAlias('@app/web/index.php'),
+            'PHP_SELF' => '/index.php',
+            'SERVER_NAME' => 'localhost',
+            'SERVER_PORT' => '80',
+            'HTTP_HOST' => 'localhost',
+            'REMOTE_ADDR' => '127.0.0.1',
+        ];
+    }
+
+    /**
+     * Handles $request and returns the response and what it printed.
+     *
+     * @return array{Response, string}
+     *
+     * @throws Throwable an exception that isn't an HTTP or user exception
+     */
+    private function handle(Application $app, Request $request): array
+    {
         ob_start();
         try {
             try {
@@ -278,12 +312,6 @@ abstract class ApiTestCase extends TestCase
             throw new RuntimeException('The output buffer was lost.');
         }
 
-        // As strings, as they reach a client: Yii keeps the values it was given (the rate limiter's are ints).
-        $responseHeaders = array_map(
-            static fn(array $values): array => array_values(array_map(strval(...), $values)),
-            $response->getHeaders()->toArray(),
-        );
-
-        return new TestResponse($response->statusCode, $content, $responseHeaders);
+        return [$response, $content];
     }
 }

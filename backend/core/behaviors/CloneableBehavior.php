@@ -115,12 +115,7 @@ final class CloneableBehavior extends Behavior
     private function cloneRelations(ActiveRecord $source, ActiveRecord $copy, string $prefix): void
     {
         foreach ($this->relations as $name) {
-            $query = $source->getRelation($name);
-            if (!$query instanceof ActiveQuery || $query->via !== null || array_values($query->link) !== $source::primaryKey()) {
-                throw new InvalidConfigException(
-                    $source::class . "::$name can't be cloned: its records must point at this record's primary key, without via().",
-                );
-            }
+            $query = $this->relationQuery($source, $name);
             $records = $query->multiple ? $query->all() : [$query->one()];
 
             foreach (array_values($records) as $index => $record) {
@@ -128,29 +123,64 @@ final class CloneableBehavior extends Behavior
                     continue;
                 }
                 $path = $prefix . $name . ($query->multiple ? ".$index" : '') . '.';
-
-                // A record without a CloneableBehavior of its own gets every column and no relations.
-                $behavior = new self();
-                foreach ($record->behaviors as $attached) {
-                    if ($attached instanceof self) {
-                        $behavior = $attached;
-                        break;
-                    }
-                }
-
+                $behavior = self::behaviorOf($record);
                 $recordCopy = $behavior->clone($record);
                 foreach ($query->link as $foreignKey => $primaryKey) {
                     $recordCopy->setAttribute($foreignKey, $copy->getAttribute($primaryKey));
                 }
-                if (!$recordCopy->save()) {
-                    $errors = [];
-                    foreach ($recordCopy->errors as $attribute => $messages) {
-                        $errors[$path . $attribute] = $messages;
-                    }
-                    throw new ValidationException($errors);
-                }
+                self::saveCopy($recordCopy, $path);
                 $behavior->cloneRelations($record, $recordCopy, $path);
             }
         }
+    }
+
+    /**
+     * The query of $source's relation $name, which must point at $source's primary key.
+     *
+     * @throws InvalidConfigException
+     */
+    private function relationQuery(ActiveRecord $source, string $name): ActiveQuery
+    {
+        $query = $source->getRelation($name);
+        if (!$query instanceof ActiveQuery || $query->via !== null || array_values($query->link) !== $source::primaryKey()) {
+            throw new InvalidConfigException(
+                $source::class . "::$name can't be cloned: its records must point at this record's primary key, without via().",
+            );
+        }
+
+        return $query;
+    }
+
+    /**
+     * $record's own CloneableBehavior. A record without one gets every column and no relations.
+     */
+    private static function behaviorOf(ActiveRecord $record): self
+    {
+        foreach ($record->behaviors as $attached) {
+            if ($attached instanceof self) {
+                return $attached;
+            }
+        }
+
+        return new self();
+    }
+
+    /**
+     * Saves a related copy, its errors under $path (`steps.1.`), so they say which record failed.
+     *
+     * @throws ValidationException
+     * @throws Exception
+     */
+    private static function saveCopy(ActiveRecord $recordCopy, string $path): void
+    {
+        if ($recordCopy->save()) {
+            return;
+        }
+        $errors = [];
+        foreach ($recordCopy->errors as $attribute => $messages) {
+            $errors[$path . $attribute] = $messages;
+        }
+
+        throw new ValidationException($errors);
     }
 }

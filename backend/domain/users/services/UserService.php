@@ -35,6 +35,12 @@ use yii\web\UnauthorizedHttpException;
  *
  * The password rules live here, not on User (which mirrors its table): a password is checked with
  * the other input, so every field's errors come at once, and only its hash is stored.
+ *
+ * One service holds the feature's account flows, behind one interface (ADR 006), so its size and
+ * coupling grow with the flows:
+ * @SuppressWarnings("PHPMD.TooManyPublicMethods")
+ * @SuppressWarnings("PHPMD.ExcessiveClassComplexity")
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
  */
 final readonly class UserService implements UserServiceInterface
 {

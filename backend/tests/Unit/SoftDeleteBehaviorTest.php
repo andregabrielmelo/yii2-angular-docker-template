@@ -101,7 +101,8 @@ final class SoftDeleteBehaviorTest extends TestCase
         try {
             $flag->softDelete();
             $this->fail('The handler threw.');
-        } catch (LogicException) {
+        } catch (LogicException $e) {
+            $this->assertSame('After failed.', $e->getMessage());
         }
 
         $this->assertSame(['is_deleted' => false, 'version' => 0], $this->stored($flag));

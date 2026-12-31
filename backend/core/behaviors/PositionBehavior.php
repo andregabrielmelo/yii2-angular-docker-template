@@ -46,6 +46,8 @@ use yii\db\Expression;
  * @property-read int $countGroupRecords the positioned rows of the record's group, the record included (one query)
  * @property-read bool $isFirst whether the row is the first of its group
  * @property-read bool $isLast whether the row is the last of its group (one query)
+ *
+ * @SuppressWarnings("PHPMD.ExcessiveClassComplexity") the moves and finders of one ordering, kept together
  */
 final class PositionBehavior extends Behavior
 {
@@ -333,7 +335,7 @@ final class PositionBehavior extends Behavior
      * Puts the new row where it asked, or last, moving the rows from there on down one.
      * @throws JsonException|Exception
      */
-    public function afterInsert(AfterSaveEvent $event): void
+    public function afterInsert(): void
     {
         $group = $this->group();
         $this->lock([$group]);
@@ -381,15 +383,15 @@ final class PositionBehavior extends Behavior
     }
 
     /**
-     * Moves the other rows of $group that match $condition by $by places, in one statement.
+     * Moves the other rows of $group that match $condition by $offset places, in one statement.
      *
      * @param array<string, mixed> $group
      * @param array<int, mixed> $condition
      */
-    private function shift(array $group, array $condition, int $by): void
+    private function shift(array $group, array $condition, int $offset): void
     {
         $this->owner::updateAll(
-            [$this->positionAttribute => new Expression($this->owner::getDb()->quoteColumnName($this->positionAttribute) . ($by > 0 ? ' + ' : ' - ') . abs($by))],
+            [$this->positionAttribute => new Expression($this->owner::getDb()->quoteColumnName($this->positionAttribute) . ($offset > 0 ? ' + ' : ' - ') . abs($offset))],
             ['and', $group, $condition, $this->notThisRow()],
         );
     }
@@ -414,33 +416,49 @@ final class PositionBehavior extends Behavior
     {
         $changed = $event->changedAttributes;
         $groupChanged = array_intersect_key($changed, array_flip($this->groupAttributes)) !== [];
-        if (!$groupChanged && !array_key_exists($this->positionAttribute, $changed)) {
-            return;
-        }
-
-        $old = $this->oldValue($changed);
-        $newGroup = $this->group();
         if ($groupChanged) {
-            $oldValues = $this->owner->getAttributes($this->groupAttributes);
-            foreach ($this->groupAttributes as $attribute) {
-                if (array_key_exists($attribute, $changed)) {
-                    $oldValues[$attribute] = $changed[$attribute];
-                }
-            }
-            $oldGroup = $this->groupOf($oldValues);
-            $this->lock([$oldGroup, $newGroup]);
-            if ($old !== null) {
-                $this->shift($oldGroup, ['>', $this->positionAttribute, $old], -1);
-            }
-            // Last in the new group, unless the same save asked for a position.
-            $this->place($newGroup, array_key_exists($this->positionAttribute, $changed) ? $this->currentPosition : null);
-
-            return;
+            $this->moveToGroup($changed);
+        } elseif (array_key_exists($this->positionAttribute, $changed)) {
+            $this->moveWithinGroup($this->oldValue($changed));
         }
+    }
 
-        $this->lock([$newGroup]);
+    /**
+     * Closes the row's gap in the group it left and places it in its new one.
+     *
+     * @param array<string, mixed> $changed the attributes the save changed, with their old values
+     * @throws JsonException|Exception
+     */
+    private function moveToGroup(array $changed): void
+    {
+        $oldValues = $this->owner->getAttributes($this->groupAttributes);
+        foreach ($this->groupAttributes as $attribute) {
+            if (array_key_exists($attribute, $changed)) {
+                $oldValues[$attribute] = $changed[$attribute];
+            }
+        }
+        $old = $this->oldValue($changed);
+        $oldGroup = $this->groupOf($oldValues);
+        $newGroup = $this->group();
+        $this->lock([$oldGroup, $newGroup]);
+        if ($old !== null) {
+            $this->shift($oldGroup, ['>', $this->positionAttribute, $old], -1);
+        }
+        // Last in the new group, unless the same save asked for a position.
+        $this->place($newGroup, array_key_exists($this->positionAttribute, $changed) ? $this->currentPosition : null);
+    }
+
+    /**
+     * Moves the row from $old to its new position and shifts the rows it passes over.
+     *
+     * @throws JsonException|Exception
+     */
+    private function moveWithinGroup(?int $old): void
+    {
+        $group = $this->group();
+        $this->lock([$group]);
         if ($old === null) {
-            $this->place($newGroup, $this->currentPosition);
+            $this->place($group, $this->currentPosition);
 
             return;
         }
@@ -448,10 +466,10 @@ final class PositionBehavior extends Behavior
         $target = min(max(1, $this->currentPosition ?? $old), $this->countGroupRecords);
         if ($target < $old) {
             // Moving up: the rows from the target up to the old place move down one.
-            $this->shift($newGroup, ['and', ['>=', $this->positionAttribute, $target], ['<', $this->positionAttribute, $old]], 1);
+            $this->shift($group, ['and', ['>=', $this->positionAttribute, $target], ['<', $this->positionAttribute, $old]], 1);
         } elseif ($target > $old) {
             // Moving down: the rows after the old place up to the target move up one.
-            $this->shift($newGroup, ['and', ['>', $this->positionAttribute, $old], ['<=', $this->positionAttribute, $target]], -1);
+            $this->shift($group, ['and', ['>', $this->positionAttribute, $old], ['<=', $this->positionAttribute, $target]], -1);
         }
         $this->write($target);
     }

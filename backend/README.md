@@ -6,7 +6,7 @@ Run PHP, Composer and `./yii` **inside the `api` container**, so they use its PH
 
 ```bash
 docker compose exec api composer install
-docker compose exec api composer check          # composer validate + code style + PHPStan + Rector (what CI runs)
+docker compose exec api composer check          # composer validate + normalize + code style + PHPStan + PHPMD + Rector + deps (what CI runs)
 docker compose exec api composer test           # migrate the test database (tests/bin/yii), run the Unit and Functional suites
 docker compose exec api composer cs:fix         # fix code style (PHP-CS-Fixer, PER-CS)
 docker compose exec api composer rector:fix     # apply Rector's changes
@@ -176,4 +176,5 @@ The checks are `composer check` and `composer test`; set the IDE up so it agrees
 - **Yii::$app's type:** PhpStorm sees two `Yii` classes, the framework's and the one `phpstan-bootstrap.php` declares for PHPStan. Mark `vendor/yiisoft/yii2/Yii.php` as plain text (right-click → Override File Type → Plain text), so it uses the typed one. No IDE helper package is needed.
 - **Code style:** use PHP CS Fixer as the formatter (Settings → PHP → Quality Tools → PHP CS Fixer, with `backend/.php-cs-fixer.dist.php` and the `api` container's interpreter), or the PER Coding Style preset. The default formatter writes `(string)$x` and other things the fixer undoes.
 - **PHPStan:** point its inspection at `backend/phpstan.neon`, through the same interpreter, so it matches CI.
+- **PHPMD:** point the Mess Detector inspection at `backend/phpmd.xml` as a custom ruleset, through the same interpreter.
 - **Inspections that fight the tools:** turn off "Missing @return tag" (Rector and the fixer remove tags that repeat the type) and the missing-`@throws` ones (or set their call-tree depth to 0): nothing removes the tags they add. A getter quick-fix to a magic property is only safe for a public getter on an object that can't be null.

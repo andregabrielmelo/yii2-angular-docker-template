@@ -2,7 +2,7 @@
 
 How the backend's PHP is written, on top of the rules in [`AGENTS.md`](../AGENTS.md) (strict types, `final`, enums, `Yii::$app->db`, exceptions, `Yii::t`). The sources are [PHP: The Right Way](https://phptherightway.com/), the [Yii 2.0 guide](https://www.yiiframework.com/doc/guide/2.0/en) and its [API reference](https://www.yiiframework.com/doc/api/2.0), the [PHP manual](https://www.php.net/manual/en/), [PER Coding Style](https://www.php-fig.org/per/coding-style/) and [Php Inspections (EA Extended)](https://github.com/kalessil/phpinspectionsea/tree/master/docs); [Stack and references](references.md) lists the rest of the stack's docs. [ADR 007](adr/007-php-conventions.md) records why.
 
-**(tool)** marks a rule that `composer check` enforces: PHP-CS-Fixer fixes it (`composer cs:fix`) or PHPStan reports it. The other rules are up to the author and the review.
+**(tool)** marks a rule that `composer check` enforces: PHP-CS-Fixer fixes it (`composer cs:fix`), or PHPStan or PHPMD reports it. The other rules are up to the author and the review.
 
 ## A. Imports and strings
 
@@ -62,7 +62,7 @@ Never write `"${name}"` (deprecated since PHP 8.2). `App/no_unneeded_string_brac
 ### Errors
 
 - **B16.** Never silence errors with `@`. Check the return value and throw.
-- **B17.** Throw the most specific exception you can (the project's, Yii's, or SPL's `InvalidArgumentException`, `LogicException` and `RuntimeException`), never a bare `Exception`. Catch only what you can handle.
+- **B17.** Throw the most specific exception you can (the project's, Yii's, or SPL's `InvalidArgumentException`, `LogicException` and `RuntimeException`), never a bare `Exception`. Catch only what you can handle, and never leave a `catch` empty. (tool: phpmd, `EmptyCatchBlock`)
 - **B18.** Keep `try` blocks small: only the statements that throw what you catch.
 - **B19.** No debug leftovers: `var_dump`, `print_r`, `var_export`, `phpinfo`. (tool: phpstan-disallowed-calls) Web code never calls `exit` or `die`.
 
@@ -132,4 +132,8 @@ The [cookbook](https://github.com/samdark/yii2-cookbook/tree/master/book)'s prac
 
 - `backend/.php-cs-fixer.dist.php`: PER-CS plus the rules marked (tool) above, and the template's own `App/no_unneeded_string_braces` (A2). `composer cs:fix` runs it twice (A1).
 - `backend/phpstan.neon`: level 8, phpstan-strict-rules (minus dynamic static calls, short ternaries and Yii's loose signatures), and phpstan-disallowed-calls (its dangerous, execution, insecure and loose lists, and `unserialize()`). A call that's genuinely needed gets `// @phpstan-ignore <identifier> (why)` on its line, or an `ignoreErrors` entry with a path.
+- `backend/phpstan.neon` also loads phpstan-phpunit (PHPUnit's assertions and mocks: `assertSame()` with types that can't match is an error) and phpstan-deprecation-rules (a call to anything `@deprecated` in Yii, PHP or a package).
+- `backend/phpmd.xml`: PHP Mess Detector's six rulesets (clean code, code size, controversial, design, naming, unused code), minus the rules that fight Yii (static `Yii::` calls, lowercase namespaces, `getIsX()` getters, snake_case request fields, long test names), each with the reason. It reports unused parameters, locals and private methods, complex methods (cyclomatic 10, NPath 200), big classes, empty `catch` blocks and superglobals. A method that implements an interface or overrides a parent gets `#[Override]`, which also tells PHPMD its unused parameters are the signature's. A finding that is by design gets `@SuppressWarnings("PHPMD.<Rule>")` in the doc comment with the reason (`env()` reads `$_ENV`, `UserService` holds one feature's flows); split a complex method rather than suppress it.
 - `backend/rector.php`: the PHP version's sets, dead code, code quality, type declarations.
+- `composer deps`: composer-require-checker (`composer-require-checker.json`) fails when the app uses a class, function or constant that no package or extension in `require` provides; require it, don't rely on a dependency's dependency. Its whitelist holds only what Yii defines at runtime (`YII_ENV_*`) and the development modules `config/common.php` loads under `YII_ENV_DEV` (Gii, the debug module). composer-unused (`composer-unused.php`) fails when a package in `require` is used nowhere; `ext-intl` and `ext-pdo_pgsql` are filtered, since the code reaches them only through Yii. Both also read `config/`, `web/index.php` and `yii`.
+- `composer normalize:check`: `composer.json` in ergebnis/composer-normalize's order and format; `composer normalize` fixes it.

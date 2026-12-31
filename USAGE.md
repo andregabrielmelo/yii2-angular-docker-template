@@ -27,7 +27,10 @@ Another project on the same ports? Set `FRONTEND_HOST_PORT`, `API_HOST_PORT`, `D
 ## Backend
 
 ```bash
-docker compose exec api composer check        # validate, code style, PHPStan (level 8), Rector
+docker compose exec api composer check        # validate, normalize, code style, PHPStan (level 8), PHPMD, Rector, deps
+docker compose exec api composer phpmd        # PHP Mess Detector alone (phpmd.xml)
+docker compose exec api composer deps         # composer-require-checker and composer-unused alone
+docker compose exec api composer normalize    # put composer.json in order
 docker compose exec api composer test         # migrate the test database (tests/bin/yii), run Unit and Functional
 docker compose exec api vendor/bin/phpunit --filter UsersTest                    # one class
 docker compose exec api vendor/bin/phpunit --filter 'UsersTest::testMeNeedsASignedInUser'   # one test

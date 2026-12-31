@@ -88,6 +88,7 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
      *
      * @throws InvalidConfigException
      */
+    #[Override]
     public static function findIdentityByAccessToken(#[SensitiveParameter] $token, $type = null): ?static
     {
         if (!$token instanceof UnencryptedToken) {
@@ -103,6 +104,7 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
      *
      * @throws InvalidConfigException
      */
+    #[Override]
     public static function findIdentity($id): ?static
     {
         return static::find()->active()->andWhere([static::tableName() . '.id' => $id])->one();
@@ -273,6 +275,7 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
     /**
      * @throws NotSupportedException
      */
+    #[Override]
     public function getAuthKey(): never
     {
         throw new NotSupportedException('Sessions and cookie logins are not used: requests carry an access token.');
@@ -281,6 +284,7 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
     /**
      * @throws NotSupportedException
      */
+    #[Override]
     public function validateAuthKey($authKey): never
     {
         throw new NotSupportedException('Sessions and cookie logins are not used: requests carry an access token.');
@@ -289,6 +293,7 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
     /**
      * @return array{int, int}
      */
+    #[Override]
     public function getRateLimit($request, $action): array
     {
         return [self::RATE_LIMIT, self::RATE_WINDOW];
@@ -297,6 +302,7 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
     /**
      * @return array{int, int}
      */
+    #[Override]
     public function loadAllowance($request, $action): array
     {
         $allowance = Yii::$app->cache->get($this->rateLimitKey);
@@ -310,6 +316,7 @@ class User extends ActiveRecord implements IdentityInterface, RateLimitInterface
      * @param int $allowance
      * @param int $timestamp
      */
+    #[Override]
     public function saveAllowance($request, $action, $allowance, $timestamp): void
     {
         Yii::$app->cache->set($this->rateLimitKey, [$allowance, $timestamp], self::RATE_WINDOW);

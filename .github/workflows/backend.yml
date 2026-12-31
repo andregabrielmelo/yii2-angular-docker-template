@@ -2,7 +2,7 @@ name: Backend
 
 # One Linux job checks everything the API needs to ship, in the same containers developers use
 # (compose.yaml's api image and PostgreSQL, with its init scripts): Composer's lock and audit,
-# code style, PHPStan, Rector, and the Unit and Functional suites against a real database.
+# code style, PHPStan, PHPMD, Rector, and the Unit and Functional suites against a real database.
 on:
   push:
     branches:
@@ -73,7 +73,8 @@ jobs:
       - name: Install dependencies
         run: docker compose run --rm api composer install --no-interaction --no-progress
 
-      # validate --strict, PHP-CS-Fixer, PHPStan (level 8) and Rector (dry run).
+      # validate --strict, normalize, PHP-CS-Fixer, PHPStan (level 8), PHPMD, Rector (dry run),
+      # composer-require-checker and composer-unused.
       - name: Check (composer check)
         run: docker compose run --rm api composer check
 

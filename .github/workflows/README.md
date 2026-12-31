@@ -2,7 +2,7 @@
 
 | Workflow | Runs on | Job (check name) | What it does |
 |---|---|---|---|
-| [`backend.yml`](backend.yml) | pushes to `main`/`develop` and PRs into them that touch the backend; manual | `Backend` | Composer validate and audit, code style, PHPStan, Rector, and the Unit and Functional suites against PostgreSQL |
+| [`backend.yml`](backend.yml) | pushes to `main`/`develop` and PRs into them that touch the backend; manual | `Backend` | Composer validate, normalize, audit and dependency checks, code style, PHPStan, PHPMD, Rector, and the Unit and Functional suites against PostgreSQL |
 | [`frontend.yml`](frontend.yml) | pushes to `main`/`develop` and PRs into them that touch the frontend; manual | `Frontend` | Format check, lint, tests and the production build |
 | [`images.yml`](images.yml) | pushes to `main`/`develop` and PRs into them that touch either app or `deploy/`; manual | `Images` | Builds the production images and smoke-tests the stack; on `main`, pushes them to ghcr.io tagged with the commit and `latest`, then deploys once `DEPLOY_HOST` is set |
 | [`codeql.yml`](codeql.yml) | pushes to `main`/`develop`, PRs into them, weekly | `CodeQL (<language>)` | Security and quality scan of the TypeScript and the workflows |
@@ -15,7 +15,7 @@ A feature PR into `develop` runs the workflows for the parts it touches, plus Co
 
 One job, **`Backend`**, in the same containers developers use: it builds `compose.yaml`'s `api` image (as the runner's user, so files it writes in `backend/` stay writable) and starts its PostgreSQL, whose init scripts create the test database. Then, each with `docker compose run --rm api`:
 1. `composer install`, with Composer's cache in `.composer-cache` (`COMPOSER_CACHE`), kept between runs by `actions/cache` keyed on `composer.lock`.
-2. `composer check`: `composer validate --strict`, PHP-CS-Fixer (with the template's rule in `backend/tools/`), PHPStan (level 8, strict rules, disallowed calls), and Rector (dry run).
+2. `composer check`: `composer validate --strict`, `composer normalize --dry-run`, PHP-CS-Fixer (with the template's rule in `backend/tools/`), PHPStan (level 8, strict rules, disallowed calls, PHPUnit and deprecation rules), PHP Mess Detector (`phpmd.xml`), Rector (dry run), composer-require-checker and composer-unused.
 3. `composer audit --locked`: known vulnerabilities in the locked packages.
 4. `composer test`: migrates the test database, syncs RBAC, and runs the Unit and Functional suites.
 
