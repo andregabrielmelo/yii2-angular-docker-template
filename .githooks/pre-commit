@@ -1,0 +1,39 @@
+#!/bin/sh
+# Git pre-commit hook: refuses a commit whose staged backend PHP files break the code style
+# (PHP-CS-Fixer, backend/.php-cs-fixer.dist.php). Opt-in: git config core.hooksPath .githooks
+# (ADR 020). It checks the files as they are in the working copy, not as staged: a file staged
+# in part is checked whole. CI runs the full composer check either way.
+# It only warns, and lets the commit through, when Docker or this checkout's api container
+# isn't running.
+
+root=$(git rev-parse --show-toplevel) || exit 1
+cd "$root" || exit 1
+
+files=$(git diff --cached --name-only --diff-filter=ACMR -- 'backend/*.php' backend/yii)
+[ -n "$files" ] || exit 0
+
+warn() {
+    echo "pre-commit: $1; the PHP code style was not checked." >&2
+    exit 0
+}
+
+command -v docker >/dev/null 2>&1 || warn "docker isn't installed"
+container=$(docker compose ps -q api 2>/dev/null)
+[ -n "$container" ] || warn "the api container isn't running (docker compose up -d)"
+
+# Only when the container runs this checkout's backend: a git worktree shares the compose
+# project name with the main checkout, and checking there would read other files.
+mounted=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/app"}}{{.Source}}{{end}}{{end}}' "$container" 2>/dev/null)
+[ "$mounted" = "$root/backend" ] || warn "the api container mounts another checkout ($mounted)"
+
+# The paths relative to backend/, one argument each (backend file names have no spaces).
+set --
+for file in $files; do
+    set -- "$@" "${file#backend/}"
+done
+
+if ! docker compose exec -T api vendor/bin/php-cs-fixer fix --dry-run --diff --show-progress=none --path-mode=intersection -- "$@"; then
+    echo "pre-commit: the staged PHP files above break the code style." >&2
+    echo "Fix them with: docker compose exec api composer cs:fix, then stage them again." >&2
+    exit 1
+fi

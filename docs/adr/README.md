@@ -50,6 +50,7 @@ Each record is one decision that holds today: the situation, what was decided, a
 | # | Decision |
 | --- | --- |
 | [019](019-rules-for-coding-agents.md) | Rules for coding agents: one source, short path-scoped rules, a fixer hook |
+| [020](020-opt-in-pre-commit-hook.md) | An opt-in Git pre-commit hook for the PHP code style |
 
 ## Writing a record
 
