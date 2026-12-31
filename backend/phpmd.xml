@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    PHP Mess Detector (composer phpmd, part of composer check): its six rulesets, minus the rules that
+    fight how Yii is written, each with the reason. A finding is fixed in the code; one that can't be
+    gets @SuppressWarnings("PHPMD.<Rule>") in the doc comment, with the reason (docs/php-conventions.md).
+-->
+<ruleset name="App"
+         xmlns="http://pmd.sf.net/ruleset/1.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sf.net/ruleset/1.0.0 http://pmd.sf.net/ruleset_xml_schema.xsd"
+         xsi:noNamespaceSchemaLocation="http://pmd.sf.net/ruleset_xml_schema.xsd">
+    <description>The backend's PHPMD rules.</description>
+
+    <rule ref="rulesets/cleancode.xml">
+        <!-- Yii::t(), Yii::$app and the static finders (User::find()) are how Yii is used. -->
+        <exclude name="StaticAccess"/>
+        <!-- if/else is often the plain form (AGENTS.md §2); an early return is a choice, not a rule. -->
+        <exclude name="ElseExpression"/>
+    </rule>
+
+    <rule ref="rulesets/codesize.xml">
+        <exclude name="TooManyPublicMethods"/>
+    </rule>
+    <rule ref="rulesets/codesize.xml/TooManyPublicMethods">
+        <properties>
+            <!-- PHPMD's getters and tests, plus the hooks Yii calls: a model's rules() and fields(),
+                 a behavior's events() and its before/after handlers, a controller's actions(). -->
+            <property name="ignorepattern" value="(^(set|get|is|has|with|test|init|events|behaviors|rules|scenarios|attributeLabels|fields|extraFields|actions|before|after))i"/>
+        </properties>
+    </rule>
+
+    <rule ref="rulesets/controversial.xml">
+        <!-- Yii's namespaces are lowercase: app\commands, yii\web. -->
+        <exclude name="CamelCaseNamespace"/>
+        <!-- A request model's properties are the JSON's snake_case fields (ADR 010). -->
+        <exclude name="CamelCasePropertyName"/>
+    </rule>
+
+    <rule ref="rulesets/design.xml">
+        <exclude name="CouplingBetweenObjects"/>
+    </rule>
+    <rule ref="rulesets/design.xml/CouplingBetweenObjects">
+        <properties>
+            <!-- Yii's filters, actions and one class per HTTP exception count too. -->
+            <property name="maximum" value="20"/>
+        </properties>
+    </rule>
+
+    <rule ref="rulesets/naming.xml">
+        <!-- Yii's getters: getIsActive() is read as $user->isActive. -->
+        <exclude name="BooleanGetMethodName"/>
+        <!-- Test names are sentences: testDeletingAUserKeepsTheRowAndFreesTheirEmail(). -->
+        <exclude name="LongMethodName"/>
+        <exclude name="ShortVariable"/>
+        <exclude name="LongVariable"/>
+    </rule>
+    <rule ref="rulesets/naming.xml/ShortVariable">
+        <properties>
+            <!-- Yii's own names: a record's $id, a connection's $db, the search parameter $q. -->
+            <property name="exceptions" value="id,db,q"/>
+        </properties>
+    </rule>
+    <rule ref="rulesets/naming.xml/LongVariable">
+        <properties>
+            <!-- A behavior's settings name what they hold: $softDeleteAttributeValues. -->
+            <property name="maximum" value="25"/>
+        </properties>
+    </rule>
+
+    <rule ref="rulesets/unusedcode.xml"/>
+</ruleset>

@@ -22,6 +22,7 @@
         "friendsofphp/php-cs-fixer": "^3.95",
         "icanhazstring/composer-unused": "^0.9.9",
         "maglnet/composer-require-checker": "^4.25",
+        "phpmd/phpmd": "^3.0",
         "phpstan/phpstan": "^2.4",
         "phpstan/phpstan-deprecation-rules": "^2.0",
         "phpstan/phpstan-phpunit": "^2.1",
@@ -75,6 +76,7 @@
             "@normalize:check",
             "@cs",
             "@phpstan",
+            "@phpmd",
             "@rector",
             "@deps"
         ],
@@ -88,6 +90,7 @@
             "composer-unused --no-progress"
         ],
         "normalize:check": "@composer normalize --dry-run",
+        "phpmd": "phpmd analyze commands config controllers core domain mail migrations modules tests tools web GlobalFunctions.php --ruleset=phpmd.xml --exclude='*/web/assets/*' --cache --cache-file=runtime/phpmd.cache.php",
         "phpstan": "phpstan analyse --memory-limit=1G",
         "rector": "rector process --dry-run",
         "rector:fix": "rector process",
@@ -101,6 +104,7 @@
         "cs:fix": "PHP-CS-Fixer, twice: the import rules settle over two runs (.php-cs-fixer.dist.php).",
         "deps": "composer-require-checker (every symbol the app uses comes from a package or extension in require) and composer-unused (every package in require is used).",
         "normalize:check": "Fails when composer.json isn't in ergebnis/composer-normalize's order and format; composer normalize fixes it.",
+        "phpmd": "PHP Mess Detector, with the rules in phpmd.xml (complexity, size, naming, unused code, design).",
         "test": "Migrates the test database (tests/bin/yii), syncs its RBAC tables, then runs PHPUnit."
     }
 }
