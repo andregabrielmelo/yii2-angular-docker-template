@@ -18,9 +18,9 @@ use yii\web\UnauthorizedHttpException;
  * the users admin (creating and changing users, their passwords and roles), and the access token a
  * sign-in returns (a JWT whose sub is the user id). Tokens sent by email
  * are random, single-use, expire, and are stored hashed. There are no refresh tokens or sessions
- * for now (ADR 011): a client trades a still-valid token for a new one at /api/auth/refresh.
+ * for now (ADR 013): a client trades a still-valid token for a new one at /api/auth/refresh.
  *
- * Bound to UserService in config/common.php (ADR 003); inject this interface.
+ * Bound to UserService in config/common.php (ADR 006); inject this interface.
  */
 interface UserServiceInterface
 {

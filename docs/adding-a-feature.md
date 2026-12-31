@@ -176,7 +176,7 @@ final class Project extends ActiveRecord
 'Description' => 'Descrição',
 ```
 
-Business rules that span more than one model, or that aren't about one record's fields, go in a service in `core/services/`, never in a controller: a plain class that takes its components and settings in its constructor, behind an interface that `config/common.php` binds and controllers inject (`UserServiceInterface` and `UserService` are the example, [ADR 003](adr/003-services-behind-interfaces.md)).
+Business rules that span more than one model, or that aren't about one record's fields, go in a service in `core/services/`, never in a controller: a plain class that takes its components and settings in its constructor, behind an interface that `config/common.php` binds and controllers inject (`UserServiceInterface` and `UserService` are the example, [ADR 006](adr/006-services-behind-interfaces.md)).
 
 ## 3. The permissions
 
@@ -200,11 +200,11 @@ self::ProjectsWrite => 'Create, change and delete projects',
 docker compose exec api ./yii rbac/sync
 ```
 
-(Starting the `api` container and the production `migrate` job run it too.) `rbac/sync` also removes roles and permissions the enums no longer have, along with their assignments: before removing a role, move its users to another one. [ADR 012](adr/012-rbac-roles-in-code.md) explains the design.
+(Starting the `api` container and the production `migrate` job run it too.) `rbac/sync` also removes roles and permissions the enums no longer have, along with their assignments: before removing a role, move its users to another one. [ADR 014](adr/014-rbac-roles-in-code.md) explains the design.
 
 ## 4. The API
 
-The feature's web code lives in a folder of the `v1` module, `modules/v1/projects/`, with `controllers/`, `searches/` and, for actions that aren't CRUD, `requests/` ([ADR 008](adr/008-unversioned-urls-and-the-v1-module.md): the URLs have no version, the module is where the code sits).
+The feature's web code lives in a folder of the `v1` module, `modules/v1/projects/`, with `controllers/`, `searches/` and, for actions that aren't CRUD, `requests/` ([ADR 009](adr/009-urls-and-the-v1-module.md): the URLs have no version, the module is where the code sits).
 
 **The search model** turns the list's query string into a query. `SearchModel` handles `q` (a text search, ignoring case, over the columns `searchColumns()` names) and the comma lists `fields` and `expand` (checked against the model's `fields()` and `extraFields()`); the controller handles `page`, `limit` and `sort`. Add the feature's own filters: their attributes and rules, and a `search()` that adds their conditions to `parent::search()`'s query, with the columns qualified by the table name. A boolean in a query string arrives as `true`/`false` (what the browser sends) or `1`/`0`:
 
@@ -265,7 +265,7 @@ final class ProjectSearch extends SearchModel
 }
 ```
 
-**The controller.** `ActiveController` gives Yii's `index`, `view`, `create`, `update` and `delete` actions, with the permission checks, pagination, sorting, optimistic locking (`version`, a 409 when stale), and Yii-shaped errors ([ADR 017](adr/017-yii-error-format.md)). It only needs the model, the search model and the `Resource` case. Override `checkAccess()` for a rule about one record, as `UsersController` does to stop admins deleting themselves.
+**The controller.** `ActiveController` gives Yii's `index`, `view`, `create`, `update` and `delete` actions, with the permission checks, pagination, sorting, optimistic locking (`version`, a 409 when stale), and Yii-shaped errors ([ADR 011](adr/011-yii-error-format.md)). It only needs the model, the search model and the `Resource` case. Override `checkAccess()` for a rule about one record, as `UsersController` does to stop admins deleting themselves.
 
 `modules/v1/projects/controllers/ProjectsController.php`:
 
@@ -322,7 +322,7 @@ An action that isn't CRUD (`POST /api/projects/{id}/archive`, say) is a method o
 
 ## 5. The API's tests
 
-Functional tests send requests through the whole app, in-process, each inside a transaction that's rolled back ([ADR 018](adr/018-phpunit.md)). They extend `ApiTestCase`: `$this->signInWith('projects:read')` signs in as a new user holding exactly those permissions, `$this->signInAs(Role::Admin)` as an admin, and `get()`, `post()`, `patch()` and `delete()` return a `TestResponse`.
+Functional tests send requests through the whole app, in-process, each inside a transaction that's rolled back ([ADR 008](adr/008-phpunit.md)). They extend `ApiTestCase`: `$this->signInWith('projects:read')` signs in as a new user holding exactly those permissions, `$this->signInAs(Role::Admin)` as an admin, and `get()`, `post()`, `patch()` and `delete()` return a `TestResponse`.
 
 `tests/Functional/ProjectsTest.php`:
 
@@ -417,7 +417,7 @@ Rules a model or service holds on its own get unit tests in `tests/Unit/`.
 
 ## 6. The frontend's types and permissions
 
-The frontend's request and response types are written by hand ([ADR 009](adr/009-snake-case-json-and-hand-written-types.md)): they mirror the model's `fields()` and what its rules accept, with the same snake_case names. Put the shapes the feature uses in its `types/`:
+The frontend's request and response types are written by hand ([ADR 010](adr/010-snake-case-json-and-hand-written-types.md)): they mirror the model's `fields()` and what its rules accept, with the same snake_case names. Put the shapes the feature uses in its `types/`:
 
 `src/app/features/projects/types/projects-model.ts`:
 

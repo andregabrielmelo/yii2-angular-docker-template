@@ -4,7 +4,7 @@ Open items to analyze and decide on later. When one is done, remove it here and 
 
 ## Refresh tokens and revocable sessions
 
-Sign-in is one 24-hour JWT for now, kept in the browser's `localStorage`, with nothing stored on the server ([ADR 011](docs/adr/011-one-jwt-in-local-storage.md)). That removed the refresh cookie, the `user_session` table, `token_version`, the logout endpoint, the `"client": "cli"` mode and `./yii token/prune`. It costs three things:
+Sign-in is one 24-hour JWT for now, kept in the browser's `localStorage`, with nothing stored on the server ([ADR 013](docs/adr/013-one-jwt-in-local-storage.md)). That removed the refresh cookie, the `user_session` table, `token_version`, the logout endpoint, the `"client": "cli"` mode and `./yii token/prune`. It costs three things:
 
 - any script on the page (an XSS) can read the token and use it for up to a day;
 - a token can't be revoked: signing out, or changing or resetting the password, doesn't end other devices' tokens (disabling or deleting the user does, since every request looks the user up);
@@ -26,13 +26,13 @@ The design to bring back when a project needs it (it was built and tested once, 
   - At startup the app refreshes once to restore the session.
   - The interceptor refreshes in the token's last minute, and on a 401 refreshes once and retries.
   - A Web Lock serializes refreshes across tabs, and a `BroadcastChannel` signs them in and out together.
-- **The open question.** The cookie endpoints (`refresh`, `logout`) used to require a JSON body (a 415 otherwise). That forced a CORS preflight, which the API refuses (no CORS, [ADR 007](docs/adr/007-one-origin-no-cors.md)), so a forged form POST never reached them. `SameSite=Strict` already stops cross-site requests. The check only adds protection against same-site, cross-origin pages (a sibling subdomain) and clients that ignore `SameSite`. When bringing the cookie back, decide whether to rely on `SameSite=Strict` alone, bring the JSON check back, or check `Origin`/`Sec-Fetch-Site`.
+- **The open question.** The cookie endpoints (`refresh`, `logout`) used to require a JSON body (a 415 otherwise). That forced a CORS preflight, which the API refuses (no CORS, [ADR 004](docs/adr/004-one-origin-no-cors.md)), so a forged form POST never reached them. `SameSite=Strict` already stops cross-site requests. The check only adds protection against same-site, cross-origin pages (a sibling subdomain) and clients that ignore `SameSite`. When bringing the cookie back, decide whether to rely on `SameSite=Strict` alone, bring the JSON check back, or check `Origin`/`Sec-Fetch-Site`.
 
-To decide: when a project needs logout that ends a session, sign-out everywhere, or a token out of reach of page scripts. Bringing it back reverses ADR 011 (a new ADR), with a migration for `user_session` and `token_version`.
+To decide: when a project needs logout that ends a session, sign-out everywhere, or a token out of reach of page scripts. Bringing it back reverses ADR 013 (a new ADR), with a migration for `user_session` and `token_version`.
 
 ## An OpenAPI description generated from the code
 
-The swagger-php attributes, `./yii openapi/export`, `openapi/openapi.json`, the reference at `/api/docs` and the frontend's generated types (`api-types.ts`, `ApiSchema<'...'>`) were removed ([ADR 009](docs/adr/009-snake-case-json-and-hand-written-types.md)). The attributes repeated what the code already says, at greater length than the actions, and no Yii 2 tool infers a description from the code: Yii's OpenAPI packages are swagger-php underneath, and yii2-apidoc documents PHP classes, not HTTP endpoints. For now the frontend's types are written by hand.
+The swagger-php attributes, `./yii openapi/export`, `openapi/openapi.json`, the reference at `/api/docs` and the frontend's generated types (`api-types.ts`, `ApiSchema<'...'>`) were removed ([ADR 010](docs/adr/010-snake-case-json-and-hand-written-types.md)). The attributes repeated what the code already says, at greater length than the actions, and no Yii 2 tool infers a description from the code: Yii's OpenAPI packages are swagger-php underneath, and yii2-apidoc documents PHP classes, not HTTP endpoints. For now the frontend's types are written by hand.
 
 The idea: a console command (`./yii openapi/export`, say) that builds the description from what the code already holds, so an endpoint needs at most a docblock:
 

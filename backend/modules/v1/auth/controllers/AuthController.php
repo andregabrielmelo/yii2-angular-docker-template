@@ -28,7 +28,7 @@ use yii\web\UnauthorizedHttpException;
  * the request and writes the response.
  *
  * Signing in returns an access token (`{access_token, token_type, expires_in}`), the only token
- * there is (ADR 011); `refresh` trades a still-valid one for a new one. Signing out is the
+ * there is (ADR 013); `refresh` trades a still-valid one for a new one. Signing out is the
  * client forgetting its token.
  */
 final class AuthController extends Controller
@@ -130,7 +130,7 @@ final class AuthController extends Controller
     }
 
     /**
-     * Changes the password; the token this client holds keeps working (ADR 011).
+     * Changes the password; the token this client holds keeps working (ADR 013).
      *
      * @throws ValidationException|InvalidConfigException
      */

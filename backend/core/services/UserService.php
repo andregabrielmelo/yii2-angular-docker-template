@@ -31,7 +31,7 @@ use yii\web\UnauthorizedHttpException;
 /**
  * The account flows (UserServiceInterface says what each does). A plain class: it gets the
  * components it uses and its settings through the constructor, and config/common.php builds the
- * one instance the container hands out (ADR 003).
+ * one instance the container hands out (ADR 006).
  *
  * The password rules live here, not on User (which mirrors its table): a password is checked with
  * the other input, so every field's errors come at once, and only its hash is stored.

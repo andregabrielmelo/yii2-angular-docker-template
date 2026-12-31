@@ -24,8 +24,8 @@ Features never import each other; no folder exists empty. `npm run lint` checks 
 
 ## HTTP and the session
 
-- Call the API with relative `api/...` URLs (`API_BASE`). The interceptor adds the bearer token (kept in `localStorage`, ADR 011), refreshes it in its last hour, and on a 401 sends the user to `/auth/login?returnUrl=...`; pages don't handle 401.
-- Types: written by hand, mirroring the backend's `fields()` and request models (snake_case). Change them in the same change as the endpoint (ADR 009).
+- Call the API with relative `api/...` URLs (`API_BASE`). The interceptor adds the bearer token (kept in `localStorage`, ADR 013), refreshes it in its last hour, and on a 401 sends the user to `/auth/login?returnUrl=...`; pages don't handle 401.
+- Types: written by hand, mirroring the backend's `fields()` and request models (snake_case). Change them in the same change as the endpoint (ADR 010).
 - Guard routes with `permissionGuard(Permission.X)`; show or hide actions with `CurrentUserService.hasPermission()`. The API enforces permissions regardless.
 
 ## Components
