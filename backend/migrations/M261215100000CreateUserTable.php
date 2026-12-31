@@ -8,7 +8,8 @@ use app\core\db\Migration;
 
 /**
  * Users (app\domain\users\models\User). Tokens sent by email (confirmation, password reset) are stored
- * as SHA-256 hashes. An email address is unique.
+ * as SHA-256 hashes. A deleted user keeps the row (`deleted_at`, ADR 018); an email address is
+ * unique among users that aren't deleted.
  */
 final class M261215100000CreateUserTable extends Migration
 {
@@ -28,9 +29,10 @@ final class M261215100000CreateUserTable extends Migration
             ...$this->versionColumns(),
             ...$this->timestampColumns(),
             ...$this->blameColumns(),
+            'deleted_at' => $this->timestamptz(),
         ]);
         $this->execute("ALTER TABLE {{%user}} ADD CONSTRAINT user_status_check CHECK (status IN ('inactive', 'active', 'disabled'))");
-        $this->createIndex('user_email_unique', '{{%user}}', ['email'], true);
+        $this->execute('CREATE UNIQUE INDEX user_email_unique ON {{%user}} (email) WHERE deleted_at IS NULL');
         $this->createIndex('user_email_verification_token_unique', '{{%user}}', ['email_verification_token'], true);
         $this->createIndex('user_password_reset_token_unique', '{{%user}}', ['password_reset_token'], true);
     }

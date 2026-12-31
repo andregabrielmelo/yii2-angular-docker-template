@@ -19,4 +19,5 @@ return [
     'You can\'t disable your own account.' => 'Você não pode desativar a sua própria conta.',
     'You can\'t do this to your own account.' => 'Você não pode fazer isso com a sua própria conta.',
     'You can\'t remove your own admin role.' => 'Você não pode remover o seu próprio papel de administrador.',
+    'The item couldn\'t be restored.' => 'Não foi possível restaurar o item.',
 ];

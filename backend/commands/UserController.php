@@ -41,7 +41,7 @@ final class UserController extends Controller
 
             return ExitCode::DATAERR;
         }
-        $user = User::find()->byEmail($email)->one();
+        $user = User::find()->notDeleted()->byEmail($email)->one();
         if ($user === null) {
             $this->stderr("No user has the email $email.\n");
 

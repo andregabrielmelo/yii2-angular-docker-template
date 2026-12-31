@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace tests\Functional;
 
+use app\core\models\AuditLog;
 use app\domain\users\enums\Role;
 use app\domain\users\enums\UserStatus;
+use app\domain\users\models\User;
 use tests\Support\ApiTestCase;
-use Yii;
 
 /**
  * /api/v1/users/me and the users admin, /api/v1/users.
@@ -205,9 +206,9 @@ final class UsersTest extends ApiTestCase
         $response->assertJsonContains(['code' => 0]);
     }
 
-    public function testDeletingAUserFreesTheirEmail(): void
+    public function testDeletingAUserKeepsTheRowAndFreesTheirEmail(): void
     {
-        $user = $this->haveUser();
+        $user = $this->haveUser(['name' => 'Deleted Person']);
         $token = $this->signInAsUser($user);
         $this->signInAs(Role::Admin);
 
@@ -215,7 +216,18 @@ final class UsersTest extends ApiTestCase
         $response->assertStatus(204);
         $response = $this->get("/api/v1/users/$user->id");
         $response->assertStatus(404);
-        $this->assertSame([], Yii::$app->authManager->getAssignments($user->id), 'their roles are revoked');
+        $response = $this->get('/api/v1/users', ['q' => 'Deleted Person']);
+        $this->assertSame(0, $response->json()['_meta']['totalCount']);
+
+        // The row stays, marked: the blame columns and the audit log point at it.
+        $row = User::find()->andWhere(['id' => $user->id])->one();
+        $this->assertInstanceOf(User::class, $row);
+        $this->assertNotNull($row->deleted_at);
+        $this->assertSame([$user->id], array_map(intval(...), User::find()->deleted()->andWhere(['id' => $user->id])->select('id')->column()));
+        $log = AuditLog::find()->andWhere(['table_name' => 'user', 'record_id' => (string) $user->id])->orderBy(['id' => SORT_DESC])->one();
+        $this->assertInstanceOf(AuditLog::class, $log);
+        $this->assertSame('updated', $log->action);
+        $this->assertSame(['deleted_at' => null], $log->old_values);
 
         $response = $this->post('/api/v1/users', ['name' => 'Again', 'email' => $user->email, 'password' => 'another-password']);
         $response->assertStatus(201);
