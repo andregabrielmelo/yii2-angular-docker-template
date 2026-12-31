@@ -15,6 +15,8 @@ use yii\web\Application;
 /**
  * The base of every test: a fresh application (tests/_config/test.php) and a transaction on the
  * test database that is rolled back afterwards, so a test can write freely and leaves nothing.
+ *
+ * @SuppressWarnings("PHPMD.NumberOfChildren") every unit test extends it
  */
 abstract class TestCase extends PhpUnitTestCase
 {

@@ -10,6 +10,8 @@ use tests\Support\ApiTestCase;
 /**
  * The Cors filter, once CORS_ALLOWED_ORIGINS lists an origin (ADR 004): that origin may call the
  * API, others may not, and none is offered credentials, since the API reads no cookie.
+ *
+ * @SuppressWarnings("PHPMD.Superglobals") it sets CORS_ALLOWED_ORIGINS in $_ENV, where env() reads it
  */
 final class CorsTest extends ApiTestCase
 {

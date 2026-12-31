@@ -36,139 +36,139 @@ final class PositionBehaviorTest extends TestCase
 
     public function testSavingAPositionMovesTheRowAndShiftsTheOnesInBetween(): void
     {
-        [$a, , , $d] = $this->steps('A', 'B', 'C', 'D');
+        [$stepA, , , $stepD] = $this->steps('A', 'B', 'C', 'D');
 
-        $d->position = 1;
-        $d->save();
+        $stepD->position = 1;
+        $stepD->save();
         $this->assertOrder(['D', 'A', 'B', 'C']);
 
-        $a = $this->reload($a);
-        $a->position = 4;
-        $a->save();
+        $stepA = $this->reload($stepA);
+        $stepA->position = 4;
+        $stepA->save();
         $this->assertOrder(['D', 'B', 'C', 'A']);
 
-        $a = $this->reload($a);
-        $a->position = 50;
-        $a->save();
+        $stepA = $this->reload($stepA);
+        $stepA->position = 50;
+        $stepA->save();
         $this->assertOrder(['D', 'B', 'C', 'A']);
-        $this->assertSame(4, $a->position);
+        $this->assertSame(4, $stepA->position);
 
-        $a->position = 0;
-        $a->save();
+        $stepA->position = 0;
+        $stepA->save();
         $this->assertOrder(['A', 'D', 'B', 'C']);
     }
 
     public function testTheMoveMethods(): void
     {
-        [$a, $b, $c] = $this->steps('A', 'B', 'C');
+        [$stepA, $stepB, $stepC] = $this->steps('A', 'B', 'C');
 
-        $c->moveFirst();
+        $stepC->moveFirst();
         $this->assertOrder(['C', 'A', 'B']);
-        $this->reload($c)->moveLast();
+        $this->reload($stepC)->moveLast();
         $this->assertOrder(['A', 'B', 'C']);
-        $this->reload($b)->movePrevious();
+        $this->reload($stepB)->movePrevious();
         $this->assertOrder(['B', 'A', 'C']);
-        $this->reload($b)->moveNext();
+        $this->reload($stepB)->moveNext();
         $this->assertOrder(['A', 'B', 'C']);
-        $this->reload($a)->moveTo(2);
+        $this->reload($stepA)->moveTo(2);
         $this->assertOrder(['B', 'A', 'C']);
-        $this->assertFalse($this->reload($b)->movePrevious());
-        $this->assertFalse($this->reload($b)->moveFirst());
-        $this->assertFalse($this->reload($c)->moveNext());
-        $this->assertFalse($this->reload($c)->moveLast());
+        $this->assertFalse($this->reload($stepB)->movePrevious());
+        $this->assertFalse($this->reload($stepB)->moveFirst());
+        $this->assertFalse($this->reload($stepC)->moveNext());
+        $this->assertFalse($this->reload($stepC)->moveLast());
         $this->assertOrder(['B', 'A', 'C']);
     }
 
     public function testMovingARowShiftsTheOthers(): void
     {
-        [$a, $b, $c, $d] = $this->steps('A', 'B', 'C', 'D');
+        [$stepA, $stepB, $stepC, $stepD] = $this->steps('A', 'B', 'C', 'D');
 
-        $this->assertTrue($b->moveLast());
-        $this->assertSame(4, $b->position);
+        $this->assertTrue($stepB->moveLast());
+        $this->assertSame(4, $stepB->position);
         $this->assertOrder(['A', 'C', 'D', 'B']);
 
-        $this->assertTrue($this->reload($d)->moveTo(1));
+        $this->assertTrue($this->reload($stepD)->moveTo(1));
         $this->assertOrder(['D', 'A', 'C', 'B']);
 
-        $this->assertTrue($this->reload($a)->moveNext());
+        $this->assertTrue($this->reload($stepA)->moveNext());
         $this->assertOrder(['D', 'C', 'A', 'B']);
 
-        $this->assertTrue($this->reload($c)->movePrevious());
+        $this->assertTrue($this->reload($stepC)->movePrevious());
         $this->assertOrder(['C', 'D', 'A', 'B']);
     }
 
     public function testTheNeighbourHelpers(): void
     {
-        [$a, $b, $c, $d] = $this->steps('A', 'B', 'C', 'D');
+        [$stepA, $stepB, $stepC, $stepD] = $this->steps('A', 'B', 'C', 'D');
         $other = $this->newItem();
         $this->step('X', null, $other);
         $this->step('Y', null, $other);
-        $d->delete();
-        $a = $this->reload($a);
-        $b = $this->reload($b);
-        $c = $this->reload($c);
+        $stepD->delete();
+        $stepA = $this->reload($stepA);
+        $stepB = $this->reload($stepB);
+        $stepC = $this->reload($stepC);
 
-        $this->assertSame(1, $a->currentPosition);
-        $this->assertSame(3, $c->currentPosition);
-        $this->assertSame(3, $c->countGroupRecords);
+        $this->assertSame(1, $stepA->currentPosition);
+        $this->assertSame(3, $stepC->currentPosition);
+        $this->assertSame(3, $stepC->countGroupRecords);
         $this->assertSame(3, new TestStep(['item_id' => $this->itemId])->countGroupRecords);
         $this->assertSame(2, new TestStep(['item_id' => $other])->countGroupRecords);
 
-        $this->assertTrue($a->isFirst);
-        $this->assertFalse($a->isLast);
-        $this->assertFalse($b->isFirst);
-        $this->assertFalse($b->isLast);
-        $this->assertTrue($c->isLast);
+        $this->assertTrue($stepA->isFirst);
+        $this->assertFalse($stepA->isLast);
+        $this->assertFalse($stepB->isFirst);
+        $this->assertFalse($stepB->isLast);
+        $this->assertTrue($stepC->isLast);
 
-        $this->assertNull($a->findPrevious());
-        $this->assertSame($a->id, $b->findPrevious()?->getPrimaryKey());
-        $this->assertSame($c->id, $b->findNext()?->getPrimaryKey());
-        $this->assertNull($c->findNext());
-        $this->assertSame($a, $a->findFirst());
-        $this->assertSame($a->id, $c->findFirst()?->getPrimaryKey());
-        $this->assertSame($c->id, $a->findLast()?->getPrimaryKey());
+        $this->assertNull($stepA->findPrevious());
+        $this->assertSame($stepA->id, $stepB->findPrevious()?->getPrimaryKey());
+        $this->assertSame($stepC->id, $stepB->findNext()?->getPrimaryKey());
+        $this->assertNull($stepC->findNext());
+        $this->assertSame($stepA, $stepA->findFirst());
+        $this->assertSame($stepA->id, $stepC->findFirst()?->getPrimaryKey());
+        $this->assertSame($stepC->id, $stepA->findLast()?->getPrimaryKey());
     }
 
     public function testEachGroupHasItsOwnOrder(): void
     {
         $this->steps('A', 'B');
         $other = $this->newItem();
-        $x = $this->step('X', null, $other);
+        $stepX = $this->step('X', null, $other);
         $this->step('Y', 1, $other);
 
         $this->assertOrder(['A', 'B']);
         $this->assertOrder(['Y', 'X'], $other);
-        $this->assertSame(2, $this->reload($x)->position);
+        $this->assertSame(2, $this->reload($stepX)->position);
     }
 
     public function testMovingToAnotherGroupClosesTheGapAndJoinsTheNewOne(): void
     {
-        [, $b] = $this->steps('A', 'B', 'C');
+        [, $stepB] = $this->steps('A', 'B', 'C');
         $other = $this->newItem();
         $this->step('X', null, $other);
         $this->step('Y', null, $other);
 
-        $b->item_id = $other;
-        $b->save();
+        $stepB->item_id = $other;
+        $stepB->save();
         $this->assertOrder(['A', 'C']);
         $this->assertOrder(['X', 'Y', 'B'], $other);
 
-        $b = $this->reload($b);
-        $b->item_id = $this->itemId;
-        $b->position = 1;
-        $b->save();
+        $stepB = $this->reload($stepB);
+        $stepB->item_id = $this->itemId;
+        $stepB->position = 1;
+        $stepB->save();
         $this->assertOrder(['B', 'A', 'C']);
         $this->assertOrder(['X', 'Y'], $other);
     }
 
     public function testDeletingClosesTheGap(): void
     {
-        [, $b, $c] = $this->steps('A', 'B', 'C', 'D');
+        [, $stepB, $stepC] = $this->steps('A', 'B', 'C', 'D');
 
-        $b->delete();
+        $stepB->delete();
         $this->assertOrder(['A', 'C', 'D']);
 
-        $this->reload($c)->delete();
+        $this->reload($stepC)->delete();
         $this->assertOrder(['A', 'D']);
     }
 
@@ -181,9 +181,9 @@ final class PositionBehaviorTest extends TestCase
 
     public function testTheConstraintAcceptsTheOrderAndCatchesDuplicates(): void
     {
-        [$a, , $c] = $this->steps('A', 'B', 'C');
-        $c->moveFirst();
-        $this->reload($a)->delete();
+        [$stepA, , $stepC] = $this->steps('A', 'B', 'C');
+        $stepC->moveFirst();
+        $this->reload($stepA)->delete();
         $db = TestStep::getDb();
         $db->createCommand('SET CONSTRAINTS ALL IMMEDIATE')->execute();
         $db->createCommand('SET CONSTRAINTS ALL DEFERRED')->execute();

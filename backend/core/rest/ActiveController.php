@@ -133,6 +133,10 @@ abstract class ActiveController extends Controller
     }
 
     /**
+     * The index action's data provider: the search model's when there is one.
+     *
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter") IndexAction passes itself; an override may use it
+     *
      * @throws ValidationException
      * @throws InvalidConfigException
      */
@@ -197,6 +201,8 @@ abstract class ActiveController extends Controller
     /**
      * A rule about one record, run by the actions once they have it (the permission was
      * checked before, by the `access` filter). Throw a ForbiddenHttpException to refuse.
+     *
+     * @SuppressWarnings("PHPMD.UnusedFormalParameter") a hook: this one allows everything, overrides read them
      *
      * @param array<string, mixed> $params
      *
