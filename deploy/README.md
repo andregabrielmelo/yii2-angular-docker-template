@@ -26,6 +26,12 @@ On the server, with Docker and Compose v2:
    curl http://127.0.0.1:8080/api/health-check   # "OK"
    ```
 
+5. Sign up in the app, confirm the address, then make yourself the first admin:
+
+   ```bash
+   docker compose -f compose.prod.yaml --env-file .env exec api ./yii user/assign-role you@example.com admin
+   ```
+
 ## TLS
 
 Put a proxy that terminates TLS in front of `web`, on the same host. With [Caddy](https://caddyserver.com), which gets and renews the certificate itself:
@@ -48,7 +54,7 @@ The cache (rate-limit counts, RBAC data, the schema) is APCu, in the `api` conta
 ## Day to day
 
 ```bash
-docker compose -f compose.prod.yaml --env-file .env exec api sh -c 'tail -f runtime/logs/request/*_app.log'   # one line per request (error/, warning/ too; the logs volume)
+docker compose -f compose.prod.yaml --env-file .env exec api sh -c 'tail -f runtime/logs/request/*_app.log'   # one line per request, with its status (error/ has server errors, warning/ too; the logs volume)
 docker compose -f compose.prod.yaml --env-file .env exec db pg_dump -U app app | gzip > app-$(date +%F).sql.gz   # a backup
 ```
 

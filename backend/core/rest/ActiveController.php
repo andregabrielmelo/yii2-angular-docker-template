@@ -83,7 +83,7 @@ abstract class ActiveController extends Controller
             'access' => [
                 'class' => AccessControl::class,
                 'rules' => $rules,
-                'denyCallback' => static fn(): never => throw new ForbiddenHttpException(Yii::t('app/error', 'You are not allowed to do this.')),
+                'denyCallback' => static::denyAccess(...),
             ],
         ];
     }

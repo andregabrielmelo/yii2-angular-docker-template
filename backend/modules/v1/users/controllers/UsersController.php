@@ -15,6 +15,7 @@ use BackedEnum;
 use Override;
 use Yii;
 use yii\base\InvalidConfigException;
+use yii\base\Module;
 use yii\helpers\Url;
 use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
@@ -36,13 +37,11 @@ final class UsersController extends ActiveController
     public ?BackedEnum $resource = Resource::Users;
 
     /**
-     * @param string $id
-     * @param mixed $module
      * @param array<string, mixed> $config
      */
     public function __construct(
-        $id,
-        $module,
+        string $id,
+        Module $module,
         private readonly UserServiceInterface $userService,
         array $config = [],
     ) {

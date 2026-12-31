@@ -12,7 +12,7 @@ use yii\rest\UrlRule;
 return [
     'GET,HEAD api/health-check' => 'site/health-check',
 
-    'POST api/auth/<action:(register|confirm-email|resend-confirmation|login|refresh|logout|forgot-password|reset-password|change-password)>' => 'v1/auth/<action>',
+    'POST api/auth/<action:(register|confirm-email|resend-confirmation|login|refresh|forgot-password|reset-password|change-password)>' => 'v1/auth/<action>',
 
     'GET,HEAD api/users/me' => 'v1/me/view',
     'PATCH api/users/me' => 'v1/me/update',

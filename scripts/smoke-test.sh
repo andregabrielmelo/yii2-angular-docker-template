@@ -118,4 +118,15 @@ echo "$me" | grep -q "\"email\":\"$admin_email\"" || fail "users/me: $me"
 echo "$me" | grep -q '"roles":\[[^]]*"admin"' || fail "the admin isn't an admin: $me"
 pass "GET /api/users/me as the admin"
 
+# nginx limits the public endpoints by their path: one a route change no longer matched would drop
+# the limit without an error. 10 a minute and a burst of 10: 25 in a row must meet a 429.
+limited=false
+for _ in $(seq 1 25); do
+    status=$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+        -d '{"email":"nobody@example.com"}' "$base/api/auth/forgot-password")
+    if [ "$status" = 429 ]; then limited=true; break; fi
+done
+[ "$limited" = true ] || fail "25 password resets in a row were never limited (last: $status)"
+pass "POST /api/auth/* is rate limited"
+
 echo "Smoke test passed."

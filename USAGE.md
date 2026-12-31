@@ -53,6 +53,7 @@ docker compose exec db psql -U app app        # a psql shell (app_test: the test
 
 ```bash
 docker compose exec api ./yii rbac/sync       # write the Role and Permission enums to the RBAC tables (also on start)
+docker compose exec api ./yii user/assign-role you@example.com admin   # give a user a role
 ```
 
 ### Debugging
