@@ -10,6 +10,8 @@ includes:
     - vendor/spaze/phpstan-disallowed-calls/disallowed-execution-calls.neon
     - vendor/spaze/phpstan-disallowed-calls/disallowed-insecure-calls.neon
     - vendor/spaze/phpstan-disallowed-calls/disallowed-loose-calls.neon
+    # Yii::$app, its components, behaviors' members, Active Record rows (config/phpstan.php).
+    - vendor/yii2-extensions/phpstan/extension.neon
 
 parameters:
     # Raise this, never lower it. Errors that can't be fixed yet go to a baseline
@@ -39,17 +41,10 @@ parameters:
     bootstrapFiles:
         - phpstan-bootstrap.php
 
-    # The type phpstan-bootstrap.php gives Yii::$app: the app with its components.
-    scanFiles:
-        - stubs/Application.php
-
-    # Set from the environment at runtime (web/index.php, yii): either branch can run.
-    dynamicConstantNames:
-        - YII_DEBUG
-        - YII_ENV
-        - YII_ENV_DEV
-        - YII_ENV_PROD
-        - YII_ENV_TEST
+    # The components and behaviors yii2-extensions/phpstan types; relative to backend/, where
+    # composer phpstan runs. The extension also lists YII_* as dynamicConstantNames.
+    yii2:
+        config_path: config/phpstan.php
 
     tmpDir: runtime/phpstan
 

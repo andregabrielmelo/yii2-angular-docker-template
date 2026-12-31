@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c0762ee5079315719bb6a2e7f439f664",
+    "content-hash": "202b0041b3d095434416a5e727d095ec",
     "packages": [
         {
             "name": "bower-asset/inputmask",
@@ -8759,6 +8759,80 @@
             },
             "time": "2024-03-07T20:33:40+00:00",
             "published-time": "2024-03-07T20:34:42+00:00"
+        },
+        {
+            "name": "yii2-extensions/phpstan",
+            "version": "0.7.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/yii2-extensions/phpstan.git",
+                "reference": "396dcc75f5406258abca5a164b42d3c412fac8d0"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/yii2-extensions/phpstan/zipball/396dcc75f5406258abca5a164b42d3c412fac8d0",
+                "reference": "396dcc75f5406258abca5a164b42d3c412fac8d0",
+                "shasum": ""
+            },
+            "require": {
+                "nikic/php-parser": "^4.1|^5.4",
+                "php": ">=8.3",
+                "phpstan/phpstan": "^2.4.0",
+                "yiisoft/yii2": "~2.0.56 || ^22.0@dev"
+            },
+            "require-dev": {
+                "brianium/paratest": "^7.12",
+                "maglnet/composer-require-checker": "^4.7",
+                "php-forge/coding-standard": "^0.3",
+                "phpstan/phpstan-deprecation-rules": "^2.0",
+                "phpstan/phpstan-phpunit": "^2.1",
+                "phpstan/phpstan-strict-rules": "^2.1",
+                "phpunit/phpunit": "^12.5"
+            },
+            "type": "library",
+            "extra": {
+                "skills": {
+                    "source": "skills"
+                },
+                "phpstan": {
+                    "includes": [
+                        "extension.neon"
+                    ]
+                },
+                "branch-alias": {
+                    "dev-main": "0.8.x-dev"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "yii2\\extensions\\phpstan\\": "src"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "BSD-3-Clause"
+            ],
+            "authors": [
+                {
+                    "name": "Wilmer Arambula",
+                    "email": "terabytesoftw@gmail.com",
+                    "homepage": "https://github.com/terabytesoftw",
+                    "role": "Developer"
+                }
+            ],
+            "description": "PHPStan extension for Yii2",
+            "homepage": "https://yii2-framework.github.io/docs/extensions/phpstan/",
+            "keywords": [
+                "PHPStan",
+                "yii2"
+            ],
+            "support": {
+                "docs": "https://yii2-framework.github.io/docs/extensions/phpstan/",
+                "issues": "https://github.com/yii2-extensions/phpstan/issues",
+                "source": "https://github.com/yii2-extensions/phpstan"
+            },
+            "time": "2026-12-19T18:04:46+00:00",
+            "published-time": "2026-12-19T18:06:40+00:00"
         },
         {
             "name": "yiisoft/yii2-debug",
