@@ -4,6 +4,7 @@ Releases follow [Semantic Versioning](https://semver.org/); each is a `release/<
 
 ## Unreleased
 
+- **Security: the public endpoints are rate limited.** The `web` image's nginx limits `/api/auth/` to 10 requests a minute per client address (a burst of 10 more, then 429), closing the TODO in its config; the smoke test checks it. Every 403 from the access filter goes through `Controller::denyAccess()`, which logs the user and route to the new `business/` log ([ADR 015](docs/adr/015-log-files.md)).
 - The auth route rule no longer lists `logout`, which had no action: `/api/auth/logout` stays a 404 ([ADR 013](docs/adr/013-one-jwt-in-local-storage.md)).
 - **Client errors stay out of the error log.** Every request's line in `request/` is info, failed ones included, with its status; the error and warning files leave out `yii\web\HttpException:4*` and `StaleObjectException`, which used to reach them twice ([ADR 015](docs/adr/015-log-files.md)).
 - **A bad `MAILER_DSN` stops the app at startup.** The mailer is bootstrapped, so its transport parses the DSN up front: a typo, or a scheme whose bridge isn't installed, fails `migrate` and so the deploy, instead of every request that sends mail.

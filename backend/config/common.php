@@ -137,6 +137,17 @@ $config = [
                     'logFile' => '@runtime/logs/request/app.log',
                     'enableDatePrefix' => true,
                 ],
+                // Business events (access refused, and what a project adds), one line each:
+                // Yii::info([...], 'business').
+                'businessFile' => [
+                    'class' => FileTarget::class,
+                    'levels' => ['info'],
+                    'categories' => ['business'],
+                    'logVars' => [],
+                    'maxFileSize' => 1024,
+                    'logFile' => '@runtime/logs/business/app.log',
+                    'enableDatePrefix' => true,
+                ],
                 // Warnings logged under the `debug` category: Yii::warning($message, 'debug').
                 'debugFile' => [
                     'class' => FileTarget::class,

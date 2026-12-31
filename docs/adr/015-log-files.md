@@ -11,6 +11,7 @@ With JSON lines on stderr, finding one kind of line (only errors, only one day) 
 - `config/common.php` writes daily files with `app\core\log\FileTarget`, each `runtime/logs/<kind>/<yyyymmdd>_app.log`. The kinds are:
   - `error/` and `warning/`: what went wrong on the server. Yii's error handler logs every exception it answers, so these files leave out client errors (`yii\web\HttpException:4*`) and stale versions (`StaleObjectException`, a 409);
   - `request/`: one info line per request, from `RequestLoggerBehavior`, failed ones included, with the status and the user;
+  - `business/`: events worth an audit trail, one line each (`Yii::info([...], 'business')`): access refused, by `Controller::denyAccess()`;
   - `debug/`: warnings in the `debug` category.
 
   There are no stderr targets.
