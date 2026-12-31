@@ -28,8 +28,10 @@ The API's request and response types are written by hand, in snake_case like the
 | `core/router` | `authGuard`, `permissionGuard`, `safeReturnUrl`, `takeFragmentParams` |
 | `core/services` | `AuthService` (the session), `CurrentUserService` (`/api/v1/users/me`), `ThemeService` |
 | `core/types` | `User` and `CurrentUser` (the API's user), `readProblem`/`problemMessage` |
-| `shared/components` | the layouts, the top bar, the data table, field errors, the theme and password toggles |
-| `shared/ui` | Spartan components (`ng g @spartan-ng/cli:ui <name>`), imported as `@spartan-ng/helm/<name>` |
+| `shared/components` | the layouts, the top bar (its section links are `SECTIONS`, filtered by permission), the data table, field errors, the theme and password toggles |
+| `shared/types` | `Page<T>` and `PageMeta`: a list endpoint's `{items, _meta}` |
+| `shared/testing` | specs' helpers: overlays found in `document` (`button`, `dialog`, `menuItem`, `rowAction`), `aPage()`, toasts, `settle()` |
+| `shared/ui` | Spartan components (`ng g @spartan-ng/cli:ui <name>`), imported as `@spartan-ng/helm/<name>`, plus `selectLabels()` for a select whose values are ids |
 | `shared/validators` | `fieldErrorsFrom`: a 422's field errors on the form's fields |
 | `features/auth` | sign in, register, confirm email, forgot and reset password |
 | `features/home`, `profile`, `users` | the start page, your profile and password, the users admin |
