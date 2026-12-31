@@ -64,14 +64,17 @@ replace .github/workflows/images.yml '"app-$image:smoke"' "\"$slug-\$image:smoke
 replace .github/workflows/images.yml 'app-api:smoke and app-web:smoke' "$slug-api:smoke and $slug-web:smoke"
 replace deploy/README.md '`app-smoke`' "\`$slug-smoke\`"
 replace CLAUDE.md 'as app-smoke' "as $slug-smoke"
+replace deploy/server/deploy.sh '/srv/app' "/srv/$slug"
+replace deploy/README.md '/srv/app' "/srv/$slug"
+replace deploy/README.md 'app-deploy' "$slug-deploy"
 
 # The name people see: emails, the page title, the top bar.
 replace .env.example 'APP_NAME=App' "APP_NAME=$name"
 replace compose.yaml '${APP_NAME:-App}' "\${APP_NAME:-$name}"
 replace deploy/compose.prod.yaml '${APP_NAME:-App}' "\${APP_NAME:-$name}"
 replace deploy/env.template 'APP_NAME=App' "APP_NAME=$name"
-replace backend/config/common.php "Env::string('APP_NAME', 'App')" "Env::string('APP_NAME', '$name')"
-replace backend/config/params.php "Env::string('APP_NAME', 'App')" "Env::string('APP_NAME', '$name')"
+# Quoted: phpdotenv refuses an unquoted value with a space.
+replace backend/.env.example 'APP_NAME=App' "APP_NAME=\"$name\""
 replace frontend/src/app/core/constants/app-name.ts "APP_NAME = 'App'" "APP_NAME = '$name'"
 replace frontend/src/index.html '<title>App</title>' "<title>$name</title>"
 replace README.md '# Yii2 + Angular Docker template' "# $name"
