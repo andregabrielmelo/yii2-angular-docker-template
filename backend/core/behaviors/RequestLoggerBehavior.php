@@ -10,9 +10,10 @@ use yii\base\Behavior;
 use yii\web\Response;
 
 /**
- * Logs one line per request (category `request`: info when it succeeded, error otherwise) and
- * sends the request id in the `X-Request-ID` header. Attached to the web `response` component
- * in config/web.php, so the console never loads it.
+ * Logs one line per request (category `request`, level info, with its status) and sends the
+ * request id in the `X-Request-ID` header. A failure's details are the error handler's to log: a
+ * 5xx reaches the error log with its exception, and a client error (4xx) is only this line.
+ * Attached to the web `response` component in config/web.php, so the console never loads it.
  *
  * @extends Behavior<Response>
  */
@@ -51,7 +52,7 @@ final class RequestLoggerBehavior extends Behavior
             'user_id' => $user->isGuest ? null : $user->id,
         ];
 
-        $response->isSuccessful ? Yii::info($message, 'request') : Yii::error($message, 'request');
+        Yii::info($message, 'request');
 
         $response->headers->set($requestIdComponent->headerName, $requestId);
     }

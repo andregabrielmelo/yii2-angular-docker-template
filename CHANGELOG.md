@@ -4,6 +4,7 @@ Releases follow [Semantic Versioning](https://semver.org/); each is a `release/<
 
 ## Unreleased
 
+- **Client errors stay out of the error log.** Every request's line in `request/` is info, failed ones included, with its status; the error and warning files leave out `yii\web\HttpException:4*` and `StaleObjectException`, which used to reach them twice ([ADR 015](docs/adr/015-log-files.md)).
 - **A bad `MAILER_DSN` stops the app at startup.** The mailer is bootstrapped, so its transport parses the DSN up front: a typo, or a scheme whose bridge isn't installed, fails `migrate` and so the deploy, instead of every request that sends mail.
 - **Security: CORS responses no longer allow credentials.** The API reads no cookie, and the bearer token travels in the `Authorization` header, so an origin listed in `CORS_ALLOWED_ORIGINS` gets no more than it needs ([ADR 004](docs/adr/004-one-origin-no-cors.md)). The test client sets the `HTTP_*` server variables as PHP-FPM does.
 - **The ADRs are condensed and renumbered** ([`docs/adr/`](docs/adr/README.md)), 19 records grouped by topic: superseded records are folded into the ones that replaced them, and a changed decision is now edited in place. The index maps the old numbers to the new; entries below this one use the old numbers.

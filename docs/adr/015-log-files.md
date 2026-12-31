@@ -9,13 +9,13 @@ With JSON lines on stderr, finding one kind of line (only errors, only one day) 
 ## Decision
 
 - `config/common.php` writes daily files with `app\core\log\FileTarget`, each `runtime/logs/<kind>/<yyyymmdd>_app.log`. The kinds are:
-  - `error/` and `warning/`: what went wrong;
-  - `request/`: one line per request, from `RequestLoggerBehavior`;
+  - `error/` and `warning/`: what went wrong on the server. Yii's error handler logs every exception it answers, so these files leave out client errors (`yii\web\HttpException:4*`) and stale versions (`StaleObjectException`, a 409);
+  - `request/`: one info line per request, from `RequestLoggerBehavior`, failed ones included, with the status and the user;
   - `debug/`: warnings in the `debug` category.
 
   There are no stderr targets.
 - Production mounts a `logs` volume at `/app/runtime/logs` in `api` and `migrate`, so the files survive a deploy.
-- The error and warning files record `$_GET` and no other request variable. The other targets record none. `ConfigTest` checks this.
+- The error and warning files record `$_GET` and no other request variable. The other targets record none. `ConfigTest` checks this, and which exceptions reach the error file.
 
 ## Consequences
 

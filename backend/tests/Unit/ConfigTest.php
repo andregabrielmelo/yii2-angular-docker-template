@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace tests\Unit;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Symfony\Component\Mailer\Exception\ExceptionInterface as MailerException;
 use tests\Support\TestCase;
 use Yii;
+use yii\db\StaleObjectException;
 use yii\helpers\ArrayHelper;
+use yii\log\Logger;
 use yii\log\Target;
 use yii\web\Application;
 
@@ -33,6 +36,32 @@ final class ConfigTest extends TestCase
             $this->assertInstanceOf(Target::class, $target);
             $this->assertSame([], array_values(array_diff($target->logVars, ['_GET'])), "Log target $name");
         }
+    }
+
+    /**
+     * What Yii's ErrorHandler logs for each exception (logException()'s categories): a client's
+     * mistake is answered and recorded in the request log, so only a real failure reaches the
+     * error file, and none of them the warning file.
+     */
+    public function testTheErrorFilesKeepOnlyRealFailures(): void
+    {
+        $logged = static fn(string $category): array => ['exception', Logger::LEVEL_ERROR, $category, 0.0];
+        $messages = [
+            'not found' => $logged('yii\\web\\HttpException:404'),
+            'invalid' => $logged('yii\\web\\HttpException:422'),
+            'stale' => $logged(StaleObjectException::class),
+            'request line' => ['request', Logger::LEVEL_INFO, 'request', 0.0],
+            'bad gateway' => $logged('yii\\web\\HttpException:502'),
+            'bug' => $logged(RuntimeException::class),
+        ];
+
+        $kept = [];
+        foreach (['errorFile', 'warningFile'] as $name) {
+            $target = Yii::$app->log->targets[$name];
+            $kept[$name] = array_keys(Target::filterMessages($messages, $target->getLevels(), $target->categories, $target->except));
+        }
+
+        $this->assertSame(['errorFile' => ['bad gateway', 'bug'], 'warningFile' => []], $kept);
     }
 
     /**

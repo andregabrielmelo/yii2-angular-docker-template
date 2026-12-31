@@ -29,6 +29,10 @@ $appName = env('APP_NAME');
 $appUrl = env('APP_URL');
 $mailerFrom = env('MAILER_FROM');
 
+// What Yii's ErrorHandler logs for a client's mistake (a 4xx, a stale version's 409): expected
+// answers, already one line each in the request log, so kept out of the error and warning files.
+$clientErrors = ['yii\\web\\HttpException:4*', 'yii\\db\\StaleObjectException'];
+
 $config = [
     'name' => $appName,
     'language' => 'en-US',
@@ -111,6 +115,7 @@ $config = [
                     'levels' => ['error'],
                     // Only the query string: bodies hold passwords and tokens (ADR 015).
                     'logVars' => ['_GET'],
+                    'except' => $clientErrors,
                     'logFile' => '@runtime/logs/error/app.log',
                     'enableDatePrefix' => true,
                 ],
@@ -119,6 +124,7 @@ $config = [
                     'levels' => ['warning'],
                     // Only the query string: bodies hold passwords and tokens (ADR 015).
                     'logVars' => ['_GET'],
+                    'except' => $clientErrors,
                     'logFile' => '@runtime/logs/warning/app.log',
                     'enableDatePrefix' => true,
                 ],

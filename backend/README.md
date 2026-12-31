@@ -136,7 +136,7 @@ There is no OpenAPI description for now ([ADR 010](../docs/adr/010-snake-case-js
 
 ### Logs
 
-The API logs to files in `runtime/logs/`, one a day per kind: `error/`, `warning/` (both with the query string), `request/` (one line per request), and `debug/` (warnings logged under the `debug` category), as `<yyyymmdd>_app.log`. In production they are on the `logs` volume (`deploy/compose.prod.yaml`), so they survive a deploy ([ADR 015](../docs/adr/015-log-files.md)). Apart from that query string, no log target records request variables: bodies hold passwords and tokens, and `$_SERVER` and `$_ENV` the secrets.
+The API logs to files in `runtime/logs/`, one a day per kind: `error/`, `warning/` (both with the query string, and neither with client errors: a 4xx or a stale version's 409), `request/` (one line per request, failed ones included), and `debug/` (warnings logged under the `debug` category), as `<yyyymmdd>_app.log`. In production they are on the `logs` volume (`deploy/compose.prod.yaml`), so they survive a deploy ([ADR 015](../docs/adr/015-log-files.md)). Apart from that query string, no log target records request variables: bodies hold passwords and tokens, and `$_SERVER` and `$_ENV` the secrets.
 
 ## Configuration
 

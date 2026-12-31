@@ -38,15 +38,16 @@ final class RequestLogTest extends ApiTestCase
         ], $message);
     }
 
-    public function testAFailedRequestIsAnErrorLineWithTheUser(): void
+    public function testAFailedRequestIsAnInfoLineWithItsStatusAndUser(): void
     {
-        // Refused after the token is checked: a plain user can't list users.
+        // Refused after the token is checked: a plain user can't list users. The request log has
+        // every request; the error log is for what the error handler logs (ConfigTest).
         $user = $this->signInAs();
         $response = $this->get('/api/users');
 
         $response->assertStatus(403);
         [$message, $level] = $this->requestLog();
-        $this->assertSame(Logger::LEVEL_ERROR, $level);
+        $this->assertSame(Logger::LEVEL_INFO, $level);
         $this->assertSame(403, $message['status']);
         $this->assertSame($user->id, $message['user_id']);
         $this->assertSame($response->header('X-Request-ID'), $message['request_id']);
