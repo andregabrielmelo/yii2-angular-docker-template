@@ -70,6 +70,7 @@
         "check": [
             "@composer validate --strict",
             "@normalize:check",
+            "@psr4",
             "@cs",
             "@phpstan",
             "@phpmd",
@@ -88,6 +89,7 @@
         "normalize:check": "@composer normalize --dry-run",
         "phpmd": "phpmd analyze config public resources src tests tools --ruleset=phpmd.xml --exclude='*/public/assets/*' --cache --cache-file=runtime/phpmd.cache.php",
         "phpstan": "phpstan analyse --memory-limit=1G",
+        "psr4": "@composer dump-autoload --optimize --strict-psr --dry-run",
         "rector": "rector process --dry-run",
         "rector:fix": "rector process",
         "test": [
@@ -101,6 +103,7 @@
         "deps": "composer-require-checker (every symbol the app uses comes from a package or extension in require) and composer-unused (every package in require is used).",
         "normalize:check": "Fails when composer.json isn't in ergebnis/composer-normalize's order and format; composer normalize fixes it.",
         "phpmd": "PHP Mess Detector, with the rules in phpmd.xml (complexity, size, naming, unused code, design).",
+        "psr4": "Fails when a class's namespace or file name doesn't match its PSR-4 folder; writes nothing (--dry-run).",
         "test": "Migrates the test database (tests/bin/yii), syncs its RBAC tables, then runs PHPUnit."
     }
 }
