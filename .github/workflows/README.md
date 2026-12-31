@@ -4,12 +4,12 @@
 |---|---|---|---|
 | [`backend.yml`](backend.yml) | pushes to `main`/`develop` and PRs into them that touch the backend; manual | `Backend` | Composer validate and audit, code style, PHPStan, Rector, and the Unit and Functional suites against PostgreSQL |
 | [`frontend.yml`](frontend.yml) | pushes to `main`/`develop` and PRs into them that touch the frontend; manual | `Frontend` | Format check, lint, tests and the production build |
-| [`images.yml`](images.yml) | pushes to `main`/`develop` and PRs into them that touch either app or `deploy/`; manual | `Images` | Builds the production images and smoke-tests the stack; on `main`, pushes them to ghcr.io tagged with the commit |
+| [`images.yml`](images.yml) | pushes to `main`/`develop` and PRs into them that touch either app or `deploy/`; manual | `Images` | Builds the production images and smoke-tests the stack; on `main`, pushes them to ghcr.io tagged with the commit and `latest`, then deploys once `DEPLOY_HOST` is set |
 | [`codeql.yml`](codeql.yml) | pushes to `main`/`develop`, PRs into them, weekly | `CodeQL (<language>)` | Security and quality scan of the TypeScript and the workflows |
 | [`pr-conventions.yml`](pr-conventions.yml) | every PR | `Gitflow branch`, `Conventional Commits` | Branch name and target, commit messages |
 | [`secret-scan.yml`](secret-scan.yml) | every PR, pushes to `main`/`develop` | `Secret scan` | gitleaks over the whole history |
 
-A feature PR into `develop` runs the workflows for the parts it touches, plus CodeQL, the conventions and the secret scan. A release PR into `main` runs the same. Merging it runs `images.yml` on `main`, which pushes the images it just tested. Deploying them is manual ([`deploy/README.md`](../../deploy/README.md)).
+A feature PR into `develop` runs the workflows for the parts it touches, plus CodeQL, the conventions and the secret scan. A release PR into `main` runs the same. Merging it runs `images.yml` on `main`, which pushes the images it just tested and, once `DEPLOY_HOST` is set, deploys them ([`deploy/README.md`](../../deploy/README.md)).
 
 ## `backend.yml`
 
@@ -36,7 +36,7 @@ It runs on pushes to `main`/`develop`, on PRs into them that touch `frontend/**`
 
 One job, **`Images`**, runs [`scripts/smoke-test.sh`](../../scripts/smoke-test.sh): it builds the `api` (target `prod`) and `web` images, starts `deploy/compose.prod.yaml` with throwaway secrets, and checks the app, a deep link, a 404, the security headers, the cache headers, signing in, refreshing the token and an authenticated request. A failed check prints the stack's logs.
 
-On a push to `main` only, it then tags the images it tested and pushes them as `ghcr.io/<owner>/<repo>/api:<commit SHA>` and `.../web:<commit SHA>`, logging in with the workflow's `GITHUB_TOKEN` (`packages: write`, asked for by this job alone), and writes the `API_IMAGE`/`WEB_IMAGE` lines for the server's `.env` to the run's summary. Rolling back is setting an older SHA. If the packages were first pushed by hand, give this repository write access in each package's settings (Manage Actions access), or the push is refused. New GHCR packages are private: make them public, or log the server in to ghcr.io with a token that can read packages.
+On a push to `main` only, it then tags the images it tested and pushes them as `ghcr.io/<owner>/<repo>/api:<commit SHA>` and `.../web:<commit SHA>`, and as `:latest`, logging in with the workflow's `GITHUB_TOKEN` (`packages: write`, asked for by this job alone), and writes the `API_IMAGE`/`WEB_IMAGE` lines for the server's `.env` to the run's summary. The server runs `latest`; rolling back is `deploy.sh <an older SHA>`. Once the repository variable `DEPLOY_HOST` is set, the **`Deploy`** job (environment `production`, secrets `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS`) then runs `deploy/server/deploy.sh` on the server over SSH, which pulls and starts `latest`; until then it is skipped. If the packages were first pushed by hand, give this repository write access in each package's settings (Manage Actions access), or the push is refused. New GHCR packages are private: make them public, or log the server in to ghcr.io with a token that can read packages.
 
 It runs on pushes to `main`/`develop`, on PRs into them that touch `backend/**`, `frontend/**`, `deploy/**`, the smoke test or the workflow itself, and on `workflow_dispatch`.
 

@@ -64,6 +64,9 @@ replace .github/workflows/images.yml '"app-$image:smoke"' "\"$slug-\$image:smoke
 replace .github/workflows/images.yml 'app-api:smoke and app-web:smoke' "$slug-api:smoke and $slug-web:smoke"
 replace deploy/README.md '`app-smoke`' "\`$slug-smoke\`"
 replace CLAUDE.md 'as app-smoke' "as $slug-smoke"
+replace deploy/server/deploy.sh '/srv/app' "/srv/$slug"
+replace deploy/README.md '/srv/app' "/srv/$slug"
+replace deploy/README.md 'app-deploy' "$slug-deploy"
 
 # The name people see: emails, the page title, the top bar.
 replace .env.example 'APP_NAME=App' "APP_NAME=$name"
