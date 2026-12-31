@@ -24,7 +24,9 @@ What the template is built on, the version it pins, and where the official docum
 | --- | --- |
 | [PER Coding Style](https://www.php-fig.org/per/coding-style/) | The code style PHP-CS-Fixer applies |
 | [PHP-FIG PSRs](https://www.php-fig.org/psr/) | Autoloading (PSR-4), logging and container interfaces |
-| [PHP The Right Way](https://phptherightway.com/) | General good practice |
+| [PHP The Right Way](https://phptherightway.com/) | General good practice, and a source of the conventions |
+| [PHP Books](https://php-books.net/) | A curated list of PHP books, for going deeper than the manual and the guides |
+| [The Definitive Guide to Yii 2.0](https://www.yiiframework.com/doc/guide/2.0/en) | How Yii is meant to be used: the source for the framework parts of the conventions (the Backend table above links its REST, Active Record, behaviors and RBAC chapters) |
 | [Yii 2.0 Cookbook](https://github.com/samdark/yii2-cookbook/tree/master/book) | Practices from Yii's maintainers; the ones that fit a REST API are C15 to C23 in the conventions. It predates PHP 8 and Yii 2.0.5x: check its samples against the guide |
 | [PHP and Yii 2 conventions](php-conventions.md) | This repository's own rules, built on the above |
 
