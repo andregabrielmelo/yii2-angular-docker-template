@@ -26,6 +26,12 @@ On the server, with Docker and Compose v2:
    curl http://127.0.0.1:8080/api/health-check   # "OK"
    ```
 
+5. Sign up in the app, confirm the address, then make yourself the first admin:
+
+   ```bash
+   docker compose -f compose.prod.yaml --env-file .env exec api ./yii user/assign-role you@example.com admin
+   ```
+
 ## TLS
 
 Put a proxy that terminates TLS in front of `web`, on the same host. With [Caddy](https://caddyserver.com), which gets and renews the certificate itself:
@@ -43,7 +49,7 @@ With nginx, [`nginx/example.conf`](nginx/example.conf) is a complete site (TLS f
 
 [`server/deploy.sh`](server/deploy.sh), copied next to `compose.prod.yaml` and `.env` (`chmod 755`), pulls and starts what `.env` names: `./deploy.sh` runs `latest`, and `./deploy.sh <commit SHA>` rolls back (or forward) to one published release without changing `.env`, so the next deploy is back on `latest`. If pulling or starting fails, it starts the images that were running before again and exits non-zero. By hand, it's `pull` and `up -d --wait` again. Either way `migrate` runs first; `api` and `web` are replaced once it has succeeded. A migration that already ran stays applied, so write migrations the previous release can live with, or roll them back by hand (`docker compose ... run --rm api ./yii migrate/down 1`).
 
-The cache (rate-limit counts, RBAC data, the schema) is APCu, in the `api` container's memory ([ADR 019](../docs/adr/019-apcu-cache.md)): each deploy starts it empty. After changing roles or permissions outside a deploy (`./yii rbac/sync`), restart `api` so it drops the old RBAC data. Run one `api` container: with more, each keeps its own cache and rate-limit counts, so switch the cache to Redis first.
+The cache (rate-limit counts, RBAC data, the schema) is APCu, in the `api` container's memory ([ADR 016](../docs/adr/016-apcu-cache.md)): each deploy starts it empty. After changing roles or permissions outside a deploy (`./yii rbac/sync`), restart `api` so it drops the old RBAC data. Run one `api` container: with more, each keeps its own cache and rate-limit counts, so switch the cache to Redis first.
 
 ## Automatic deploys
 
@@ -65,7 +71,7 @@ The job sends the release's `compose.prod.yaml` on standard input. If it differs
 ## Day to day
 
 ```bash
-docker compose -f compose.prod.yaml --env-file .env exec api sh -c 'tail -f runtime/logs/request/*_app.log'   # one line per request (error/, warning/ too; the logs volume)
+docker compose -f compose.prod.yaml --env-file .env exec api sh -c 'tail -f runtime/logs/request/*_app.log'   # one line per request, with its status (error/ has server errors, warning/ too; the logs volume)
 docker compose -f compose.prod.yaml --env-file .env exec db pg_dump -U app app | gzip > app-$(date +%F).sql.gz   # a backup
 ```
 

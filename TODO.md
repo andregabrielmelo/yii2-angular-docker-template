@@ -4,7 +4,7 @@ Open items to analyze and decide on later. When one is done, remove it here and 
 
 ## Refresh tokens and revocable sessions
 
-Sign-in is one 24-hour JWT for now, kept in the browser's `localStorage`, with nothing stored on the server ([ADR 011](docs/adr/011-one-jwt-in-local-storage.md)). That removed the refresh cookie, the `user_session` table, `token_version`, the logout endpoint, the `"client": "cli"` mode and `./yii token/prune`. It costs three things:
+Sign-in is one 24-hour JWT for now, kept in the browser's `localStorage`, with nothing stored on the server ([ADR 013](docs/adr/013-one-jwt-in-local-storage.md)). That removed the refresh cookie, the `user_session` table, `token_version`, the logout endpoint, the `"client": "cli"` mode and `./yii token/prune`. It costs three things:
 
 - any script on the page (an XSS) can read the token and use it for up to a day;
 - a token can't be revoked: signing out, or changing or resetting the password, doesn't end other devices' tokens (disabling or deleting the user does, since every request looks the user up);
@@ -12,7 +12,7 @@ Sign-in is one 24-hour JWT for now, kept in the browser's `localStorage`, with n
 
 The design to bring back when a project needs it (it was built and tested once, on this branch's history):
 
-- **Two tokens.** A 15-minute JWT kept only in `AuthService`'s memory. A refresh token, a random `OpaqueToken`, in an HttpOnly, `Secure`, `SameSite=Strict` cookie on `/api/auth` (`AUTH_COOKIE_SECURE` off for plain-HTTP development). Clients that aren't browsers send `"client": "cli"` and get it in the body.
+- **Two tokens.** A 15-minute JWT kept only in `AuthService`'s memory. A refresh token, a random `OpaqueToken`, in an HttpOnly, `Secure`, `SameSite=Strict` cookie on `/api/v1/auth` (`AUTH_COOKIE_SECURE` off for plain-HTTP development). Clients that aren't browsers send `"client": "cli"` and get it in the body.
 - **A `user_session` row per sign-in**, with:
   - `user_id`;
   - `token_hash` (SHA-256 of the current refresh token, unique) and `previous_token_hash`;
@@ -26,13 +26,13 @@ The design to bring back when a project needs it (it was built and tested once, 
   - At startup the app refreshes once to restore the session.
   - The interceptor refreshes in the token's last minute, and on a 401 refreshes once and retries.
   - A Web Lock serializes refreshes across tabs, and a `BroadcastChannel` signs them in and out together.
-- **The open question.** The cookie endpoints (`refresh`, `logout`) used to require a JSON body (a 415 otherwise). That forced a CORS preflight, which the API refuses (no CORS, [ADR 007](docs/adr/007-one-origin-no-cors.md)), so a forged form POST never reached them. `SameSite=Strict` already stops cross-site requests. The check only adds protection against same-site, cross-origin pages (a sibling subdomain) and clients that ignore `SameSite`. When bringing the cookie back, decide whether to rely on `SameSite=Strict` alone, bring the JSON check back, or check `Origin`/`Sec-Fetch-Site`.
+- **The open question.** The cookie endpoints (`refresh`, `logout`) used to require a JSON body (a 415 otherwise). That forced a CORS preflight, which the API refuses (no CORS, [ADR 004](docs/adr/004-one-origin-no-cors.md)), so a forged form POST never reached them. `SameSite=Strict` already stops cross-site requests. The check only adds protection against same-site, cross-origin pages (a sibling subdomain) and clients that ignore `SameSite`. When bringing the cookie back, decide whether to rely on `SameSite=Strict` alone, bring the JSON check back, or check `Origin`/`Sec-Fetch-Site`.
 
-To decide: when a project needs logout that ends a session, sign-out everywhere, or a token out of reach of page scripts. Bringing it back reverses ADR 011 (a new ADR), with a migration for `user_session` and `token_version`.
+To decide: when a project needs logout that ends a session, sign-out everywhere, or a token out of reach of page scripts. Bringing it back reverses ADR 013 (a new ADR), with a migration for `user_session` and `token_version`.
 
 ## An OpenAPI description generated from the code
 
-The swagger-php attributes, `./yii openapi/export`, `openapi/openapi.json`, the reference at `/api/docs` and the frontend's generated types (`api-types.ts`, `ApiSchema<'...'>`) were removed ([ADR 009](docs/adr/009-snake-case-json-and-hand-written-types.md)). The attributes repeated what the code already says, at greater length than the actions, and no Yii 2 tool infers a description from the code: Yii's OpenAPI packages are swagger-php underneath, and yii2-apidoc documents PHP classes, not HTTP endpoints. For now the frontend's types are written by hand.
+The swagger-php attributes, `./yii openapi/export`, `openapi/openapi.json`, the reference at `/api/docs` and the frontend's generated types (`api-types.ts`, `ApiSchema<'...'>`) were removed ([ADR 010](docs/adr/010-snake-case-json-and-hand-written-types.md)). The attributes repeated what the code already says, at greater length than the actions, and no Yii 2 tool infers a description from the code: Yii's OpenAPI packages are swagger-php underneath, and yii2-apidoc documents PHP classes, not HTTP endpoints. For now the frontend's types are written by hand.
 
 The idea: a console command (`./yii openapi/export`, say) that builds the description from what the code already holds, so an endpoint needs at most a docblock:
 
@@ -56,6 +56,32 @@ Options:
 - A 500 is accepted, and the test changed to expect it.
 
 To decide: which one, then make `testRolesMustBeAListOfKnownRoles` pass again.
+
+## Efficient lists: narrowed selects and eager loading from `fields` and `expand`
+
+In Yii 2's REST API, `fields` and `expand` only decide what the serializer puts in the JSON; they are not database instructions. Left alone, a list runs `SELECT *` (`?fields=id,name` still reads every column and drops the rest in PHP, which matters for wide text or jsonb rows), and loads each expanded relation lazily, one query per row: `?expand=tags` on a page of 100 rows costs 1 + 100 queries, where `with()` makes it 2 (one per relation path, not per row).
+
+`SearchModel` used to do both for every list: it selected the requested `fields` that were columns, plus the primary key, eager-loaded the root of each `expand` name that was a relation, and rejected unknown names with a 422. That was removed because serializer fields aren't columns, and guessing one from the other gets lists wrong:
+
+- **Fields computed from other columns** come back wrong when the columns they read aren't selected.
+- **Belongs-to relations** need their link column: `?fields=id&expand=owner` without `owner_id` loads no owner.
+- **Nested paths** (`expand=lines.product`) were only eager-loaded at the root.
+- **Extras that aren't relations**, such as `User`'s `roles` and `permissions` (one auth-manager call per user), can't be helped by `with()`.
+- **The serializer's syntax**: `fields=id,tags.label&expand=tags` is valid for Yii, and the check rejected it.
+
+Now each search model extends the thin `SearchModel` (`q`, loading and validation) and builds its own query in `query()`, with the `with()` its list needs, always. Lists read every column; unknown `fields`/`expand` names are ignored, as Yii does.
+
+The design to bring back when a list needs it:
+
+- **Layers.** The search model parses and validates the query string. `ActiveQuery` builds the SQL with scopes. `ActiveRecord` describes attributes, relations, `fields()`/`extraFields()` and computed values. The serializer builds the JSON. The query layer optimizes for what the serializer will need, without becoming the serializer.
+- **Scopes** on per-model query classes (Yii's pattern), qualified with the query's real alias: `selectFields($fields, $expand)` (the primary key, the requested columns, each expanded relation's local link columns, and the columns each computed field declares), and `withExpand($expand, $map)` (each search maps expand names to `with()` paths, nested ones kept and checked segment by segment, so only what the request names is loaded).
+- **Fields that aren't columns.** Plain attributes can be found from `getTableSchema()`; a computed field needs a small declared map of what it reads. `fields=*` means no narrowing.
+- **Extras that aren't relations** need a per-list load: a correlated subquery in `addSelect()`, or one grouped query over the page's keys. A `limit()` inside an eager-loaded has-many limits the whole related query, not each parent's rows.
+- **Pages.** A sort on a column that isn't unique needs `id` as a tie-breaker, or rows can move between pages. Exports and jobs use `batch()`/`each()` with `with()`, never `all()`. Keyset pagination if offset pages drift on large, busy lists.
+- **Tests first.** A functional test that lists a full page with relations and asserts both the response and the query count, so a change to `fields()` or `extraFields()` can't bring back N+1 unnoticed.
+- **References.** In the Yii 2 guide, [Active Record: lazy and eager loading](https://www.yiiframework.com/doc/guide/2.0/en/db-active-record#lazy-eager-loading) (with `select()`, `with()` needs the link columns) and [REST resources](https://www.yiiframework.com/doc/guide/2.0/en/rest-resources).
+
+To decide: when a list's rows are wide, or its pages slow, enough to narrow the select; and whether unknown `fields`/`expand` names should be a 422 again.
 
 ## A stricter type for `ActiveController::$resource`
 

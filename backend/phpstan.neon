@@ -16,6 +16,7 @@ parameters:
         - config
         - controllers
         - core
+        - domain
         - mail
         - migrations
         - modules
@@ -56,6 +57,26 @@ parameters:
     # Yii's own signatures are loose (array, mixed): narrower types in a subclass are fine.
     reportMaybesInMethodSignatures: false
     reportMaybesInPropertyPhpDocTypes: false
+
+    # allowIn/allowExceptIn paths below are relative to backend/, wherever PHPStan runs from.
+    filesRootDir: %rootDir%/../../..
+
+    # The layers' one-way dependencies (AGENTS.md §3, ADR 005): modules/ and commands/
+    # use domain/, which uses core/. Covers classes named in code, not Yii::$app->request.
+    disallowedNamespaces:
+        -
+            namespace: 'app\domain\*'
+            message: 'core/ is the framework layer and never names a domain class'
+            errorTip: 'Move the code to domain/, or give core/ a hook the domain fills in (ADR 005).'
+            allowExceptIn:
+                - core/*
+        -
+            namespace: 'app\modules\*'
+            message: 'only the web layer uses modules/'
+            errorTip: 'Controllers pass what core/ and domain/ need (ADR 005).'
+            allowExceptIn:
+                - core/*
+                - domain/*
 
     # On top of the bundled lists (docs/php-conventions.md, B).
     disallowedFunctionCalls:

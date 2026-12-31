@@ -14,7 +14,7 @@ use yii\web\ConflictHttpException;
 
 /**
  * Writes errors in Yii's own shape (yii\web\ErrorHandler::convertExceptionToArray()), plus the
- * field errors of a 422 (ADR 017):
+ * field errors of a 422 (ADR 011):
  *
  * ```json
  * {"name": "Unprocessable entity", "message": "The data is invalid.", "code": 2, "status": 422,

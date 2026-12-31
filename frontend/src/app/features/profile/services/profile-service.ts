@@ -4,7 +4,7 @@ import type { Observable } from 'rxjs';
 import { API_BASE } from '../../../core/constants/api-paths';
 import type { UpdateProfileRequest, UpdateProfileResponse } from '../types/profile-model';
 
-/** The signed-in user's own profile: PATCH /api/users/me. */
+/** The signed-in user's own profile: PATCH /api/v1/users/me. */
 @Injectable({ providedIn: 'root' })
 export class ProfileService {
   private readonly http = inject(HttpClient);

@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ProfileService } from './profile-service';
 
 describe('ProfileService', () => {
-  it('saves the profile as a PATCH of /api/users/me', () => {
+  it('saves the profile as a PATCH of /api/v1/users/me', () => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
@@ -12,7 +12,7 @@ describe('ProfileService', () => {
     const httpMock = TestBed.inject(HttpTestingController);
 
     service.update({ name: 'Grace Hopper' }).subscribe();
-    const request = httpMock.expectOne('api/users/me');
+    const request = httpMock.expectOne('api/v1/users/me');
     request.flush({ id: 7, name: 'Grace Hopper' });
 
     expect(request.request.method).toBe('PATCH');

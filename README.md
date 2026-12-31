@@ -37,8 +37,8 @@ The first start takes a little longer: the API container installs its Composer p
 
 ```bash
 curl -s -H 'Content-Type: application/json' -d '{"email":"you@example.com","password":"your-password"}' \
-  http://localhost:8080/api/auth/login          # {"access_token": "...", "token_type": "Bearer", "expires_in": 900}
-curl -s -H "Authorization: Bearer <access_token>" http://localhost:8080/api/users/me
+  http://localhost:8080/api/v1/auth/login          # {"access_token": "...", "token_type": "Bearer", "expires_in": 900}
+curl -s -H "Authorization: Bearer <access_token>" http://localhost:8080/api/v1/users/me
 ```
 [USAGE.md](USAGE.md) has every command; [backend/README.md](backend/README.md) and [frontend/README.md](frontend/README.md) describe each side.
 

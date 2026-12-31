@@ -11,7 +11,7 @@
 FROM php:8.5-fpm-alpine AS base
 
 COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
-# apcu: the cache component (ApcCache, ADR 019), in the FPM pool's shared memory.
+# apcu: the cache component (ApcCache, ADR 016), in the FPM pool's shared memory.
 RUN install-php-extensions apcu intl opcache pdo_pgsql
 
 # Workers see the container's environment (DB_*, MAILER_DSN, ...): FPM clears it by default.
@@ -64,6 +64,7 @@ COPY commands commands
 COPY config config
 COPY controllers controllers
 COPY core core
+COPY domain domain
 COPY mail mail
 COPY migrations migrations
 COPY modules modules

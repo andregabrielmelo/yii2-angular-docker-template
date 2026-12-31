@@ -25,7 +25,7 @@ final class TestErrorsController extends Controller
     {
         $model = new DynamicModel(['email', 'age']);
         $model->addRule(['email', 'age'], 'required')->addRule(['email'], 'email')->addRule(['age'], 'integer', ['min' => 18]);
-        $this->validate($model, (array) Yii::$app->request->getBodyParams());
+        $this->validate($model, Yii::$app->request->bodyParams);
 
         return $model->getAttributes();
     }

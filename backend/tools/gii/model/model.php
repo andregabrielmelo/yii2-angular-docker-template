@@ -6,7 +6,7 @@ declare(strict_types=1);
  * The model `./yii gii/model` writes (config/common.php selects it): a final class on
  * app\core\db\ActiveRecord with its rules, labels and relations, optimisticLock() and a default-0
  * rule when the table has a `version` column, behaviors() adjusted for the bookkeeping columns the table lacks, and
- * fields() listing the columns clients see, timestamps through DateHelper. Columns that look secret (passwords, tokens, keys) are left out of
+ * fields() listing the columns clients see, timestamps through DateHelper. Columns that look secret (passwords, tokens, keys) and `deleted_at` are left out of
  * fields(): add back what clients need, and narrow rules() to what they may set.
  *
  * @var Generator $generator
@@ -22,7 +22,7 @@ declare(strict_types=1);
 use yii\db\TableSchema;
 use yii\gii\generators\model\Generator;
 
-$hidden = static fn(string $name): bool => preg_match('/password|secret|token|auth_key|api_key/i', $name) === 1;
+$hidden = static fn(string $name): bool => $name === 'deleted_at' || preg_match('/password|secret|token|auth_key|api_key/i', $name) === 1;
 $isDate = static fn(string $type): bool => in_array($type, ['timestamp', 'datetime'], true);
 $has = static fn(string $name): bool => isset($tableSchema->columns[$name]);
 // ActiveRecord's behaviors for columns the table lacks: unset, or with the missing one turned off.

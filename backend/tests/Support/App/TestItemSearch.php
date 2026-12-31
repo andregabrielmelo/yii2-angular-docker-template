@@ -6,41 +6,36 @@ namespace tests\Support\App;
 
 use app\core\base\SearchModel;
 use Override;
-use yii\data\ActiveDataProvider;
 use yii\db\ActiveQuery;
 
 /**
+ * The test items list: `q` searches the name, ignoring case; `active` filters. The tags
+ * (`?expand=tags`) are loaded with the page.
+ *
  * @extends SearchModel<TestItem>
  */
 final class TestItemSearch extends SearchModel
 {
     public mixed $active = null;
 
-    public function modelClass(): string
-    {
-        return TestItem::class;
-    }
-
     public function rules(): array
     {
-        return [...parent::rules(), [['active'], 'boolean']];
+        return [
+            ...parent::rules(),
+            [['active'], 'boolean'],
+        ];
     }
 
     #[Override]
-    public function search(array $params): ActiveDataProvider
+    protected function query(): ActiveQuery
     {
-        $dataProvider = parent::search($params);
-        /** @var ActiveQuery<TestItem> $query parent::search() built it from TestItem::find() */
-        $query = $dataProvider->query;
-        $tableName = TestItem::tableName();
+        $testItemTableName = TestItem::tableName();
+        $query = TestItem::find()->with('tags');
+        if (is_string($this->q) && $this->q !== '') {
+            $query->andWhere($this->textMatches("$testItemTableName.name"));
+        }
+        $query->andFilterWhere(["$testItemTableName.active" => $this->active === null || $this->active === '' ? null : (bool) $this->active]);
 
-        $query->andFilterWhere(["$tableName.active" => $this->active === null || $this->active === '' ? null : (bool) $this->active]);
-
-        return $dataProvider;
-    }
-
-    protected function searchColumns(): array
-    {
-        return ['name'];
+        return $query;
     }
 }

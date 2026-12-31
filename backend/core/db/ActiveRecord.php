@@ -6,7 +6,7 @@ namespace app\core\db;
 
 use app\core\behaviors\AuditLogBehavior;
 use app\core\behaviors\BooleanTypecastBehavior;
-use DateTimeImmutable;
+use app\core\helpers\DateHelper;
 use yii\behaviors\BlameableBehavior;
 use yii\behaviors\TimestampBehavior;
 use yii\db\ActiveRecord as YiiActiveRecord;
@@ -35,7 +35,8 @@ use yii\db\ActiveRecord as YiiActiveRecord;
  * }
  * ```
  *
- * find() and delete() are Yii's: every row, and a real delete.
+ * find() returns every row and delete() removes it, as Yii's do. A model that keeps its deleted
+ * rows attaches SoftDeleteBehavior, and SoftDeleteQueryBehavior to its query (ADR 018).
  *
  * A model with a `version` column returns it from optimisticLock() and defaults it to 0 in its
  * rules (a new record doesn't load the column's default); a stale update throws
@@ -55,8 +56,8 @@ abstract class ActiveRecord extends YiiActiveRecord
                 'class' => TimestampBehavior::class,
                 // The columns are timestamptz: a time string the model can send back at once, not
                 // TimestampBehavior's time() nor an Expression (which stays in the model until a
-                // refresh). A closure: a plain string would be the time the model was built, not saved.
-                'value' => static fn(): string => new DateTimeImmutable()->format('Y-m-d H:i:s.uP'),
+                // refresh). A callable: a plain string would be the time the model was built, not saved.
+                'value' => DateHelper::now(...),
             ],
             // Its default value is the signed-in user's id, and null without a `user` component.
             'blameable' => ['class' => BlameableBehavior::class],

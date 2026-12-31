@@ -35,7 +35,7 @@ final class GlobalFunctionsTest extends TestCase
     public function testAnUnsetVariableIsAConfigurationError(): void
     {
         $this->expectException(InvalidConfigException::class);
-        $this->expectExceptionMessage('The environment variable TEST_ENV_VALUE is not set.');
+        $this->expectExceptionMessageIsOrContains('The environment variable TEST_ENV_VALUE is not set.');
         env(self::NAME);
     }
 
