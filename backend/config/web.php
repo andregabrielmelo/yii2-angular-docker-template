@@ -7,6 +7,7 @@ use app\core\behaviors\RequestLoggerBehavior;
 use app\core\models\User;
 use app\core\web\ErrorHandler;
 use app\modules\v1\Module;
+use yii\caching\ApcCache;
 use yii\debug\Module as DebugModule;
 use yii\web\JsonParser;
 use yii\web\Response;
@@ -20,6 +21,12 @@ $config = [
         ],
     ],
     'components' => [
+        // In memory, shared by the FPM workers of one api container (ADR 016). Rate-limit
+        // allowances are written here on every signed-in request; RBAC and the schema cache read it.
+        'cache' => [
+            'class' => ApcCache::class,
+            'useApcu' => true,
+        ],
         'errorHandler' => [
             'class' => ErrorHandler::class,
         ],

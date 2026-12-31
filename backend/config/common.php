@@ -13,7 +13,6 @@ use app\core\db\ActiveRecord;
 use app\core\log\FileTarget;
 use app\core\services\UserService;
 use app\core\services\UserServiceInterface;
-use yii\caching\ApcCache;
 use yii\db\ActiveQuery;
 use yii\db\Connection;
 use yii\gii\generators\model\Generator as ModelGenerator;
@@ -67,17 +66,12 @@ $config = [
         ],
     ],
     'components' => [
-        // In memory, shared by the FPM workers of one api container (ADR 016). Rate-limit
-        // allowances are written here on every signed-in request; RBAC and the schema cache read it.
-        'cache' => [
-            'class' => ApcCache::class,
-            'useApcu' => true,
-        ],
         'requestId' => [
             'class' => RequestId::class,
         ],
         'authManager' => [
             'class' => DbManager::class,
+            // Each application sets its own cache: web.php and console.php (ADR 016).
             'cache' => 'cache',
         ],
         'mailer' => [
