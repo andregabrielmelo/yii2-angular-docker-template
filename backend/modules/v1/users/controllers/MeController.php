@@ -41,8 +41,7 @@ final class MeController extends Controller
         $user = Yii::$app->user->identity;
         // The profile scenario: the name only, never the email, status or roles.
         $user->setScenario(User::SCENARIO_PROFILE);
-        $body = Yii::$app->request->getBodyParams();
-        $this->validate($user, is_array($body) ? $body : []);
+        $this->validate($user, Yii::$app->request->bodyParams);
         $user->save(false);
 
         return $user->toArray([], ['roles', 'permissions']);
