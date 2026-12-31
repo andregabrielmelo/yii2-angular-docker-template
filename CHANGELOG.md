@@ -4,6 +4,7 @@ Releases follow [Semantic Versioning](https://semver.org/); each is a `release/<
 
 ## Unreleased
 
+- **Breaking: the features' code moves to `domain/<feature>/`** ([ADR 005](docs/adr/005-backend-layout.md)). `core/` is the framework layer only; `User` and `UserActiveQuery`, `UserService` and its interface, `Role`, `Permission`, `Resource`, `UserStatus` and `EmailNotConfirmedException` are now in `app\domain\users\{models,queries,services,enums,exceptions}`. Update their imports. Gii takes `--ns='app\domain\<feature>\models' --queryNs='app\domain\<feature>\queries'`. PHPStan fails `composer check` when `core/` names a domain class or `domain/` uses `modules/` (`disallowedNamespaces`).
 - **Breaking: the endpoints are under `/api/v1/`** ([ADR 009](docs/adr/009-versioned-urls.md)): `POST /api/v1/auth/login`, `GET /api/v1/users/me`... The old `/api/...` URLs answer 404; the health check stays at `/api/health-check`. The frontend's `API_BASE` is `api/v1`, and nginx rate-limits `/api/v1/auth/`.
 - **`./yii user/assign-role <email> <role>`** gives a user a role from the server, so the first admin needs no SQL (`deploy/README.md`, First deploy).
 - **Security: the public endpoints are rate limited.** The `web` image's nginx limits `/api/auth/` to 10 requests a minute per client address (a burst of 10 more, then 429), closing the TODO in its config; the smoke test checks it. Every 403 from the access filter goes through `Controller::denyAccess()`, which logs the user and route to the new `business/` log ([ADR 015](docs/adr/015-log-files.md)).

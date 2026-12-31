@@ -7,7 +7,7 @@ namespace app\migrations;
 use app\core\db\Migration;
 
 /**
- * Users (app\core\models\User). Tokens sent by email (confirmation, password reset) are stored
+ * Users (app\domain\users\models\User). Tokens sent by email (confirmation, password reset) are stored
  * as SHA-256 hashes. An email address is unique.
  */
 final class M261215100000CreateUserTable extends Migration

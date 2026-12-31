@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-namespace app\core\enums;
+namespace app\domain\users\enums;
+
+use app\core\enums\Values;
 
 enum UserStatus: string
 {

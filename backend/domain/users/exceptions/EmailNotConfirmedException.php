@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-namespace app\core\exceptions;
+namespace app\domain\users\exceptions;
 
+use app\core\exceptions\ErrorCode;
 use Throwable;
 use yii\web\ForbiddenHttpException;
 

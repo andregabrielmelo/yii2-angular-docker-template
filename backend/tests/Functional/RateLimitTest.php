@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace tests\Functional;
 
-use app\core\models\User;
+use app\domain\users\models\User;
 use tests\Support\ApiTestCase;
 use Yii;
 

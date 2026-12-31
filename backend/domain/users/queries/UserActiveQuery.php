@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-namespace app\core\models;
+namespace app\domain\users\queries;
 
-use app\core\enums\UserStatus;
+use app\domain\users\enums\UserStatus;
+use app\domain\users\models\User;
 use yii\db\ActiveQuery;
 
 /**

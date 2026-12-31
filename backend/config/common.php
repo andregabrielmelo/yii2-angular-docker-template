@@ -11,8 +11,8 @@ declare(strict_types=1);
 use app\core\components\RequestId;
 use app\core\db\ActiveRecord;
 use app\core\log\FileTarget;
-use app\core\services\UserService;
-use app\core\services\UserServiceInterface;
+use app\domain\users\services\UserService;
+use app\domain\users\services\UserServiceInterface;
 use yii\db\ActiveQuery;
 use yii\db\Connection;
 use yii\gii\generators\model\Generator as ModelGenerator;
@@ -159,7 +159,7 @@ $config = [
 ];
 
 if (YII_ENV_DEV) {
-    // Gii, for the console (./yii gii/model --tableName=project --modelClass=Project --ns='app\core\models')
+    // Gii, for the console (./yii gii/model --tableName=project --modelClass=Project, with the namespaces below)
     // and the web form (http://localhost:8080/gii). Its models extend the core base classes.
     // Any address may open the form: development ports bind to 127.0.0.1 only (compose.yaml).
     $config['bootstrap'][] = 'gii';
@@ -169,9 +169,11 @@ if (YII_ENV_DEV) {
         'generators' => [
             'model' => [
                 'class' => ModelGenerator::class,
-                'ns' => 'app\\core\\models',
+                // Pass the feature's namespaces: --ns='app\domain\<feature>\models'
+                // --queryNs='app\domain\<feature>\queries' (ADR 005).
+                'ns' => 'app\\domain',
                 'baseClass' => ActiveRecord::class,
-                'queryNs' => 'app\\core\\models',
+                'queryNs' => 'app\\domain',
                 'queryBaseClass' => ActiveQuery::class,
                 'singularize' => true,
                 'useClassConstant' => true,

@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
-namespace app\core\enums;
+namespace app\domain\users\enums;
+
+use app\core\enums\Values;
 
 /**
  * The roles, each a set of permissions. A user has one or more roles, and the permissions of

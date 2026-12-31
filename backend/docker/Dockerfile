@@ -64,6 +64,7 @@ COPY commands commands
 COPY config config
 COPY controllers controllers
 COPY core core
+COPY domain domain
 COPY mail mail
 COPY migrations migrations
 COPY modules modules

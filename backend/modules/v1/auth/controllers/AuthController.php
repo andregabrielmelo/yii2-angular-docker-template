@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace app\modules\v1\auth\controllers;
 
-use app\core\exceptions\EmailNotConfirmedException;
 use app\core\exceptions\ValidationException;
-use app\core\models\User;
 use app\core\rest\Controller;
-use app\core\services\UserServiceInterface;
+use app\domain\users\exceptions\EmailNotConfirmedException;
+use app\domain\users\models\User;
+use app\domain\users\services\UserServiceInterface;
 use app\modules\v1\auth\requests\ChangePasswordRequest;
 use app\modules\v1\auth\requests\EmailRequest;
 use app\modules\v1\auth\requests\LoginRequest;

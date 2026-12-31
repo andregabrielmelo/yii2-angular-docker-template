@@ -8,7 +8,7 @@ Roles and permissions are fixed facts about the application: they should be type
 
 ## Decision
 
-- **Defined in code**: the `Role` and `Permission` enums in `app\core\enums`.
+- **Defined in code**: the `Role` and `Permission` enums in `app\domain\users\enums`.
   - Permissions are `<resource>:<action>` (`users:read`), and the `Resource` enum names the resources.
   - A role is a set of permissions, given by `Role::permissions()`.
 - **Stored by Yii's `DbManager`**, with tables created by a migration. `./yii rbac/sync` writes the enums to the item tables and removes what they no longer list. It is safe to repeat, and runs when the development `api` container starts, in the production `migrate` job, and before the tests.
