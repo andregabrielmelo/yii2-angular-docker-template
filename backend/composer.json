@@ -1,13 +1,15 @@
 {
     "name": "yii2-angular-docker-template/backend",
     "description": "Yii2 REST API of the Angular + Yii2 Docker template",
-    "type": "project",
     "license": "MIT",
-    "minimum-stability": "stable",
+    "type": "project",
     "require": {
         "php": "^8.5",
         "ext-apcu": "*",
+        "ext-ctype": "*",
+        "ext-filter": "*",
         "ext-intl": "*",
+        "ext-mbstring": "*",
         "ext-pdo_pgsql": "*",
         "lcobucci/jwt": "^5.7",
         "psr/clock": "^1.0",
@@ -16,7 +18,10 @@
         "yiisoft/yii2-symfonymailer": "^5.0"
     },
     "require-dev": {
+        "ergebnis/composer-normalize": "^2.59",
         "friendsofphp/php-cs-fixer": "^3.95",
+        "icanhazstring/composer-unused": "^0.9.9",
+        "maglnet/composer-require-checker": "^4.25",
         "phpstan/phpstan": "^2.4",
         "phpstan/phpstan-deprecation-rules": "^2.0",
         "phpstan/phpstan-phpunit": "^2.1",
@@ -27,10 +32,14 @@
         "yiisoft/yii2-debug": "^2.1.28",
         "yiisoft/yii2-gii": "^2.2.7"
     },
+    "repositories": [
+        {
+            "type": "composer",
+            "url": "https://asset-packagist.org"
+        }
+    ],
+    "minimum-stability": "stable",
     "autoload": {
-        "files": [
-            "GlobalFunctions.php"
-        ],
         "psr-4": {
             "app\\commands\\": "commands/",
             "app\\controllers\\": "controllers/",
@@ -38,7 +47,10 @@
             "app\\domain\\": "domain/",
             "app\\migrations\\": "migrations/",
             "app\\modules\\": "modules/"
-        }
+        },
+        "files": [
+            "GlobalFunctions.php"
+        ]
     },
     "autoload-dev": {
         "psr-4": {
@@ -48,43 +60,47 @@
     },
     "config": {
         "allow-plugins": {
+            "ergebnis/composer-normalize": true,
             "yiisoft/yii2-composer": true
         },
-        "process-timeout": 1800,
-        "sort-packages": true,
         "fxp-asset": {
             "enabled": false
-        }
+        },
+        "process-timeout": 1800,
+        "sort-packages": true
     },
     "scripts": {
+        "check": [
+            "@composer validate --strict",
+            "@normalize:check",
+            "@cs",
+            "@phpstan",
+            "@rector",
+            "@deps"
+        ],
         "cs": "php-cs-fixer fix --dry-run --diff",
         "cs:fix": [
             "php-cs-fixer fix",
             "php-cs-fixer fix --quiet"
         ],
+        "deps": [
+            "composer-require-checker check --config-file=composer-require-checker.json",
+            "composer-unused --no-progress"
+        ],
+        "normalize:check": "@composer normalize --dry-run",
         "phpstan": "phpstan analyse --memory-limit=1G",
         "rector": "rector process --dry-run",
         "rector:fix": "rector process",
-        "check": [
-            "@composer validate --strict",
-            "@cs",
-            "@phpstan",
-            "@rector"
-        ],
         "test": [
             "@php tests/bin/yii migrate --interactive=0",
             "@php tests/bin/yii rbac/sync",
             "phpunit"
         ]
     },
-    "repositories": [
-        {
-            "type": "composer",
-            "url": "https://asset-packagist.org"
-        }
-    ],
     "scripts-descriptions": {
         "cs:fix": "PHP-CS-Fixer, twice: the import rules settle over two runs (.php-cs-fixer.dist.php).",
+        "deps": "composer-require-checker (every symbol the app uses comes from a package or extension in require) and composer-unused (every package in require is used).",
+        "normalize:check": "Fails when composer.json isn't in ergebnis/composer-normalize's order and format; composer normalize fixes it.",
         "test": "Migrates the test database (tests/bin/yii), syncs its RBAC tables, then runs PHPUnit."
     }
 }

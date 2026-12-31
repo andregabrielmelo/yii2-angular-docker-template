@@ -1,0 +1,26 @@
+{
+    "symbol-whitelist": [
+        "YII_ENV_DEV",
+        "YII_ENV_PROD",
+        "yii\\debug\\Module",
+        "yii\\gii\\Module",
+        "yii\\gii\\generators\\model\\Generator"
+    ],
+    "php-core-extensions": [
+        "Core",
+        "date",
+        "json",
+        "hash",
+        "pcre",
+        "Phar",
+        "Reflection",
+        "SPL",
+        "random",
+        "standard"
+    ],
+    "scan-files": [
+        "config/*.php",
+        "web/index.php",
+        "yii"
+    ]
+}
