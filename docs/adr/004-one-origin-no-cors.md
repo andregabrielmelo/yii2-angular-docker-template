@@ -10,7 +10,7 @@ Putting the Angular app and the API on two origins would require CORS, preflight
 
 - The browser only talks to one origin. In development `ng serve` proxies `/api` to the API's nginx. In production the `web` nginx serves the app and passes `/api` to PHP-FPM. Yii's routes all start with `api/`, so nothing rewrites paths.
 - The frontend calls relative `api/...` URLs.
-- `app\core\rest\Controller` keeps Yii's `Cors` filter, fed by `CORS_ALLOWED_ORIGINS` (`CorsHelper`). The variable is empty until a second origin needs the API.
+- `app\core\rest\Controller` keeps Yii's `Cors` filter, fed by `CORS_ALLOWED_ORIGINS` (`CorsHelper`). The variable is empty until a second origin needs the API. The filter never allows credentials: the API reads no cookie, and the bearer token travels in the `Authorization` header.
 
 ## Consequences
 
