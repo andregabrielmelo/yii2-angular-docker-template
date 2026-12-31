@@ -5,6 +5,7 @@ Releases follow [Semantic Versioning](https://semver.org/); each is a `release/<
 ## Unreleased
 
 - **More backend quality checks in `composer check`** ([ADR 007](docs/adr/007-php-conventions.md)), so CI runs them too. PHP Mess Detector 3 (`composer phpmd`, rules in `backend/phpmd.xml`) reports complexity, size, naming, unused code and design problems. PHPStan adds phpstan-phpunit and phpstan-deprecation-rules. `composer deps` runs composer-require-checker and composer-unused, and `composer normalize:check` keeps `composer.json` normalized. The code they flagged is fixed: three complex methods split, `#[Override]` on interface methods, no empty `catch`. `composer.json` now requires `ext-ctype`, `ext-filter` and `ext-mbstring`, which the code calls, and the dev image adds `bcmath` for composer-require-checker. Rebuild `api` (`docker compose build api`) before `composer install`.
+- **PHPStan types Yii with yii2-extensions/phpstan** ([ADR 007](docs/adr/007-php-conventions.md)). `backend/config/phpstan.php` lists the components' classes, `params` and the behaviors each model attaches, and replaces `stubs/Application.php` and the `Yii` class `phpstan-bootstrap.php` declared. PHPStan now also knows `Yii::$app->params`' shape, `Yii::$app->get()`, `asArray()` rows and `getAttribute()`. A new component or behavior gets a line in `config/phpstan.php`. PhpStorm no longer completes the custom components, and `vendor/yiisoft/yii2/Yii.php` no longer needs marking as plain text.
 
 ## 0.4.0 (2026-12-31)
 
