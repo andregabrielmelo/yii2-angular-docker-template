@@ -9,6 +9,10 @@ map $uri $content_security_policy {
     default "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 }
 
+# Per client address, for the public endpoints (/api/v1/auth/): sign-in, sign-up and password
+# resets. 40-real-ip.sh makes the remote address the client's.
+limit_req_zone $binary_remote_addr zone=auth:10m rate=10r/m;
+
 server {
     listen 8080;
     listen [::]:8080;
@@ -28,11 +32,19 @@ server {
 
     include /etc/nginx/snippets/security-headers.conf;
 
-    # TODO: rate limit the public endpoints per client IP: a limit_req_zone keyed on
-    # binary_remote_addr, and a location ^~ /api/auth/ with limit_req and limit_req_status 429
-    # (login, register, forgot-password, resend-confirmation, confirm-email, reset-password).
-    # The API limits only signed-in users (User::getRateLimit()); 40-real-ip.sh already makes the
-    # remote address the client's.
+    # The API limits only signed-in users (User::getRateLimit()); the public endpoints are
+    # limited here: 10 a minute, and a burst of 10 more.
+    location ^~ /api/v1/auth/ {
+        include /etc/nginx/snippets/security-headers.conf;
+        limit_req zone=auth burst=10 nodelay;
+        limit_req_status 429;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME /app/web/index.php;
+        fastcgi_param SCRIPT_NAME /index.php;
+        fastcgi_pass ${API_UPSTREAM};
+        fastcgi_read_timeout 60s;
+    }
+
     # ^~: no regex location below takes an /api/ path, such as one ending in .json.
     location ^~ /api/ {
         include /etc/nginx/snippets/security-headers.conf;

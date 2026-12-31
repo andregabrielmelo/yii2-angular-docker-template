@@ -17,6 +17,7 @@ use yii\filters\Cors;
 use yii\filters\RateLimiter;
 use yii\rest\Controller as YiiController;
 use yii\rest\Serializer;
+use yii\web\ForbiddenHttpException;
 use yii\web\Response;
 
 /**
@@ -58,7 +59,8 @@ class Controller extends YiiController
                 'Origin' => CorsHelper::allowedOrigins(),
                 'Access-Control-Request-Method' => ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
                 'Access-Control-Request-Headers' => ['Authorization', 'Content-Type', 'Accept-Language', 'X-Request-ID'],
-                'Access-Control-Allow-Credentials' => true,
+                // No Access-Control-Allow-Credentials: the API reads no cookie, and the bearer token
+                // travels in the Authorization header, which needs no credentials mode.
                 'Access-Control-Max-Age' => 3600,
                 'Access-Control-Expose-Headers' => ['X-Request-ID', 'Content-Disposition'],
             ],
@@ -124,5 +126,23 @@ class Controller extends YiiController
         }
 
         return $model;
+    }
+
+    /**
+     * Refuses the request: the `access` filter's denyCallback. Logs who was refused what in the
+     * business log, then a 403.
+     *
+     * @throws ForbiddenHttpException
+     */
+    public static function denyAccess(): never
+    {
+        $user = Yii::$app->user;
+        Yii::info([
+            'message' => 'Access denied',
+            'route' => Yii::$app->requestedRoute,
+            'user_id' => $user->isGuest ? null : $user->id,
+        ], 'business');
+
+        throw new ForbiddenHttpException(Yii::t('app/error', 'You are not allowed to do this.'));
     }
 }

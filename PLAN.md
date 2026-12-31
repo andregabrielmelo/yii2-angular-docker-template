@@ -33,7 +33,7 @@ Left out of the template (Seons-specific or heavy): the company/membership tenan
 
 ## 2. Repository layout
 
-> Since 0.2.0 the backend is one application (`config/`, `controllers/`, `modules/`, `domain/`, `core/`, `commands/`, `migrations/`, `web/`), not the `api/`, `common/` and `console/` split below: see [ADR 002](docs/adr/002-one-yii-application.md). The paths in this plan are as it was built. Since then, models, enums and services live in `core/` ([ADR 002](docs/adr/002-one-yii-application.md)), and errors throw Yii's HTTP exceptions, with codes from the status ([ADR 010](docs/adr/010-problem-details-errors.md)).
+> Since 0.2.0 the backend is one application (`config/`, `controllers/`, `modules/`, `domain/`, `core/`, `commands/`, `migrations/`, `web/`), not the `api/`, `common/` and `console/` split below: see [ADR 005](docs/adr/005-backend-layout.md). The paths in this plan are as it was built. Since then, models, enums and services live in `core/` ([ADR 005](docs/adr/005-backend-layout.md)), and errors throw Yii's HTTP exceptions, with codes from the status ([ADR 011](docs/adr/011-yii-error-format.md)).
 
 ```
 yii2-angular-docker-template/

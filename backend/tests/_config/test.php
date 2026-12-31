@@ -8,6 +8,7 @@ declare(strict_types=1);
  */
 
 use tests\Support\App\TestErrorsController;
+use tests\Support\App\TestFlagsController;
 use tests\Support\App\TestItemsController;
 use tests\Support\TestMailer;
 use yii\helpers\ArrayHelper;
@@ -18,6 +19,7 @@ return ArrayHelper::merge(
     [
         'controllerMap' => [
             'test-items' => TestItemsController::class,
+            'test-flags' => TestFlagsController::class,
             'test-errors' => TestErrorsController::class,
         ],
         'components' => [
@@ -30,8 +32,9 @@ return ArrayHelper::merge(
                         'class' => UrlRule::class,
                         'prefix' => 'api',
                         'pluralize' => false,
-                        'controller' => ['test-items' => 'test-items'],
+                        'controller' => ['test-items' => 'test-items', 'test-flags' => 'test-flags'],
                     ],
+                    'POST api/test-flags/<id:\d+>/restore' => 'test-flags/restore',
                     'GET api/test-errors/<action:[\w-]+>' => 'test-errors/<action>',
                     'POST api/test-errors/<action:[\w-]+>' => 'test-errors/<action>',
                 ],

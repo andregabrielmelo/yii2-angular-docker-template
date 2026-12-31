@@ -45,7 +45,7 @@ docker compose exec api ./yii migrate/create 'app\migrations\CreatePostTable'   
 docker compose exec api ./yii migrate/create 'app\migrations\AddSlugToPost'     # any other change
 docker compose exec api ./yii migrate         # apply (also on container start)
 docker compose exec api ./yii migrate/down 1  # undo the last one
-docker compose exec api ./yii gii/model --tableName=post --modelClass=Post --ns='app\core\models'
+docker compose exec api ./yii gii/model --tableName=post --modelClass=Post --ns='app\domain\posts\models' --queryNs='app\domain\posts\queries'
 docker compose exec db psql -U app app        # a psql shell (app_test: the test database)
 ```
 
@@ -53,6 +53,7 @@ docker compose exec db psql -U app app        # a psql shell (app_test: the test
 
 ```bash
 docker compose exec api ./yii rbac/sync       # write the Role and Permission enums to the RBAC tables (also on start)
+docker compose exec api ./yii user/assign-role you@example.com admin   # give a user a role
 ```
 
 ### Debugging

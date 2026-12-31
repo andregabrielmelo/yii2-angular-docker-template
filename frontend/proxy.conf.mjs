@@ -1,5 +1,5 @@
 // The Angular dev server is the browser's only origin: it passes /api to the API, so the app
-// needs no CORS and the refresh cookie (SameSite=Strict, path /api/auth) stays first-party.
+// needs no CORS and the refresh cookie (SameSite=Strict, path /api/v1/auth) stays first-party.
 // The API serves its routes under /api itself, so the path goes through unchanged. Inside
 // Docker Compose, API_URL is the nginx service (compose.yaml); running `npm start` on the host,
 // it defaults to the port Compose publishes.

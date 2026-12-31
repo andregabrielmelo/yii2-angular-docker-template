@@ -21,25 +21,25 @@ describe('AccountService', () => {
     [
       'confirmEmail',
       () => service.confirmEmail('token'),
-      'api/auth/confirm-email',
+      'api/v1/auth/confirm-email',
       { token: 'token' },
     ],
     [
       'resendConfirmation',
       () => service.resendConfirmation('ada@example.com'),
-      'api/auth/resend-confirmation',
+      'api/v1/auth/resend-confirmation',
       { email: 'ada@example.com' },
     ],
     [
       'forgotPassword',
       () => service.forgotPassword('ada@example.com'),
-      'api/auth/forgot-password',
+      'api/v1/auth/forgot-password',
       { email: 'ada@example.com' },
     ],
     [
       'resetPassword',
       () => service.resetPassword('token', 'new secret'),
-      'api/auth/reset-password',
+      'api/v1/auth/reset-password',
       { token: 'token', password: 'new secret' },
     ],
   ])('%s posts to its endpoint', (_name, call, url, body) => {

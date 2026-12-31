@@ -59,54 +59,54 @@ describe('authInterceptor', () => {
     httpMock.expectOne(url).request.headers.get('Authorization');
 
   it('sends the access token to the API', () => {
-    http.get('api/users/me').subscribe();
+    http.get('api/v1/users/me').subscribe();
 
-    const request = httpMock.expectOne('api/users/me');
+    const request = httpMock.expectOne('api/v1/users/me');
     expect(request.request.headers.get('Authorization')).toBe('Bearer old');
     request.flush({});
   });
 
   it('sends no token anywhere else, nor to the public auth endpoints', () => {
     http.get('assets/config.json').subscribe();
-    http.post('api/auth/login', {}).subscribe();
+    http.post('api/v1/auth/login', {}).subscribe();
 
     expect(authorization('assets/config.json')).toBeNull();
-    expect(authorization('api/auth/login')).toBeNull();
+    expect(authorization('api/v1/auth/login')).toBeNull();
   });
 
   it('sends the token to refresh and change-password, which need one', () => {
-    http.post('api/auth/refresh', {}).subscribe();
-    http.post('api/auth/change-password', {}).subscribe();
+    http.post('api/v1/auth/refresh', {}).subscribe();
+    http.post('api/v1/auth/change-password', {}).subscribe();
 
-    expect(authorization('api/auth/refresh')).toBe('Bearer old');
-    expect(authorization('api/auth/change-password')).toBe('Bearer old');
+    expect(authorization('api/v1/auth/refresh')).toBe('Bearer old');
+    expect(authorization('api/v1/auth/change-password')).toBe('Bearer old');
   });
 
   it('refreshes a token in its last hour before sending the request', () => {
     auth.expiringSoon = true;
-    http.get('api/users').subscribe();
+    http.get('api/v1/users').subscribe();
 
-    httpMock.expectNone('api/users');
+    httpMock.expectNone('api/v1/users');
     auth.finishRefresh('new');
 
-    expect(authorization('api/users')).toBe('Bearer new');
+    expect(authorization('api/v1/users')).toBe('Bearer new');
   });
 
   it("doesn't wait on a refresh to send the refresh itself", () => {
     auth.expiringSoon = true;
-    http.post('api/auth/refresh', {}).subscribe();
+    http.post('api/v1/auth/refresh', {}).subscribe();
 
     expect(auth.refresh).not.toHaveBeenCalled();
-    expect(authorization('api/auth/refresh')).toBe('Bearer old');
+    expect(authorization('api/v1/auth/refresh')).toBe('Bearer old');
   });
 
   it('on a 401, forgets the session, sends the user to sign in, and passes the error on', () => {
     let status: number | undefined;
     http
-      .get('api/users')
+      .get('api/v1/users')
       .subscribe({ error: (error: HttpErrorResponse) => (status = error.status) });
 
-    httpMock.expectOne('api/users').flush(null, unauthorized);
+    httpMock.expectOne('api/v1/users').flush(null, unauthorized);
 
     expect(status).toBe(401);
     expect(auth.refresh).not.toHaveBeenCalled();
@@ -118,20 +118,20 @@ describe('authInterceptor', () => {
 
   it('leaves a 401 alone when there was no session (the guard handles that)', () => {
     auth.token = null;
-    http.get('api/users/me').subscribe({ error: () => undefined });
+    http.get('api/v1/users/me').subscribe({ error: () => undefined });
 
-    httpMock.expectOne('api/users/me').flush(null, unauthorized);
+    httpMock.expectOne('api/v1/users/me').flush(null, unauthorized);
 
     expect(auth.clearSession).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
   });
 
   it('leaves other errors and the public auth endpoints alone', () => {
-    http.get('api/users').subscribe({ error: () => undefined });
-    http.post('api/auth/login', {}).subscribe({ error: () => undefined });
+    http.get('api/v1/users').subscribe({ error: () => undefined });
+    http.post('api/v1/auth/login', {}).subscribe({ error: () => undefined });
 
-    httpMock.expectOne('api/users').flush(null, { status: 403, statusText: 'Forbidden' });
-    httpMock.expectOne('api/auth/login').flush(null, unauthorized);
+    httpMock.expectOne('api/v1/users').flush(null, { status: 403, statusText: 'Forbidden' });
+    httpMock.expectOne('api/v1/auth/login').flush(null, unauthorized);
 
     expect(auth.clearSession).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();

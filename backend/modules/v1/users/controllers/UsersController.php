@@ -4,23 +4,25 @@ declare(strict_types=1);
 
 namespace app\modules\v1\users\controllers;
 
-use app\core\enums\Resource;
 use app\core\exceptions\ValidationException;
-use app\core\models\User;
 use app\core\rest\ActiveController;
-use app\core\services\UserServiceInterface;
+use app\domain\users\enums\Resource;
+use app\domain\users\models\User;
+use app\domain\users\queries\UserActiveQuery;
+use app\domain\users\services\UserServiceInterface;
 use app\modules\v1\users\requests\UserRequest;
 use app\modules\v1\users\searches\UserSearch;
 use BackedEnum;
 use Override;
 use Yii;
 use yii\base\InvalidConfigException;
+use yii\base\Module;
 use yii\helpers\Url;
 use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;
 
 /**
- * The users admin: /api/users and /api/users/{id}, behind users:read and users:write.
+ * The users admin: /api/v1/users and /api/v1/users/{id}, behind users:read and users:write.
  * `?expand=roles,permissions` adds each user's roles and permissions. Create and update go through
  * UserService, which hashes the password and assigns the roles.
  *
@@ -36,13 +38,11 @@ final class UsersController extends ActiveController
     public ?BackedEnum $resource = Resource::Users;
 
     /**
-     * @param string $id
-     * @param mixed $module
      * @param array<string, mixed> $config
      */
     public function __construct(
-        $id,
-        $module,
+        string $id,
+        Module $module,
         private readonly UserServiceInterface $userService,
         array $config = [],
     ) {
@@ -76,6 +76,20 @@ final class UsersController extends ActiveController
         Yii::$app->response->getHeaders()->set('Location', Url::toRoute(['view', 'id' => $user->id], true));
 
         return $user;
+    }
+
+    /**
+     * Users who aren't deleted: a deleted user is a 404 for view, update and delete, and the plain
+     * index never lists one.
+     *
+     * @return UserActiveQuery<User>
+     *
+     * @throws InvalidConfigException
+     */
+    #[Override]
+    protected function query(): UserActiveQuery
+    {
+        return User::find()->notDeleted();
     }
 
     /**

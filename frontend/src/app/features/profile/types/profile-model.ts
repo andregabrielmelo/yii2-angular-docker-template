@@ -1,6 +1,6 @@
 import type { CurrentUser } from '../../../core/types/user';
 
-/** PATCH /api/users/me. */
+/** PATCH /api/v1/users/me. */
 export interface UpdateProfileRequest {
   name?: string;
 }

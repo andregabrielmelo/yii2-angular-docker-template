@@ -58,7 +58,7 @@ describe('AuthService', () => {
 
   async function signIn(accessToken = 'first'): Promise<void> {
     const done = firstValueFrom(service.login('ada@example.com', 'secret'));
-    httpMock.expectOne('api/auth/login').flush(tokens(accessToken));
+    httpMock.expectOne('api/v1/auth/login').flush(tokens(accessToken));
     await done;
   }
 
@@ -67,7 +67,7 @@ describe('AuthService', () => {
 
     it('login() keeps the token, in storage too, and forgets the old profile', async () => {
       const done = firstValueFrom(service.login('ada@example.com', 'secret'));
-      const login = httpMock.expectOne('api/auth/login');
+      const login = httpMock.expectOne('api/v1/auth/login');
       expect(login.request.method).toBe('POST');
       expect(login.request.body).toEqual({ email: 'ada@example.com', password: 'secret' });
       login.flush(tokens('first'));
@@ -84,7 +84,7 @@ describe('AuthService', () => {
     it('login() keeps nothing when the API refuses', async () => {
       const done = firstValueFrom(service.login('ada@example.com', 'wrong'));
       httpMock
-        .expectOne('api/auth/login')
+        .expectOne('api/v1/auth/login')
         .flush({ code: 0 }, { status: 401, statusText: 'Unauthorized' });
 
       await expect(done).rejects.toBeTruthy();
@@ -94,7 +94,7 @@ describe('AuthService', () => {
 
     it('refresh() asks nothing without a token', async () => {
       expect(await firstValueFrom(service.refresh())).toBe(false);
-      httpMock.expectNone('api/auth/refresh');
+      httpMock.expectNone('api/v1/auth/refresh');
     });
 
     it('refresh() makes one request for every caller and keeps the new token', async () => {
@@ -102,7 +102,7 @@ describe('AuthService', () => {
       const first = firstValueFrom(service.refresh());
       const second = firstValueFrom(service.refresh());
 
-      const refresh = httpMock.expectOne('api/auth/refresh');
+      const refresh = httpMock.expectOne('api/v1/auth/refresh');
       expect(refresh.request.method).toBe('POST');
       refresh.flush(tokens('refreshed'));
 
@@ -117,7 +117,7 @@ describe('AuthService', () => {
 
       const refreshed = firstValueFrom(service.refresh());
       httpMock
-        .expectOne('api/auth/refresh')
+        .expectOne('api/v1/auth/refresh')
         .flush({ code: 0 }, { status: 401, statusText: 'Unauthorized' });
 
       expect(await refreshed).toBe(false);
@@ -130,7 +130,7 @@ describe('AuthService', () => {
       await signIn();
 
       const refreshed = firstValueFrom(service.refresh());
-      httpMock.expectOne('api/auth/refresh').error(new ProgressEvent('error'));
+      httpMock.expectOne('api/v1/auth/refresh').error(new ProgressEvent('error'));
 
       expect(await refreshed).toBe(false);
       expect(service.accessToken()).toBe('first');
@@ -163,7 +163,7 @@ describe('AuthService', () => {
       const done = firstValueFrom(service.changePassword('old secret', 'new secret'), {
         defaultValue: undefined,
       });
-      const change = httpMock.expectOne('api/auth/change-password');
+      const change = httpMock.expectOne('api/v1/auth/change-password');
       expect(change.request.body).toEqual({
         current_password: 'old secret',
         password: 'new secret',
@@ -179,7 +179,7 @@ describe('AuthService', () => {
 
       service.logout();
 
-      httpMock.expectNone('api/auth/logout');
+      httpMock.expectNone('api/v1/auth/logout');
       expect(service.accessToken()).toBeNull();
       expect(localStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull();
       expect(navigate).toHaveBeenCalledWith(['/auth/login']);

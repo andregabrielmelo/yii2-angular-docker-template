@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace tests\Support;
 
-use app\core\enums\Role;
-use app\core\enums\UserStatus;
-use app\core\models\User;
-use app\core\services\UserServiceInterface;
+use app\domain\users\enums\Role;
+use app\domain\users\enums\UserStatus;
+use app\domain\users\models\User;
+use app\domain\users\services\UserServiceInterface;
 use Exception;
 use Override;
 use RuntimeException;
@@ -213,8 +213,15 @@ abstract class ApiTestCase extends TestCase
         $_GET = $query;
         $_POST = $_COOKIE = $_FILES = [];
         unset($_SERVER['CONTENT_TYPE'], $_SERVER['CONTENT_LENGTH']);
+        // The headers as PHP-FPM would pass them too: some code reads $_SERVER rather than the
+        // request's headers (Yii's Cors filter). An earlier request's headers don't carry over.
+        $serverHeaders = [];
+        foreach ($this->headers as $name => $value) {
+            $serverHeaders['HTTP_' . strtoupper(str_replace('-', '_', $name))] = $value;
+        }
         $_SERVER = [
-            ...$_SERVER,
+            ...array_filter($_SERVER, static fn(string|int $key): bool => !str_starts_with((string) $key, 'HTTP_'), ARRAY_FILTER_USE_KEY),
+            ...$serverHeaders,
             'REQUEST_METHOD' => $method,
             'REQUEST_URI' => $queryString === '' ? $path : "$path?$queryString",
             'QUERY_STRING' => $queryString,

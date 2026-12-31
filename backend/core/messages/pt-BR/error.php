@@ -15,9 +15,9 @@ return [
     'This email address is already in use.' => 'Este endereço de email já está em uso.',
     'This item doesn\'t exist.' => 'Este item não existe.',
     'This link is invalid or has expired.' => 'Este link é inválido ou expirou.',
-    'Unknown name in {attribute}: {name}.' => 'Nome desconhecido em {attribute}: {name}.',
     'You are not allowed to do this.' => 'Você não tem permissão para fazer isso.',
     'You can\'t disable your own account.' => 'Você não pode desativar a sua própria conta.',
     'You can\'t do this to your own account.' => 'Você não pode fazer isso com a sua própria conta.',
     'You can\'t remove your own admin role.' => 'Você não pode remover o seu próprio papel de administrador.',
+    'The item couldn\'t be restored.' => 'Não foi possível restaurar o item.',
 ];

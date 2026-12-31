@@ -22,6 +22,15 @@ final class ErrorResponseTest extends ApiTestCase
         $this->assertNotEmpty($response->header('X-Request-ID'), 'the request id is in the header, not the body');
     }
 
+    public function testTheEndpointsAreOnlyUnderTheirVersion(): void
+    {
+        $this->signInAs();
+
+        $this->get('/api/v1/users/me')->assertStatus(200);
+        $this->get('/api/users/me')->assertStatus(404);
+        $this->post('/api/auth/login', ['email' => 'nobody@example.com', 'password' => 'x'])->assertStatus(404);
+    }
+
     public function testInvalidInputListsTheErrorsOfEachField(): void
     {
         $response = $this->post('/api/test-errors/validate', ['email' => 'not-an-email', 'age' => 12]);
