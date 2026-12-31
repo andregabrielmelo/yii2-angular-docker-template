@@ -26,6 +26,12 @@ On the server, with Docker and Compose v2:
    curl http://127.0.0.1:8080/api/health-check   # "OK"
    ```
 
+5. Sign up in the app, confirm the address, then make yourself the first admin:
+
+   ```bash
+   docker compose -f compose.prod.yaml --env-file .env exec api ./yii user/assign-role you@example.com admin
+   ```
+
 ## TLS
 
 Put a proxy that terminates TLS in front of `web`, on the same host. With [Caddy](https://caddyserver.com), which gets and renews the certificate itself:
