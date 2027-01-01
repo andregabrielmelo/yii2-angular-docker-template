@@ -16,8 +16,8 @@ The code follows the PHP-FIG standards, as [PHP: The Right Way](https://phptheri
 
 PHP_CodeSniffer, the PEAR and the Symfony standards aren't used: PHP-CS-Fixer and PHPMD already cover what they check ([ADR 007](adr/007-php-conventions.md)).
 
-- **S1.** A file either declares symbols (a class, an enum, an interface, functions) or does something (an entry point like `web/index.php` or `yii`, a config file that returns an array). Never both: loading a class must not change any state.
-- **S2.** One class, interface, trait or enum per file. The file is named after it, in the folder its namespace names (`app\domain\users\models\User` is `domain/users/models/User.php`).
+- **S1.** A file either declares symbols (a class, an enum, an interface, functions) or does something (an entry point like `public/index.php` or `bin/yii`, a config file that returns an array). Never both: loading a class must not change any state.
+- **S2.** One class, interface, trait or enum per file. The file is named after it, in the folder its namespace names (`app\domain\users\models\User` is `src/domain/users/models/User.php`, under the one PSR-4 entry `"app\\": "src/"`).
 - **S3.** Yii's exceptions to the naming rules, which PSR-1 and PSR-4 allow or which `phpmd.xml` lists: lowercase namespaces (`app\commands`, `yii\web`); snake_case properties on request models, which are the JSON's field names ([ADR 010](adr/010-snake-case-json-and-hand-written-types.md)); enum cases in PascalCase (`Role::Admin`), as in the PHP manual.
 - **S4.** English for everything in the code: class, method, variable and file names, comments, log messages and commit messages. Text a user reads is English source text in `Yii::t()`, with its pt-BR translation ([ADR 012](adr/012-english-and-pt-br.md)).
 

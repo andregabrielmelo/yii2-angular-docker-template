@@ -9,7 +9,7 @@
 root=$(git rev-parse --show-toplevel) || exit 1
 cd "$root" || exit 1
 
-files=$(git diff --cached --name-only --diff-filter=ACMR -- 'backend/*.php' backend/yii)
+files=$(git diff --cached --name-only --diff-filter=ACMR -- 'backend/*.php' backend/bin/yii)
 [ -n "$files" ] || exit 0
 
 warn() {

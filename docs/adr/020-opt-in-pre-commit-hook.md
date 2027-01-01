@@ -10,7 +10,7 @@ Hook managers (Husky, CaptainHook, GrumPHP, pre-commit) would add a dependency t
 
 ## Decision
 
-- **`.githooks/pre-commit`**, a POSIX shell script in the repository, runs `php-cs-fixer fix --dry-run --diff` in the `api` container on the staged backend PHP files (`backend/**/*.php`, `backend/yii`). It refuses the commit on a violation and prints the diff and the fix (`composer cs:fix`).
+- **`.githooks/pre-commit`**, a POSIX shell script in the repository, runs `php-cs-fixer fix --dry-run --diff` in the `api` container on the staged backend PHP files (`backend/**/*.php`, `backend/bin/yii`). It refuses the commit on a violation and prints the diff and the fix (`composer cs:fix`).
 - **Opt-in.** Each clone turns it on with `git config core.hooksPath .githooks`. Git can't turn a hook on by itself, and a template shouldn't change a developer's Git settings for them.
 - **It never blocks for its own reasons.** When Docker or the `api` container isn't running, or the container mounts another checkout (a git worktree), it warns and lets the commit through: CI still checks.
 - **It checks the working copy of the staged files, not the staged content.** A file staged in part is checked whole. Checking the index would need a stash or a temporary copy, which is more script than the case is worth.
