@@ -67,7 +67,9 @@ When two designs both work, choose the simpler one and say which principle decid
 ## 7. Style
 
 - LF line endings everywhere; four-space indents in PHP, two elsewhere.
-- PHP: PER-CS (PHP-CS-Fixer), PHPStan level 8 with strict rules, disallowed calls, PHPUnit and deprecation rules, PHP Mess Detector (`phpmd.xml`), Rector, and the Composer checks (normalize, require-checker, unused). TypeScript: Prettier, ESLint strictTypeChecked.
+- PHP follows PSR-1, PSR-4 and PER-CS ([conventions](docs/php-conventions.md#s-standards) S): one class per file, named and placed as its namespace says; a file declares symbols or has side effects, never both. Names, comments and log messages are in English; user-facing text goes through `Yii::t()`.
+- Clean code ([conventions](docs/php-conventions.md#d-clean-code) D): names that say what a thing is, small functions that do one thing, three parameters at most, no boolean flag arguments, conditions in well-named methods.
+- PHP tools: PER-CS (PHP-CS-Fixer), PHPStan level 8 with strict rules, disallowed calls, PHPUnit and deprecation rules, PHP Mess Detector (`phpmd.xml`), Rector, and the Composer checks (normalize, PSR-4, require-checker, unused). TypeScript: Prettier, ESLint strictTypeChecked.
 - PHP style is what `composer cs:fix` writes (imported classes, plain `is_string()`, `"$name"` without braces); PHPStan rejects unsafe calls (`unserialize`, `rand`, `md5`...). Don't hand-format against them.
 - Comments say why, not what. Doc comments on classes say what they're for.
 
@@ -80,7 +82,7 @@ Gitflow and Conventional Commits, as [`CLAUDE.md`](CLAUDE.md#git-workflow) descr
 Run what applies, and report the real results; never claim a check passed without running it.
 
 ```bash
-docker compose exec api composer check          # validate, normalize, style, PHPStan, PHPMD, Rector, deps
+docker compose exec api composer check          # validate, normalize, PSR-4, style, PHPStan, PHPMD, Rector, deps
 docker compose exec api composer test
 docker compose exec frontend npm run format:check
 docker compose exec frontend npm run lint

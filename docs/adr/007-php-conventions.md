@@ -6,16 +6,18 @@ Status: Accepted (2026-12-26)
 
 Yii 2 code often relies on loose typing and on constant maps for enumerations. Style habits drift apart. Common mistakes, like passing request arrays to `findOne()` or calling `unserialize()` or `rand()`, are otherwise caught only in review.
 
-The first set of tools was PHP-CS-Fixer, PHPStan and Rector. PHP Mess Detector, two PHPStan extensions and three Composer checks joined them later, chosen from [jakzal/phpqa's list](https://github.com/jakzal/phpqa#available-tools). Tools that repeat a check we already have were left out: deptrac and phparkitect (PHPStan's `disallowedNamespaces` checks the layers), Psalm and Phan (PHPStan), PHP_CodeSniffer (PHP-CS-Fixer), phpcpd (abandoned). So were mutation testing (Infection: slow, and most suites need the database) and the reports that gate nothing (phpmetrics, phpinsights, churn).
+The first set of tools was PHP-CS-Fixer, PHPStan and Rector. PHP Mess Detector, two PHPStan extensions and three Composer checks joined them later, chosen from [jakzal/phpqa's list](https://github.com/jakzal/phpqa#available-tools). Tools that repeat a check we already have were left out: deptrac and phparkitect (PHPStan's `disallowedNamespaces` checks the layers), Psalm and Phan (PHPStan), PHP_CodeSniffer (PHP-CS-Fixer, and PHPMD for PSR-1's naming rules), phpcpd (abandoned). So were mutation testing (Infection: slow, and most suites need the database) and the reports that gate nothing (phpmetrics, phpinsights, churn).
 
 ## Decision
 
 - PHP 8.5 (Yii 2.0.55 predates 8.6). Every file has `declare(strict_types=1)`, typed properties and returns, and `final` classes unless meant to be extended. Closed sets (roles, permissions, statuses, error codes) are native `enum`s.
-- The rules are in [`docs/php-conventions.md`](../php-conventions.md), drawn from PHP: The Right Way, the Yii 2.0 guide and Php Inspections (EA Extended). `composer check` enforces every one a tool can check:
-  - PHP-CS-Fixer (PER-CS plus a few rules, two of them our own in `backend/tools/CodeStyle/`);
+- The code follows the PHP-FIG standards PSR-1, PSR-4 and PER Coding Style (which replaces PSR-12), as PHP: The Right Way's Code Style Guide recommends; the conventions' section S says which tool enforces each rule.
+- The rules are in [`docs/php-conventions.md`](../php-conventions.md), drawn from PHP: The Right Way, the Yii 2.0 guide, Php Inspections (EA Extended) and Clean Code PHP. `composer check` enforces every one a tool can check:
+  - PHP-CS-Fixer (`@PER-CS` and `@PER-CS:risky`, `@PHP8x5Migration`, plus a few rules, one of them our own in `backend/tools/CodeStyle/`);
   - PHPStan level 8 with strict-rules, disallowed-calls, phpstan-phpunit (PHPUnit's assertions and mocks), phpstan-deprecation-rules (calls to anything `@deprecated`, before an update removes it) and yii2-extensions/phpstan (`Yii::$app`'s components, `params`, behaviors' members, Active Record rows);
   - PHP Mess Detector (`phpmd.xml`): complexity, size, naming, unused code and design, minus the rules that fight how Yii is written;
   - Rector;
+  - PSR-4: `composer dump-autoload --optimize --strict-psr --dry-run` (`composer psr4`) fails on a class whose namespace or file name doesn't match its folder;
   - for `composer.json`: ergebnis/composer-normalize (one order and format), composer-require-checker (every symbol the app uses comes from a package or extension it requires) and composer-unused (every package it requires is used).
 
 ## Consequences

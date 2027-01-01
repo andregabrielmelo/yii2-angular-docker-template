@@ -49,6 +49,12 @@ git checkout -b feature/<first-feature> develop
 
 Work happens on `feature/*` branches, merged into `develop` through PRs; releases go from `develop` to `main` ([CLAUDE.md](../CLAUDE.md#git-workflow)). Commit messages are Conventional Commits.
 
+Optionally, let Git check the PHP code style before each commit (it runs PHP-CS-Fixer on the staged backend files in the `api` container; [ADR 020](adr/020-opt-in-pre-commit-hook.md)):
+
+```bash
+git config core.hooksPath .githooks
+```
+
 ## 5. GitHub
 
 Push `main` and `develop`, then:

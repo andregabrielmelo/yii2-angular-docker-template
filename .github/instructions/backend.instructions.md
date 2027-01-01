@@ -69,8 +69,8 @@ final class ProjectsTest extends ApiTestCase
 
 ## Conventions
 
-Follow [PHP and Yii 2 conventions](../../docs/php-conventions.md). `composer cs:fix` applies its style rules, and `composer check` reports what a tool can see. The rules no tool checks (query safety, transactions, `fields()`, exceptions) are in [`.claude/rules/backend-php.md`](../../.claude/rules/backend-php.md), which is shared with Claude Code.
+Follow [PHP and Yii 2 conventions](../../docs/php-conventions.md): the standards (S: PSR-1, PSR-4, PER-CS, English names) and clean code (D) as well as the PHP and Yii rules. `composer cs:fix` applies its style rules, and `composer check` reports what a tool can see. The rules no tool checks (query safety, transactions, `fields()`, exceptions) are in [`.claude/rules/backend-php.md`](../../.claude/rules/backend-php.md), which is shared with Claude Code.
 
 ## Checks
 
-`composer check` (validate, normalize, PHP-CS-Fixer, PHPStan level 8, PHPMD, Rector, composer-require-checker, composer-unused) and `composer test` must pass. `composer cs:fix` and `composer rector:fix` fix what they can.
+`composer check` (validate, normalize, PSR-4, PHP-CS-Fixer, PHPStan level 8, PHPMD, Rector, composer-require-checker, composer-unused) and `composer test` must pass. `composer cs:fix` and `composer rector:fix` fix what they can.

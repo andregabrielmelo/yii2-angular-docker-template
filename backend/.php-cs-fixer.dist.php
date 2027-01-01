@@ -18,7 +18,8 @@ return new Config()
     ->registerCustomFixers([new NoUnneededStringBracesFixer()])
     ->setRules([
         '@PER-CS' => true,
-        '@PHP8x4Migration' => true,
+        '@PER-CS:risky' => true,
+        '@PHP8x5Migration' => true,
         'declare_strict_types' => true,
         'strict_param' => true,
         'strict_comparison' => true,
