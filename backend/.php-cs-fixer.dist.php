@@ -10,7 +10,7 @@ use tools\CodeStyle\NoUnneededStringBracesFixer;
 $finder = new Finder()
     ->in([__DIR__ . '/config', __DIR__ . '/public', __DIR__ . '/resources', __DIR__ . '/src', __DIR__ . '/tests', __DIR__ . '/tools'])
     ->exclude(['assets'])
-    ->append([__FILE__, __DIR__ . '/bin/yii', __DIR__ . '/rector.php', __DIR__ . '/phpstan-bootstrap.php', __DIR__ . '/composer-unused.php']);
+    ->append([__FILE__, __DIR__ . '/bin/yii', __DIR__ . '/rector.php', __DIR__ . '/composer-unused.php']);
 
 return new Config()
     ->setParallelConfig(ParallelConfigFactory::detect())

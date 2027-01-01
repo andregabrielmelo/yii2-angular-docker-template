@@ -10,7 +10,7 @@ includes:
     - vendor/spaze/phpstan-disallowed-calls/disallowed-execution-calls.neon
     - vendor/spaze/phpstan-disallowed-calls/disallowed-insecure-calls.neon
     - vendor/spaze/phpstan-disallowed-calls/disallowed-loose-calls.neon
-    # Yii::$app, its components, behaviors' members, Active Record rows (config/phpstan.php).
+    # Yii::$app, its components, behaviors' members, Active Record rows (tools/phpstan/config.php).
     - vendor/yii2-extensions/phpstan/extension.neon
 
 parameters:
@@ -33,12 +33,12 @@ parameters:
             - public/assets
 
     bootstrapFiles:
-        - phpstan-bootstrap.php
+        - tools/phpstan/bootstrap.php
 
     # The components and behaviors yii2-extensions/phpstan types; relative to backend/, where
     # composer phpstan runs. The extension also lists YII_* as dynamicConstantNames.
     yii2:
-        config_path: config/phpstan.php
+        config_path: tools/phpstan/config.php
 
     tmpDir: runtime/phpstan
 

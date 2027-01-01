@@ -1,7 +1,8 @@
-# The images copy only what they run: never the host's vendor/, caches, tests or secrets.
+# The images copy only what they run: never the host's vendor/, caches, tests, dev tools or secrets.
 vendor
 runtime
 public/assets/*
 tests
+tools
 .env
 .env.*
