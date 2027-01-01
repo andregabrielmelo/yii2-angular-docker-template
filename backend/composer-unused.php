@@ -14,7 +14,7 @@ return static function (Configuration $config): Configuration {
     // phpdotenv and configure the mailer.
     $config->setAdditionalFilesFor($composer['name'], [
         ...glob(__DIR__ . '/config/*.php') ?: [],
-        __DIR__ . '/web/index.php',
+        __DIR__ . '/public/index.php',
         __DIR__ . '/yii',
     ]);
 

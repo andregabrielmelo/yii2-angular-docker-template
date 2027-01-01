@@ -271,7 +271,7 @@ abstract class ApiTestCase extends TestCase
             'REQUEST_URI' => $queryString === '' ? $path : "$path?$queryString",
             'QUERY_STRING' => $queryString,
             'SCRIPT_NAME' => '/index.php',
-            'SCRIPT_FILENAME' => Yii::getAlias('@app/web/index.php'),
+            'SCRIPT_FILENAME' => dirname(__DIR__, 2) . '/public/index.php',
             'PHP_SELF' => '/index.php',
             'SERVER_NAME' => 'localhost',
             'SERVER_PORT' => '80',

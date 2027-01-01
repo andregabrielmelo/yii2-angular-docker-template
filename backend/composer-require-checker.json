@@ -20,7 +20,7 @@
     ],
     "scan-files": [
         "config/*.php",
-        "web/index.php",
+        "public/index.php",
         "yii"
     ]
 }

@@ -20,17 +20,17 @@ parameters:
 
     paths:
         - config
+        - public
         - resources
         - src
         - tests
         - tools
-        - web
         - yii
 
     excludePaths:
         analyse:
             - runtime
-            - web/assets
+            - public/assets
 
     bootstrapFiles:
         - phpstan-bootstrap.php

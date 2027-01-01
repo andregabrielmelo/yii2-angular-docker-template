@@ -62,9 +62,9 @@ RUN composer install --no-dev --no-interaction --no-progress --no-scripts --no-a
 COPY yii ./
 # One line per folder: COPY with several sources copies their contents, not the folders.
 COPY config config
+COPY public public
 COPY resources resources
 COPY src src
-COPY web web
 # Every class is in the classmap: no filesystem lookups for classes at run time.
 RUN composer dump-autoload --no-dev --classmap-authoritative --no-interaction
 
@@ -85,8 +85,8 @@ COPY docker/migrate.sh /usr/local/bin/app-migrate
 # Root owns the code, so the app can't change it; it writes only its runtime folders (the cache,
 # the logs: compose.prod.yaml mounts a volume there, which starts with this folder's owner).
 COPY --from=vendor /app /app
-RUN mkdir -p runtime/logs web/assets \
-    && chown -R www-data:www-data runtime web/assets
+RUN mkdir -p runtime/logs public/assets \
+    && chown -R www-data:www-data runtime public/assets
 
 USER www-data
 

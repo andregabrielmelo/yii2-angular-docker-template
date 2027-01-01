@@ -39,7 +39,7 @@ server {
         limit_req zone=auth burst=10 nodelay;
         limit_req_status 429;
         include fastcgi_params;
-        fastcgi_param SCRIPT_FILENAME /app/web/index.php;
+        fastcgi_param SCRIPT_FILENAME /app/public/index.php;
         fastcgi_param SCRIPT_NAME /index.php;
         fastcgi_pass ${API_UPSTREAM};
         fastcgi_read_timeout 60s;
@@ -49,7 +49,7 @@ server {
     location ^~ /api/ {
         include /etc/nginx/snippets/security-headers.conf;
         include fastcgi_params;
-        fastcgi_param SCRIPT_FILENAME /app/web/index.php;
+        fastcgi_param SCRIPT_FILENAME /app/public/index.php;
         fastcgi_param SCRIPT_NAME /index.php;
         fastcgi_pass ${API_UPSTREAM};
         fastcgi_read_timeout 60s;
