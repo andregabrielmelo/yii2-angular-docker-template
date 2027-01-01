@@ -20,7 +20,7 @@ parameters:
 
     paths:
         - config
-        - mail
+        - resources
         - src
         - tests
         - tools

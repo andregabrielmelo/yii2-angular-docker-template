@@ -47,6 +47,9 @@ $config = [
     'aliases' => [
         '@bower' => '@vendor/bower-asset',
         '@npm' => '@vendor/npm-asset',
+        // What the app and its generators read that isn't a class: mail views, translations,
+        // the migration and Gii templates (ADR 020).
+        '@resources' => __DIR__ . '/../resources',
     ],
     'container' => [
         'definitions' => [
@@ -79,7 +82,7 @@ $config = [
         ],
         'mailer' => [
             'class' => Mailer::class,
-            'viewPath' => __DIR__ . '/../mail',
+            'viewPath' => '@resources/mail',
             'transport' => ['dsn' => env('MAILER_DSN')],
         ],
         'db' => [
@@ -94,7 +97,7 @@ $config = [
                 // app: texts the API returns; app/error: error messages. English is the source.
                 'app*' => [
                     'class' => PhpMessageSource::class,
-                    'basePath' => '@app/core/messages',
+                    'basePath' => '@resources/messages',
                     'sourceLanguage' => 'en-US',
                     'fileMap' => [
                         'app' => 'app.php',
@@ -180,8 +183,8 @@ if (YII_ENV_DEV) {
                 'queryBaseClass' => ActiveQuery::class,
                 'singularize' => true,
                 'useClassConstant' => true,
-                // tools/gii/model: final, typed, optimisticLock() and fields() with DateHelper.
-                'templates' => ['app' => __DIR__ . '/../tools/gii/model'],
+                // resources/templates/gii/model: final, typed, optimisticLock() and fields() with DateHelper.
+                'templates' => ['app' => '@resources/templates/gii/model'],
                 'template' => 'app',
             ],
         ],

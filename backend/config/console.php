@@ -26,11 +26,11 @@ return [
             // time as migrations without a namespace (Yii matches their names case-insensitively).
             'migrationPath' => null,
             'migrationNamespaces' => ['app\migrations'],
-            // Strict types, final classes on app\core\db\Migration (migrations/templates). Every
+            // Strict types, final classes on app\core\db\Migration (resources/templates/migration). Every
             // generator is listed: the config replaces Yii's list, it doesn't merge into it.
-            'templateFile' => '@app/migrations/templates/migration.php',
+            'templateFile' => '@resources/templates/migration/migration.php',
             'generatorTemplateFiles' => [
-                'create_table' => '@app/migrations/templates/createTable.php',
+                'create_table' => '@resources/templates/migration/createTable.php',
                 'drop_table' => '@yii/views/dropTableMigration.php',
                 'add_column' => '@yii/views/addColumnMigration.php',
                 'drop_column' => '@yii/views/dropColumnMigration.php',

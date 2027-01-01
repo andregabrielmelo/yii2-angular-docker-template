@@ -22,7 +22,7 @@ final class MessagesTest extends TestCase
         $used = $this->usedMessages();
         foreach (self::FILES as $category => $file) {
             /** @var array<string, string> $translations */
-            $translations = require dirname(__DIR__, 2) . '/src/core/messages/pt-BR/' . $file;
+            $translations = require dirname(__DIR__, 2) . '/resources/messages/pt-BR/' . $file;
             $keys = array_keys($translations);
 
             $this->assertSame([], array_values(array_diff($used[$category] ?? [], $keys)), "Missing in pt-BR/$file");
@@ -38,7 +38,7 @@ final class MessagesTest extends TestCase
     {
         $used = [];
         $root = dirname(__DIR__, 2);
-        foreach (['config', 'mail', 'src'] as $dir) {
+        foreach (['config', 'resources/mail', 'src'] as $dir) {
             $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/$dir", RecursiveDirectoryIterator::SKIP_DOTS));
             foreach ($files as $file) {
                 if (!$file instanceof SplFileInfo || $file->getExtension() !== 'php' || str_contains($file->getPathname(), '/messages/')) {

@@ -8,7 +8,7 @@ use PhpCsFixer\Runner\Parallel\ParallelConfigFactory;
 use tools\CodeStyle\NoUnneededStringBracesFixer;
 
 $finder = new Finder()
-    ->in([__DIR__ . '/config', __DIR__ . '/mail', __DIR__ . '/src', __DIR__ . '/tests', __DIR__ . '/tools', __DIR__ . '/web'])
+    ->in([__DIR__ . '/config', __DIR__ . '/resources', __DIR__ . '/src', __DIR__ . '/tests', __DIR__ . '/tools', __DIR__ . '/web'])
     ->exclude(['assets'])
     ->append([__FILE__, __DIR__ . '/yii', __DIR__ . '/rector.php', __DIR__ . '/phpstan-bootstrap.php', __DIR__ . '/composer-unused.php']);
 

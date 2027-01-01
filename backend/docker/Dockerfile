@@ -62,7 +62,7 @@ RUN composer install --no-dev --no-interaction --no-progress --no-scripts --no-a
 COPY yii ./
 # One line per folder: COPY with several sources copies their contents, not the folders.
 COPY config config
-COPY mail mail
+COPY resources resources
 COPY src src
 COPY web web
 # Every class is in the classmap: no filesystem lookups for classes at run time.
