@@ -19,13 +19,13 @@ parameters:
     level: 8
 
     paths:
+        - bin/yii
         - config
         - public
         - resources
         - src
         - tests
         - tools
-        - yii
 
     excludePaths:
         analyse:

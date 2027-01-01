@@ -21,6 +21,6 @@
     "scan-files": [
         "config/*.php",
         "public/index.php",
-        "yii"
+        "bin/yii"
     ]
 }

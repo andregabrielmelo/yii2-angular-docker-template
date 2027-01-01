@@ -59,8 +59,8 @@ COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-interaction --no-progress --no-scripts --no-autoloader --prefer-dist
 
-COPY yii ./
 # One line per folder: COPY with several sources copies their contents, not the folders.
+COPY bin bin
 COPY config config
 COPY public public
 COPY resources resources
