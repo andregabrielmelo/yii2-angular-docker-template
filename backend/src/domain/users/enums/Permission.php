@@ -7,7 +7,7 @@ namespace app\domain\users\enums;
 use app\core\enums\Values;
 
 /**
- * Every permission, named `<resource>:<action>`, the resource a Resource case. `./yii rbac/sync`
+ * Every permission, named `<resource>:<action>`, the resource a Resource case. `bin/yii rbac/sync`
  * writes them to the RBAC tables; an ActiveController with `$resource = Resource::Users` checks
  * users:read and users:write.
  * The frontend's Permission enum mirrors this one.

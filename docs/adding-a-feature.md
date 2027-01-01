@@ -6,10 +6,10 @@ Follow it with your own resource's name in place of *project*. The commands run 
 
 | Step | Where | What |
 | --- | --- | --- |
-| 1 | `backend/migrations/` | The table |
-| 2 | `backend/domain/projects/models/` | The model, from Gii |
-| 3 | `backend/domain/users/enums/` | The permissions |
-| 4 | `backend/modules/v1/projects/` | Search model, controller, route |
+| 1 | `backend/src/migrations/` | The table |
+| 2 | `backend/src/domain/projects/models/` | The model, from Gii |
+| 3 | `backend/src/domain/users/enums/` | The permissions |
+| 4 | `backend/src/modules/v1/projects/` | Search model, controller, route |
 | 5 | `backend/tests/Functional/` | The API's tests |
 | 6 | `frontend/src/app/core/`, `features/projects/types/` | Types and permissions |
 | 7 | `frontend/src/app/features/projects/` | Service, routes, page, dialog |
@@ -19,12 +19,12 @@ Follow it with your own resource's name in place of *project*. The commands run 
 ## 1. The table
 
 ```bash
-docker compose exec api ./yii migrate/create 'app\migrations\CreateProjectTable'
+docker compose exec api bin/yii migrate/create 'app\migrations\CreateProjectTable'
 ```
 
 A name `Create<Name>Table` gets a table with the columns the core `ActiveRecord` knows: `version` (optimistic locking), `created_at`/`updated_at` and `created_by`/`updated_by`. Remove the ones the table shouldn't have; each turns a behavior on (`backend/README.md`, Models). Add the table's own columns:
 
-`migrations/M<timestamp>CreateProjectTable.php`:
+`src/migrations/M<timestamp>CreateProjectTable.php`:
 
 ```php
 <?php
@@ -61,7 +61,7 @@ final class M261214183951CreateProjectTable extends Migration
 ```
 
 ```bash
-docker compose exec api ./yii migrate
+docker compose exec api bin/yii migrate
 ```
 
 `composer test` applies it to the test database by itself. A migration that needs a PostgreSQL extension creates it (`CREATE EXTENSION IF NOT EXISTS`): production databases don't run the development init scripts.
@@ -71,17 +71,17 @@ docker compose exec api ./yii migrate
 Generate it with Gii:
 
 ```bash
-docker compose exec api ./yii gii/model --tableName=project --modelClass=Project --ns='app\domain\projects\models'
+docker compose exec api bin/yii gii/model --tableName=project --modelClass=Project --ns='app\domain\projects\models'
 ```
 
-(or the Model Generator at <http://localhost:8080/gii>). The template in `tools/gii/model/` writes a final, typed class on `app\core\db\ActiveRecord` with the columns as `@property` tags, `optimisticLock()` and a default-0 `version` rule (the table has a `version` column), and `fields()` listing the columns, the timestamps through `DateHelper::datetimeToIso8601()` and without anything that looks secret. Then tidy it:
+(or the Model Generator at <http://localhost:8080/gii>). The template in `resources/templates/gii/model/` writes a final, typed class on `app\core\db\ActiveRecord` with the columns as `@property` tags, `optimisticLock()` and a default-0 `version` rule (the table has a `version` column), and `fields()` listing the columns, the timestamps through `DateHelper::datetimeToIso8601()` and without anything that looks secret. Then tidy it:
 - **keep only the rules for what a client may set.** Gii adds `safe` and `integer` rules for `created_at`, `created_by` and the like, which would let a request set them. The base class fills them;
 - **keep only the fields clients need** in `fields()`;
-- labels go through `Yii::t('app', ...)`, with their pt-BR translation in `core/messages/pt-BR/app.php` (`MessagesTest` fails on a missing one).
+- labels go through `Yii::t('app', ...)`, with their pt-BR translation in `resources/messages/pt-BR/app.php` (`MessagesTest` fails on a missing one).
 
 Every model gets the base class's behaviors: timestamps, blame and the audit log (`audit_log`). `project` has all their columns, so `Project` keeps them all; a table without some of them gets a `behaviors()` from Gii that unsets them, and a model that shouldn't be audited unsets `AuditLogBehavior::NAME` the same way.
 
-`domain/projects/models/Project.php`:
+`src/domain/projects/models/Project.php`:
 
 ```php
 <?php
@@ -171,22 +171,22 @@ final class Project extends ActiveRecord
 ```
 
 ```php
-// core/messages/pt-BR/app.php, in alphabetical order
+// resources/messages/pt-BR/app.php, in alphabetical order
 'Archived' => 'Arquivado',
 'Description' => 'Descrição',
 ```
 
-Business rules that span more than one model, or that aren't about one record's fields, go in a service in `domain/projects/services/`, never in a controller: a plain class that takes its components and settings in its constructor, behind an interface that `config/common.php` binds and controllers inject (`UserServiceInterface` and `UserService` are the example, [ADR 006](adr/006-services-behind-interfaces.md)).
+Business rules that span more than one model, or that aren't about one record's fields, go in a service in `src/domain/projects/services/`, never in a controller: a plain class that takes its components and settings in its constructor, behind an interface that `config/common.php` binds and controllers inject (`UserServiceInterface` and `UserService` are the example, [ADR 006](adr/006-services-behind-interfaces.md)).
 
 ## 3. The permissions
 
 Permissions are `<resource>:<action>` cases of `app\domain\users\enums\Permission`, the resource a case of `app\domain\users\enums\Resource`. An `ActiveController` with `$resource = Resource::Projects` checks `projects:read` (list, view) and `projects:write` (create, update, delete). `PermissionTest` fails if a permission's resource has no `Resource` case.
 
 ```php
-// domain/users/enums/Resource.php
+// src/domain/users/enums/Resource.php
 case Projects = 'projects';
 
-// domain/users/enums/Permission.php
+// src/domain/users/enums/Permission.php
 case ProjectsRead = 'projects:read';
 case ProjectsWrite = 'projects:write';
 // ...and in description():
@@ -197,18 +197,18 @@ self::ProjectsWrite => 'Create, change and delete projects',
 `Role::Admin` has every permission. To give them to other roles, list them in `Role::permissions()`. Then write them to the RBAC tables:
 
 ```bash
-docker compose exec api ./yii rbac/sync
+docker compose exec api bin/yii rbac/sync
 ```
 
 (Starting the `api` container and the production `migrate` job run it too.) `rbac/sync` also removes roles and permissions the enums no longer have, along with their assignments: before removing a role, move its users to another one. [ADR 014](adr/014-rbac-roles-in-code.md) explains the design.
 
 ## 4. The API
 
-The feature's web code lives in a folder of the `v1` module, `modules/v1/projects/`, with `controllers/`, `searches/` and, for actions that aren't CRUD, `requests/` ([ADR 009](adr/009-versioned-urls.md): the module serves `/api/v1/`).
+The feature's web code lives in a folder of the `v1` module, `src/modules/v1/projects/`, with `controllers/`, `searches/` and, for actions that aren't CRUD, `requests/` ([ADR 009](adr/009-versioned-urls.md): the module serves `/api/v1/`).
 
 **The search model** turns the list's query string into a query. It extends `app\core\base\SearchModel` (the type of the controller's `$searchModelClass`), which has `q` (a text search, at most 200 characters) and loads and validates the parameters (a 422 when one is invalid). The feature adds its filters (attributes, and rules after `...parent::rules()`) and builds the query in `query()`, with the columns qualified by the table name. `textMatches()` matches `q` against columns ignoring case and accents (`unaccent` and `ILIKE`, `%` and `_` taken literally). The controller handles `page`, `limit` and `sort`, and the serializer handles `fields` and `expand`, which only shape the JSON: the query reads every column. So `query()` eager-loads (`with()`) the relations the list's clients expand, or each row costs a query. A boolean in a query string arrives as `true`/`false` (what the browser sends) or `1`/`0`. The [to-do list](../TODO.md) has the design for narrowing the select from `fields`, which is left for later:
 
-`modules/v1/projects/searches/ProjectSearch.php`:
+`src/modules/v1/projects/searches/ProjectSearch.php`:
 
 ```php
 <?php
@@ -257,7 +257,7 @@ final class ProjectSearch extends SearchModel
 
 **The controller.** `ActiveController` gives Yii's `index`, `view`, `create`, `update` and `delete` actions, with the permission checks, pagination, sorting, optimistic locking (`version`, a 409 when stale), and Yii-shaped errors ([ADR 011](adr/011-yii-error-format.md)). It only needs the model, the search model and the `Resource` case. Override `checkAccess()` for a rule about one record, as `UsersController` does to stop admins deleting themselves.
 
-`modules/v1/projects/controllers/ProjectsController.php`:
+`src/modules/v1/projects/controllers/ProjectsController.php`:
 
 ```php
 <?php
@@ -289,7 +289,7 @@ final class ProjectsController extends ActiveController
 }
 ```
 
-**The controller map.** The `v1` module lists its controllers, so add the new one to `modules/v1/Module.php`:
+**The controller map.** The `v1` module lists its controllers, so add the new one to `src/modules/v1/Module.php`:
 
 ```php
 use app\modules\v1\projects\controllers\ProjectsController;

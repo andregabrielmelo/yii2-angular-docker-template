@@ -8,7 +8,7 @@ use yii\console\controllers\MigrateController;
 return [
     'id' => 'app-console',
     // @app is src/, where the classes are: Yii finds migrations, commands and Gii's output by
-    // their namespace through it (ADR 020). vendorPath and runtimePath are in common.php.
+    // their namespace through it (ADR 005). vendorPath and runtimePath are in common.php.
     'basePath' => __DIR__ . '/../src',
     'controllerNamespace' => 'app\commands',
     'components' => [

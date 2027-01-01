@@ -37,7 +37,7 @@ $config = [
     'language' => 'en-US',
     'sourceLanguage' => 'en-US',
     'timeZone' => 'UTC',
-    // Next to src/, not inside @app: set, since Yii would derive them from basePath (ADR 020).
+    // Next to src/, not inside @app: set, since Yii would derive them from basePath (ADR 005).
     'vendorPath' => __DIR__ . '/../vendor',
     'runtimePath' => __DIR__ . '/../runtime',
     // The mailer is built up front: its transport parses MAILER_DSN, and a bad one (an unknown
@@ -48,7 +48,7 @@ $config = [
         '@bower' => '@vendor/bower-asset',
         '@npm' => '@vendor/npm-asset',
         // What the app and its generators read that isn't a class: mail views, translations,
-        // the migration and Gii templates (ADR 020).
+        // the migration and Gii templates (ADR 005).
         '@resources' => __DIR__ . '/../resources',
     ],
     'container' => [
@@ -165,7 +165,7 @@ $config = [
 ];
 
 if (YII_ENV_DEV) {
-    // Gii, for the console (./yii gii/model --tableName=project --modelClass=Project, with the namespaces below)
+    // Gii, for the console (bin/yii gii/model --tableName=project --modelClass=Project, with the namespaces below)
     // and the web form (http://localhost:8080/gii). Its models extend the core base classes.
     // Any address may open the form: development ports bind to 127.0.0.1 only (compose.yaml).
     $config['bootstrap'][] = 'gii';

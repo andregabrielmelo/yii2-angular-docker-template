@@ -8,7 +8,7 @@ use app\core\enums\Values;
 
 /**
  * The roles, each a set of permissions. A user has one or more roles, and the permissions of
- * all of them. Changing this enum and running `./yii rbac/sync` updates the RBAC tables.
+ * all of them. Changing this enum and running `bin/yii rbac/sync` updates the RBAC tables.
  */
 enum Role: string
 {

@@ -4,7 +4,7 @@ Open items to analyze and decide on later. When one is done, remove it here and 
 
 ## Refresh tokens and revocable sessions
 
-Sign-in is one 24-hour JWT for now, kept in the browser's `localStorage`, with nothing stored on the server ([ADR 013](docs/adr/013-one-jwt-in-local-storage.md)). That removed the refresh cookie, the `user_session` table, `token_version`, the logout endpoint, the `"client": "cli"` mode and `./yii token/prune`. It costs three things:
+Sign-in is one 24-hour JWT for now, kept in the browser's `localStorage`, with nothing stored on the server ([ADR 013](docs/adr/013-one-jwt-in-local-storage.md)). That removed the refresh cookie, the `user_session` table, `token_version`, the logout endpoint, the `"client": "cli"` mode and `bin/yii token/prune`. It costs three things:
 
 - any script on the page (an XSS) can read the token and use it for up to a day;
 - a token can't be revoked: signing out, or changing or resetting the password, doesn't end other devices' tokens (disabling or deleting the user does, since every request looks the user up);
@@ -21,7 +21,7 @@ The design to bring back when a project needs it (it was built and tested once, 
   - `revoked_at`, `user_agent`, `ip`.
 - **Rotation in place.** Each refresh replaces `token_hash` with one conditional `UPDATE ... WHERE id = ? AND token_hash = ? AND revoked_at IS NULL`, so of two concurrent refreshes only one rotates. The other, and the previous token within 30 seconds (two tabs), get an access token and no new cookie. The previous token after that means it was copied, and the session is revoked.
 - **Revocation.** `logout` revokes the session. `token_version` on the user, carried in the JWT as `tv`, is bumped on a password change, a disabled status or a deletion, which fails every access token and revokes every session (`UserService::endAllSessions()`).
-- **Cleanup.** `./yii token/prune`, run daily, deletes expired and revoked sessions.
+- **Cleanup.** `bin/yii token/prune`, run daily, deletes expired and revoked sessions.
 - **Frontend.**
   - At startup the app refreshes once to restore the session.
   - The interceptor refreshes in the token's last minute, and on a 401 refreshes once and retries.
@@ -32,9 +32,9 @@ To decide: when a project needs logout that ends a session, sign-out everywhere,
 
 ## An OpenAPI description generated from the code
 
-The swagger-php attributes, `./yii openapi/export`, `openapi/openapi.json`, the reference at `/api/docs` and the frontend's generated types (`api-types.ts`, `ApiSchema<'...'>`) were removed ([ADR 010](docs/adr/010-snake-case-json-and-hand-written-types.md)). The attributes repeated what the code already says, at greater length than the actions, and no Yii 2 tool infers a description from the code: Yii's OpenAPI packages are swagger-php underneath, and yii2-apidoc documents PHP classes, not HTTP endpoints. For now the frontend's types are written by hand.
+The swagger-php attributes, `bin/yii openapi/export`, `openapi/openapi.json`, the reference at `/api/docs` and the frontend's generated types (`api-types.ts`, `ApiSchema<'...'>`) were removed ([ADR 010](docs/adr/010-snake-case-json-and-hand-written-types.md)). The attributes repeated what the code already says, at greater length than the actions, and no Yii 2 tool infers a description from the code: Yii's OpenAPI packages are swagger-php underneath, and yii2-apidoc documents PHP classes, not HTTP endpoints. For now the frontend's types are written by hand.
 
-The idea: a console command (`./yii openapi/export`, say) that builds the description from what the code already holds, so an endpoint needs at most a docblock:
+The idea: a console command (`bin/yii openapi/export`, say) that builds the description from what the code already holds, so an endpoint needs at most a docblock:
 
 - **Paths and methods** from `config/routes.php`: the explicit rules, and each `yii\rest\UrlRule`'s REST verbs for an `ActiveController`.
 - **Response shapes** from the model: column types from the table schema (`getTableSchema()`, nullability included), the names in `fields()` and `extraFields()` (`?expand=`), and enums from the `@property` tags or the native enum a column casts to. A field `fields()` builds with a closure needs its type from the closure's return type or a docblock.

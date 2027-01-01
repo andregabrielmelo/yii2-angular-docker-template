@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * The model `./yii gii/model` writes (config/common.php selects it): a final class on
+ * The model `bin/yii gii/model` writes (config/common.php selects it): a final class on
  * app\core\db\ActiveRecord with its rules, labels and relations, optimisticLock() and a default-0
  * rule when the table has a `version` column, behaviors() adjusted for the bookkeeping columns the table lacks, and
  * fields() listing the columns clients see, timestamps through DateHelper. Columns that look secret (passwords, tokens, keys) and `deleted_at` are left out of

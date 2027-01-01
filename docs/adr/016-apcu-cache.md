@@ -13,5 +13,5 @@ The cache holds the rate-limit allowance (written on every signed-in request), t
 
 ## Consequences
 
-- The cache lives as long as the container. After an out-of-band `./yii rbac/sync`, restart `api` to drop the old RBAC data ([deploy/README.md](../../deploy/README.md)).
+- The cache lives as long as the container. After an out-of-band `bin/yii rbac/sync`, restart `api` to drop the old RBAC data ([deploy/README.md](../../deploy/README.md)).
 - Each `api` container has its own cache and its own rate-limit counts. Before running more than one, switch to Redis.

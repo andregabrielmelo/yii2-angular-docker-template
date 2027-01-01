@@ -1,6 +1,6 @@
 # Usage
 
-Every command, by task. Run them from the repository root. PHP, Composer and `./yii` run in the `api` container; Node in `frontend` (or on your machine with Node 24).
+Every command, by task. Run them from the repository root. PHP, Composer and `bin/yii` run in the `api` container; Node in `frontend` (or on your machine with Node 24).
 
 ## The development stack
 
@@ -44,19 +44,19 @@ docker compose exec api composer require vendor/package   # add a package
 ### Database and code generation
 
 ```bash
-docker compose exec api ./yii migrate/create 'app\migrations\CreatePostTable'   # a table with the core columns
-docker compose exec api ./yii migrate/create 'app\migrations\AddSlugToPost'     # any other change
-docker compose exec api ./yii migrate         # apply (also on container start)
-docker compose exec api ./yii migrate/down 1  # undo the last one
-docker compose exec api ./yii gii/model --tableName=post --modelClass=Post --ns='app\domain\posts\models' --queryNs='app\domain\posts\queries'
+docker compose exec api bin/yii migrate/create 'app\migrations\CreatePostTable' # a table with the core columns
+docker compose exec api bin/yii migrate/create 'app\migrations\AddSlugToPost'   # any other change
+docker compose exec api bin/yii migrate       # apply (also on container start)
+docker compose exec api bin/yii migrate/down 1  # undo the last one
+docker compose exec api bin/yii gii/model --tableName=post --modelClass=Post --ns='app\domain\posts\models' --queryNs='app\domain\posts\queries'
 docker compose exec db psql -U app app        # a psql shell (app_test: the test database)
 ```
 
 ### Users and permissions
 
 ```bash
-docker compose exec api ./yii rbac/sync       # write the Role and Permission enums to the RBAC tables (also on start)
-docker compose exec api ./yii user/assign-role you@example.com admin   # give a user a role
+docker compose exec api bin/yii rbac/sync     # write the Role and Permission enums to the RBAC tables (also on start)
+docker compose exec api bin/yii user/assign-role you@example.com admin # give a user a role
 ```
 
 ### Debugging

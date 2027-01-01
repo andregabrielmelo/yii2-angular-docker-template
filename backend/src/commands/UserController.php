@@ -27,7 +27,7 @@ final class UserController extends Controller
     }
 
     /**
-     * Gives a role to the user with this email (`./yii user/assign-role you@example.com admin`).
+     * Gives a role to the user with this email (`bin/yii user/assign-role you@example.com admin`).
      * Sign up and confirm the address first. Assigns through the authManager, not UserService:
      * that one needs the web-only jwt component.
      *
@@ -49,7 +49,7 @@ final class UserController extends Controller
         }
         $item = $this->authManager->getRole($roleCase->value);
         if ($item === null) {
-            $this->stderr("Role $role isn't in the RBAC tables: run ./yii rbac/sync.\n");
+            $this->stderr("Role $role isn't in the RBAC tables: run bin/yii rbac/sync.\n");
 
             return ExitCode::CONFIG;
         }

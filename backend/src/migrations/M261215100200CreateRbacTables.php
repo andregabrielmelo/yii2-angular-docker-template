@@ -8,7 +8,7 @@ use app\core\db\Migration;
 
 /**
  * The tables of yii\rbac\DbManager (Yii's own rbac migrations, for PostgreSQL, namespaced like
- * the rest). Roles and permissions are defined in code and written by `./yii rbac/sync`.
+ * the rest). Roles and permissions are defined in code and written by `bin/yii rbac/sync`.
  */
 final class M261215100200CreateRbacTables extends Migration
 {
