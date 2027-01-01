@@ -13,7 +13,7 @@ use yii\di\Container;
 use yii\web\Application;
 
 /**
- * The base of every test: a fresh application (tests/_config/test.php) and a transaction on the
+ * The base of every test: a fresh application (tests/config.php) and a transaction on the
  * test database that is rolled back afterwards, so a test can write freely and leaves nothing.
  *
  * @SuppressWarnings("PHPMD.NumberOfChildren") every unit test extends it
@@ -27,7 +27,7 @@ abstract class TestCase extends PhpUnitTestCase
     {
         parent::setUp();
         /** @var array<string, mixed> $config */
-        $config = require __DIR__ . '/../_config/test.php';
+        $config = require __DIR__ . '/../config.php';
         new Application($config);
         $this->transaction = Yii::$app->db->beginTransaction();
     }

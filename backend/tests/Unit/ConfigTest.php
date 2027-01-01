@@ -77,7 +77,7 @@ final class ConfigTest extends TestCase
     public function testABadMailerDsnStopsTheAppAtStartup(string $dsn): void
     {
         /** @var array<string, mixed> $config */
-        $config = require __DIR__ . '/../_config/test.php';
+        $config = require __DIR__ . '/../config.php';
         $app = Yii::$app;
         $this->expectException(MailerException::class);
         try {

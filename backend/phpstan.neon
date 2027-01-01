@@ -86,4 +86,4 @@ parameters:
             paths:
                 - tests/Unit/GlobalFunctionsTest.php
                 # Points DB_DSN at the test database before the config loads.
-                - tests/_bootstrap.php
+                - tests/bootstrap.php
