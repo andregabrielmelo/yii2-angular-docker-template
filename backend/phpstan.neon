@@ -19,19 +19,13 @@ parameters:
     level: 8
 
     paths:
-        - commands
         - config
-        - controllers
-        - core
-        - domain
         - mail
-        - migrations
-        - modules
+        - src
         - tests
         - tools
         - web
         - yii
-        - GlobalFunctions.php
 
     excludePaths:
         analyse:
@@ -69,14 +63,14 @@ parameters:
             message: 'core/ is the framework layer and never names a domain class'
             errorTip: 'Move the code to domain/, or give core/ a hook the domain fills in (ADR 005).'
             allowExceptIn:
-                - core/*
+                - src/core/*
         -
             namespace: 'app\modules\*'
             message: 'only the web layer uses modules/'
             errorTip: 'Controllers pass what core/ and domain/ need (ADR 005).'
             allowExceptIn:
-                - core/*
-                - domain/*
+                - src/core/*
+                - src/domain/*
 
     # On top of the bundled lists (docs/php-conventions.md, B).
     disallowedFunctionCalls:

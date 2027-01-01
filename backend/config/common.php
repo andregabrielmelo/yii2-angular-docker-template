@@ -37,6 +37,9 @@ $config = [
     'language' => 'en-US',
     'sourceLanguage' => 'en-US',
     'timeZone' => 'UTC',
+    // Next to src/, not inside @app: set, since Yii would derive them from basePath (ADR 020).
+    'vendorPath' => __DIR__ . '/../vendor',
+    'runtimePath' => __DIR__ . '/../runtime',
     // The mailer is built up front: its transport parses MAILER_DSN, and a bad one (an unknown
     // scheme, a typo) stops the app at startup, and with it `migrate` and so the deploy, instead of
     // failing the first request that sends mail, or merely builds a service that could (ADR 003).
@@ -76,7 +79,7 @@ $config = [
         ],
         'mailer' => [
             'class' => Mailer::class,
-            'viewPath' => '@app/mail',
+            'viewPath' => __DIR__ . '/../mail',
             'transport' => ['dsn' => env('MAILER_DSN')],
         ],
         'db' => [
@@ -178,7 +181,7 @@ if (YII_ENV_DEV) {
                 'singularize' => true,
                 'useClassConstant' => true,
                 // tools/gii/model: final, typed, optimisticLock() and fields() with DateHelper.
-                'templates' => ['app' => '@app/tools/gii/model'],
+                'templates' => ['app' => __DIR__ . '/../tools/gii/model'],
                 'template' => 'app',
             ],
         ],

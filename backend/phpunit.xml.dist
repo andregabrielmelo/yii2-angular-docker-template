@@ -26,10 +26,7 @@
     </testsuites>
     <source>
         <include>
-            <directory>core</directory>
-            <directory>modules</directory>
-            <directory>controllers</directory>
-            <directory>commands</directory>
+            <directory>src</directory>
         </include>
     </source>
 </phpunit>

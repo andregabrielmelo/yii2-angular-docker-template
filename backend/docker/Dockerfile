@@ -59,16 +59,11 @@ COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-interaction --no-progress --no-scripts --no-autoloader --prefer-dist
 
-COPY yii GlobalFunctions.php ./
+COPY yii ./
 # One line per folder: COPY with several sources copies their contents, not the folders.
-COPY commands commands
 COPY config config
-COPY controllers controllers
-COPY core core
-COPY domain domain
 COPY mail mail
-COPY migrations migrations
-COPY modules modules
+COPY src src
 COPY web web
 # Every class is in the classmap: no filesystem lookups for classes at run time.
 RUN composer dump-autoload --no-dev --classmap-authoritative --no-interaction

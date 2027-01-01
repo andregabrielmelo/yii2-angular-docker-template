@@ -43,15 +43,10 @@
     "minimum-stability": "stable",
     "autoload": {
         "psr-4": {
-            "app\\commands\\": "commands/",
-            "app\\controllers\\": "controllers/",
-            "app\\core\\": "core/",
-            "app\\domain\\": "domain/",
-            "app\\migrations\\": "migrations/",
-            "app\\modules\\": "modules/"
+            "app\\": "src/"
         },
         "files": [
-            "GlobalFunctions.php"
+            "src/GlobalFunctions.php"
         ]
     },
     "autoload-dev": {
@@ -91,7 +86,7 @@
             "composer-unused --no-progress"
         ],
         "normalize:check": "@composer normalize --dry-run",
-        "phpmd": "phpmd analyze commands config controllers core domain mail migrations modules tests tools web GlobalFunctions.php --ruleset=phpmd.xml --exclude='*/web/assets/*' --cache --cache-file=runtime/phpmd.cache.php",
+        "phpmd": "phpmd analyze config mail src tests tools web --ruleset=phpmd.xml --exclude='*/web/assets/*' --cache --cache-file=runtime/phpmd.cache.php",
         "phpstan": "phpstan analyse --memory-limit=1G",
         "rector": "rector process --dry-run",
         "rector:fix": "rector process",
