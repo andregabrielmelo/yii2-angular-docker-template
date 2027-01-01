@@ -230,7 +230,7 @@ final readonly class UserService implements UserServiceInterface
             $this->authManager->revoke($role, $user->id);
         }
         foreach (array_diff($names, array_keys($current)) as $name) {
-            $role = $this->authManager->getRole($name) ?? throw new LogicException("Role $name doesn't exist: run ./yii rbac/sync.");
+            $role = $this->authManager->getRole($name) ?? throw new LogicException("Role $name doesn't exist: run bin/yii rbac/sync.");
             $this->authManager->assign($role, $user->id);
         }
     }

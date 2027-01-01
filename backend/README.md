@@ -2,7 +2,7 @@
 
 The Yii2 REST API. It runs in Docker (`compose.yaml` at the repository root): PHP 8.5 FPM in the `api` container, behind `nginx` on <http://localhost:8080>. Every route lives under `/api`. The stack's versions and docs (the Yii 2 guide and API, the PHP manual, PostgreSQL, the tools) are in [Stack and references](../docs/references.md#backend).
 
-Run PHP, Composer and `./yii` **inside the `api` container**, so they use its PHP version and extensions:
+Run PHP, Composer and `bin/yii` **inside the `api` container**, so they use its PHP version and extensions:
 
 ```bash
 docker compose exec api composer install
@@ -10,33 +10,39 @@ docker compose exec api composer check          # composer validate + normalize 
 docker compose exec api composer test           # migrate the test database (tests/bin/yii), run the Unit and Functional suites
 docker compose exec api composer cs:fix         # fix code style (PHP-CS-Fixer, PER-CS)
 docker compose exec api composer rector:fix     # apply Rector's changes
-docker compose exec api ./yii migrate           # apply migrations (also done when the container starts)
-docker compose exec api ./yii migrate/create 'app\migrations\CreatePostTable'   # a table with the core columns
-docker compose exec api ./yii gii/model --tableName=post --modelClass=Post --ns='app\domain\posts\models' --queryNs='app\domain\posts\queries'
-docker compose exec api ./yii rbac/sync         # write the Role and Permission enums to the RBAC tables
+docker compose exec api bin/yii migrate         # apply migrations (also done when the container starts)
+docker compose exec api bin/yii migrate/create 'app\migrations\CreatePostTable' # a table with the core columns
+docker compose exec api bin/yii gii/model --tableName=post --modelClass=Post --ns='app\domain\posts\models' --queryNs='app\domain\posts\queries'
+docker compose exec api bin/yii rbac/sync       # write the Role and Permission enums to the RBAC tables
 ```
 
 ## Layout
 
+The folders follow [pds/skeleton](https://github.com/php-pds/skeleton) ([ADR 005](../docs/adr/005-backend-layout.md)): classes in `src/`, the web root in `public/`, the console in `bin/`, files that aren't classes in `resources/`.
+
 | Folder | What goes there |
 | --- | --- |
-| `config/` | `common.php` (shared by both applications: db, mailer, log, i18n, auth), `web.php` (the API, with the APCu cache ([ADR 016](../docs/adr/016-apcu-cache.md))), `console.php` (`./yii`, with an `ArrayCache`), `test.php` (the tests), `routes.php` (every route), `params.php`; Gii's settings are in `common.php`, in development only |
-| `controllers/` | The API's own controllers (`site`) |
-| `modules/v1/` | The endpoints: `Module.php` lists the controllers, and each feature has a folder (`auth/`, `users/`) with `controllers/`, `requests/` input models and `searches/` ([ADR 009](../docs/adr/009-versioned-urls.md)) |
-| `core/` | The framework layer (below): what extends Yii, with no knowledge of any feature ([ADR 005](../docs/adr/005-backend-layout.md)) |
-| `domain/` | The features' code, a folder per feature split by kind: `models/`, `queries/`, `services/`, `enums/`, `exceptions/` (below) ([ADR 005](../docs/adr/005-backend-layout.md)) |
-| `commands/` | The console's controllers (`rbac`) |
-| `migrations/` | Namespaced migrations (`app\migrations\M<yymmddhhmmss><Name>`); `templates/` holds what `./yii migrate/create` writes |
-| `mail/` | Email views |
-| `web/` | `index.php`, the API's entry point (`yii` is the console's) |
-| `runtime/` | Logs, caches and the debug panel's data (not committed) |
-| `tests/` | PHPUnit (`phpunit.xml.dist`): `Unit/`, `Functional/`, `Support/` (`TestCase`, `ApiTestCase` and its `TestResponse`, `TestMailer`; test-only models and endpoints in `App/`, their tables in `Migrations/`), and `bin/yii`, the console on the test database |
-| `tools/` | Development tools that aren't part of the app: `CodeStyle/`, the template's own PHP-CS-Fixer rules (not in the production image) |
+| `src/` | Every class, in the `app\` namespace (`"app\\": "src/"`; `@app` is this folder), and `GlobalFunctions.php` (`env()`) |
+| `src/controllers/` | The API's own controllers (`site`) |
+| `src/modules/v1/` | The endpoints: `Module.php` lists the controllers, and each feature has a folder (`auth/`, `users/`) with `controllers/`, `requests/` input models and `searches/` ([ADR 009](../docs/adr/009-versioned-urls.md)) |
+| `src/core/` | The framework layer (below): what extends Yii, with no knowledge of any feature |
+| `src/domain/` | The features' code, a folder per feature split by kind: `models/`, `queries/`, `services/`, `enums/`, `exceptions/` (below) |
+| `src/commands/` | The console's controllers (`rbac`, `user`) |
+| `src/migrations/` | Namespaced migrations (`app\migrations\M<yymmddhhmmss><Name>`) |
+| `config/` | `common.php` (shared by both applications: db, mailer, log, i18n, auth, and the `vendorPath`, `runtimePath` and `@resources` the root folders need), `web.php` (the API, with the APCu cache ([ADR 016](../docs/adr/016-apcu-cache.md))), `console.php` (`bin/yii`, with an `ArrayCache`), `routes.php` (every route), `params.php`; Gii's settings are in `common.php`, in development only |
+| `public/` | The document root, and the only folder the web server serves: `index.php`, the API's entry point, and `assets/` (the debug panel's, published by Yii) |
+| `bin/` | `yii`, the console's entry point |
+| `resources/` | `@resources`: what the app and its generators read that isn't a class. `mail/` (email views), `messages/pt-BR/` (translations of the `app` and `app/error` categories; English is the source), `templates/migration/` (what `bin/yii migrate/create` writes), `templates/gii/model/` (Gii's model template) |
+| `runtime/` | `@runtime`: logs, caches and the debug panel's data (not committed) |
+| `tests/` | PHPUnit (`phpunit.xml.dist`): `bootstrap.php`, `config.php` (the test app), `Unit/`, `Functional/`, `Support/` (`TestCase`, `ApiTestCase` and its `TestResponse`, `TestMailer`; test-only models and endpoints in `App/`, their tables in `Migrations/`), and `bin/yii`, the console on the test database |
+| `tools/` | Development tools that aren't part of the app (not in the production image): `CodeStyle/`, the template's own PHP-CS-Fixer rules; `phpstan/`, PHPStan's `bootstrap.php` and `config.php` (what yii2-extensions/phpstan types: the components' classes, `params`, the behaviors each model attaches) |
 | `docker/` | The PHP image (`Dockerfile`: targets `dev`, and `prod` for production), PHP and FPM settings, the dev entrypoint, the production `migrate.sh`, the dev nginx config |
 
-One application, two entry points: `web/index.php` merges `config/common.php` with `config/web.php`, and `yii` merges it with `config/console.php` ([ADR 005](../docs/adr/005-backend-layout.md)). Everything is in the `app\` namespace, autoloaded through Composer's PSR-4 map (`tests\` in development); `@app` is the backend folder. Dependencies go one way: `modules/` and `commands/` use `domain/`, which uses `core/` (PHPStan's `disallowedNamespaces` checks it). Code the console runs (`core/`, `domain/`) never uses web-only classes such as `Yii::$app->request`.
+The tools' configs (`composer.json`, `phpstan.neon`, `rector.php`, `.php-cs-fixer.dist.php`, `phpmd.xml`, `phpunit.xml.dist`...) stay at the root, where the tools look for them.
 
-## The core layer (`core`)
+One application, two entry points: `public/index.php` merges `config/common.php` with `config/web.php`, and `bin/yii` merges it with `config/console.php` ([ADR 005](../docs/adr/005-backend-layout.md)). Everything is in the `app\` namespace, autoloaded through Composer's PSR-4 map (`tests\` and `tools\` in development only). `@app` is `src/`, never the backend folder: Yii finds the migrations, the commands and Gii's output by their namespace through it. Dependencies go one way: `modules/` and `commands/` use `domain/`, which uses `core/` (PHPStan's `disallowedNamespaces` checks it). Code the console runs (`core/`, `domain/`) never uses web-only classes such as `Yii::$app->request`.
+
+## The core layer (`src/core`)
 
 The framework layer every feature builds on. It names no class of `domain/` or `modules/`, and nothing in it reaches for `request`, `response` or the signed-in `user`.
 
@@ -52,11 +58,10 @@ The framework layer every feature builds on. It names no class of `domain/` or `
 | `web/` | `ErrorHandler`: Yii's error shape plus a 422's `errors`, and a `StaleObjectException` as a 409 |
 | `components/`, `log/` | `RequestId` (`X-Request-ID`), `FileTarget` (a file under `runtime/logs/`, optionally one a day) |
 | `helpers/` | `CorsHelper` (the origins in `CORS_ALLOWED_ORIGINS`, empty by default), `DateHelper` (a stored timestamp as ISO 8601 in the app's time zone, and the current time as timestamptz columns take it) |
-| `messages/` | pt-BR translations of the `app` and `app/error` categories (English is the source) |
 
-## The features (`domain`)
+## The features (`src/domain`)
 
-A folder per feature, `domain/<feature>/`, with only the kinds it needs, the namespace following the folder (`app\domain\users\models\User`). One feature ships with the template, `users`:
+A folder per feature, `src/domain/<feature>/`, with only the kinds it needs, the namespace following the folder (`app\domain\users\models\User`). One feature ships with the template, `users`:
 
 | Folder | What it holds |
 | --- | --- |
@@ -67,7 +72,7 @@ A folder per feature, `domain/<feature>/`, with only the kinds it needs, the nam
 
 ### Models
 
-Generate a model with Gii, `./yii gii/model --tableName=project --modelClass=Project --ns='app\domain\projects\models' --queryNs='app\domain\projects\queries'` (or the Model Generator at <http://localhost:8080/gii>). Its template, `tools/gii/model/model.php`, writes a final class on `app\core\db\ActiveRecord` with `fields()` (timestamps through `DateHelper`, secret-looking columns left out) and `optimisticLock()` with a default-0 `version` rule when the table has a `version` column. The template also writes a `behaviors()` that unsets what the table has no columns for. Keep only the rules for what a client may set, and the fields clients need ([the feature guide](../docs/adding-a-feature.md), step 2).
+Generate a model with Gii, `bin/yii gii/model --tableName=project --modelClass=Project --ns='app\domain\projects\models' --queryNs='app\domain\projects\queries'` (or the Model Generator at <http://localhost:8080/gii>). Its template, `resources/templates/gii/model/model.php`, writes a final class on `app\core\db\ActiveRecord` with `fields()` (timestamps through `DateHelper`, secret-looking columns left out) and `optimisticLock()` with a default-0 `version` rule when the table has a `version` column. The template also writes a `behaviors()` that unsets what the table has no columns for. Keep only the rules for what a client may set, and the fields clients need ([the feature guide](../docs/adding-a-feature.md), step 2).
 
 `ActiveRecord::behaviors()` returns the same list for every model, for the columns the migration template gives every table (`Migration`'s column sets):
 
@@ -151,22 +156,22 @@ The API logs to files in `runtime/logs/`, one a day per kind: `error/`, `warning
 
 ## Configuration
 
-Settings come from environment variables, read with `env('NAME')` from `GlobalFunctions.php`. Every one is required: `env()` throws when a variable isn't set, and the code writes no defaults (`env('APP_NAME')`, `(int) env('ACCESS_TOKEN_TTL')`). `compose.yaml` and `deploy/compose.prod.yaml` pass them all; the database is one `DB_DSN` (`DB_TEST_DSN` for the tests). To run PHP outside Compose, copy `.env.example` to `.env`: the entry points (`web/index.php`, `yii`, `tests/_bootstrap.php`) load it, and a variable that is already set always wins over it. The images never contain it, and there are no `*-local.php` files ([ADR 003](../docs/adr/003-configuration-from-environment-variables.md)).
+Settings come from environment variables, read with `env('NAME')` from `src/GlobalFunctions.php`. Every one is required: `env()` throws when a variable isn't set, and the code writes no defaults (`env('APP_NAME')`, `(int) env('ACCESS_TOKEN_TTL')`). `compose.yaml` and `deploy/compose.prod.yaml` pass them all; the database is one `DB_DSN` (`DB_TEST_DSN` for the tests). To run PHP outside Compose, copy `.env.example` to `.env`: the entry points (`public/index.php`, `yii`, `tests/bootstrap.php`) load it, and a variable that is already set always wins over it. The images never contain it, and there are no `*-local.php` files ([ADR 003](../docs/adr/003-configuration-from-environment-variables.md)).
 
 `YII_ENV` (`dev`, `test`, `prod`) and `YII_DEBUG` come from the environment too, defined by the entry points. In `dev`, the debug panel (`/debug`) and Gii (`/gii`) are on, open to any address (the development ports bind to 127.0.0.1).
 
 ## Tests
 
-`composer test` applies the migrations to the test database (`DB_TEST_DSN`, `<DB_NAME>_test`) with `tests/bin/yii`, which also applies `tests/Support/Migrations`, syncs the RBAC tables, and runs PHPUnit ([ADR 008](../docs/adr/008-phpunit.md)). `tests/_bootstrap.php`, which both load, sets `DB_DSN` to `DB_TEST_DSN`, so the app always reads `DB_DSN` and the tests can't reach the development database. Each test builds the app from `tests/_config/test.php` and runs inside a transaction that is rolled back (`tests/Support/TestCase`).
+`composer test` applies the migrations to the test database (`DB_TEST_DSN`, `<DB_NAME>_test`) with `tests/bin/yii`, which also applies `tests/Support/Migrations`, syncs the RBAC tables, and runs PHPUnit ([ADR 008](../docs/adr/008-phpunit.md)). `tests/bootstrap.php`, which both load, sets `DB_DSN` to `DB_TEST_DSN`, so the app always reads `DB_DSN` and the tests can't reach the development database. Each test builds the app from `tests/config.php` and runs inside a transaction that is rolled back (`tests/Support/TestCase`).
 
 - `Unit`: classes on their own, with the database (`tests/Unit/*Test.php`, extending `TestCase`).
 - `Functional`: HTTP requests through the whole app, in-process (`tests/Functional/*Test.php`, extending `ApiTestCase`). `$this->signInAs(Role::Admin)` or `$this->signInWith('x:read')` signs in as a new user; `$this->get()`, `post()`, `patch()`, `put()` and `delete()` return a `TestResponse` (`assertStatus()`, `assertJsonContains()`, `json()`, `header()`); `sentEmails()` lists what the app sent. An HTTP exception becomes its response; any other exception reaches the test.
 
-The test app (`tests/_config/test.php`) is `config/test.php` plus the test-only endpoints from `tests/Support/App` and `TestMailer`.
+The test app (`tests/config.php`) is `config/common.php` and `config/web.php` with a per-test `ArrayCache` and uncached RBAC data, plus the test-only endpoints from `tests/Support/App` and `TestMailer`. Only the tests read it.
 
 ## Static analysis
 
-PHPStan runs at level 8 (`phpstan.neon`). Code reads components as `Yii::$app->db`: yii2-extensions/phpstan types them from `config/phpstan.php`, which lists the classes of the components `config/` adds (`jwt`, `requestId`...), the shape of `params`, and the behaviors each model attaches. It reads no environment variable, so it can't reuse `common.php` and `web.php`: add a line there for a new component or behavior. A query class types its behavior's methods with `@method $this` lines instead.
+PHPStan runs at level 8 (`phpstan.neon`). Code reads components as `Yii::$app->db`: yii2-extensions/phpstan types them from `tools/phpstan/config.php`, which lists the classes of the components `config/` adds (`jwt`, `requestId`...), the shape of `params`, and the behaviors each model attaches. It reads no environment variable, so it can't reuse `common.php` and `web.php`: add a line there for a new component or behavior. A query class types its behavior's methods with `@method $this` lines instead.
 
 ## IDE (PhpStorm)
 

@@ -7,11 +7,11 @@ use yii\console\Application;
 use yii\helpers\ArrayHelper;
 
 /*
- * The console on the test database (DB_DSN, set by tests/_bootstrap.php): `composer test` runs `tests/bin/yii migrate` (the app's
+ * The console on the test database (DB_DSN, set by tests/bootstrap.php): `composer test` runs `tests/bin/yii migrate` (the app's
  * migrations and the tests' own, tests/Support/Migrations) and `tests/bin/yii rbac/sync`.
  */
 
-require __DIR__ . '/../_bootstrap.php';
+require __DIR__ . '/../bootstrap.php';
 
 $config = ArrayHelper::merge(
     require __DIR__ . '/../../config/common.php',

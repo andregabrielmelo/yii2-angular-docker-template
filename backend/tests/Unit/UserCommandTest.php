@@ -13,7 +13,7 @@ use Yii;
 use yii\console\ExitCode;
 
 /**
- * `./yii user/assign-role`: how the first admin gets their role on a fresh database.
+ * `bin/yii user/assign-role`: how the first admin gets their role on a fresh database.
  */
 final class UserCommandTest extends TestCase
 {

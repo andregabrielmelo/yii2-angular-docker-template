@@ -14,7 +14,9 @@ use yii\web\Response;
 
 $config = [
     'id' => 'app-api',
-    'basePath' => dirname(__DIR__),
+    // @app is src/, where the classes are: Yii finds migrations, commands and Gii's output by
+    // their namespace through it (ADR 005). vendorPath and runtimePath are in common.php.
+    'basePath' => __DIR__ . '/../src',
     'modules' => [
         'v1' => [
             'class' => Module::class,

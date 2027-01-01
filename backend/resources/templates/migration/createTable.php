@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * The file `./yii migrate/create 'app\migrations\Create<Name>Table'` writes: a table with
+ * The file `bin/yii migrate/create 'app\migrations\Create<Name>Table'` writes: a table with
  * the columns app\core\db\ActiveRecord knows (drop the ones the table shouldn't have).
  * `--fields` is not supported: write the columns in the file.
  *

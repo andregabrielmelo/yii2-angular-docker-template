@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * The file `./yii migrate/create` writes (config/console.php). `create_<table>_table`
+ * The file `bin/yii migrate/create` writes (config/console.php). `create_<table>_table`
  * names use createTable.php instead.
  *
  * @var string $className the migration's class name

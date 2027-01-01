@@ -8,7 +8,7 @@ Yii apps usually keep settings in `*-local.php` files, which differ per machine 
 
 ## Decision
 
-- Settings come only from environment variables, read with `env(string $name): string` (`backend/GlobalFunctions.php`). It reads `$_ENV`, then `getenv()`, never `$_SERVER` (which also holds request headers), and throws `InvalidConfigException` when the variable isn't set. An empty string counts as a value.
+- Settings come only from environment variables, read with `env(string $name): string` (`backend/src/GlobalFunctions.php`). It reads `$_ENV`, then `getenv()`, never `$_SERVER` (which also holds request headers), and throws `InvalidConfigException` when the variable isn't set. An empty string counts as a value.
 - The code writes no defaults, only casts: `(int) env('ACCESS_TOKEN_TTL')`, `filter_var(env('X'), FILTER_VALIDATE_BOOL)`.
 - Every variable is set in `compose.yaml` and in `deploy/compose.prod.yaml` (whose `x-api-environment` block marks the ones production must set with `${VAR:?message}`), and listed in `deploy/env.template` and `backend/.env.example`. The database is one `DB_DSN`, and `DB_TEST_DSN` for the tests.
 - The entry points load an optional `backend/.env` (phpdotenv, immutable, written to `$_ENV` only) for PHP run outside Compose. A variable that is already set wins over the file, and `.dockerignore` keeps the file out of the images.

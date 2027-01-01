@@ -6,7 +6,7 @@
 -->
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
-         bootstrap="tests/_bootstrap.php"
+         bootstrap="tests/bootstrap.php"
          cacheDirectory="runtime/phpunit"
          colors="true"
          failOnDeprecation="true"
@@ -26,10 +26,7 @@
     </testsuites>
     <source>
         <include>
-            <directory>core</directory>
-            <directory>modules</directory>
-            <directory>controllers</directory>
-            <directory>commands</directory>
+            <directory>src</directory>
         </include>
     </source>
 </phpunit>

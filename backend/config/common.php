@@ -37,6 +37,9 @@ $config = [
     'language' => 'en-US',
     'sourceLanguage' => 'en-US',
     'timeZone' => 'UTC',
+    // Next to src/, not inside @app: set, since Yii would derive them from basePath (ADR 005).
+    'vendorPath' => __DIR__ . '/../vendor',
+    'runtimePath' => __DIR__ . '/../runtime',
     // The mailer is built up front: its transport parses MAILER_DSN, and a bad one (an unknown
     // scheme, a typo) stops the app at startup, and with it `migrate` and so the deploy, instead of
     // failing the first request that sends mail, or merely builds a service that could (ADR 003).
@@ -44,6 +47,9 @@ $config = [
     'aliases' => [
         '@bower' => '@vendor/bower-asset',
         '@npm' => '@vendor/npm-asset',
+        // What the app and its generators read that isn't a class: mail views, translations,
+        // the migration and Gii templates (ADR 005).
+        '@resources' => __DIR__ . '/../resources',
     ],
     'container' => [
         'definitions' => [
@@ -76,7 +82,7 @@ $config = [
         ],
         'mailer' => [
             'class' => Mailer::class,
-            'viewPath' => '@app/mail',
+            'viewPath' => '@resources/mail',
             'transport' => ['dsn' => env('MAILER_DSN')],
         ],
         'db' => [
@@ -91,7 +97,7 @@ $config = [
                 // app: texts the API returns; app/error: error messages. English is the source.
                 'app*' => [
                     'class' => PhpMessageSource::class,
-                    'basePath' => '@app/core/messages',
+                    'basePath' => '@resources/messages',
                     'sourceLanguage' => 'en-US',
                     'fileMap' => [
                         'app' => 'app.php',
@@ -159,7 +165,7 @@ $config = [
 ];
 
 if (YII_ENV_DEV) {
-    // Gii, for the console (./yii gii/model --tableName=project --modelClass=Project, with the namespaces below)
+    // Gii, for the console (bin/yii gii/model --tableName=project --modelClass=Project, with the namespaces below)
     // and the web form (http://localhost:8080/gii). Its models extend the core base classes.
     // Any address may open the form: development ports bind to 127.0.0.1 only (compose.yaml).
     $config['bootstrap'][] = 'gii';
@@ -177,8 +183,8 @@ if (YII_ENV_DEV) {
                 'queryBaseClass' => ActiveQuery::class,
                 'singularize' => true,
                 'useClassConstant' => true,
-                // tools/gii/model: final, typed, optimisticLock() and fields() with DateHelper.
-                'templates' => ['app' => '@app/tools/gii/model'],
+                // resources/templates/gii/model: final, typed, optimisticLock() and fields() with DateHelper.
+                'templates' => ['app' => '@resources/templates/gii/model'],
                 'template' => 'app',
             ],
         ],

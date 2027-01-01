@@ -10,7 +10,7 @@ includes:
     - vendor/spaze/phpstan-disallowed-calls/disallowed-execution-calls.neon
     - vendor/spaze/phpstan-disallowed-calls/disallowed-insecure-calls.neon
     - vendor/spaze/phpstan-disallowed-calls/disallowed-loose-calls.neon
-    # Yii::$app, its components, behaviors' members, Active Record rows (config/phpstan.php).
+    # Yii::$app, its components, behaviors' members, Active Record rows (tools/phpstan/config.php).
     - vendor/yii2-extensions/phpstan/extension.neon
 
 parameters:
@@ -19,32 +19,26 @@ parameters:
     level: 8
 
     paths:
-        - commands
+        - bin/yii
         - config
-        - controllers
-        - core
-        - domain
-        - mail
-        - migrations
-        - modules
+        - public
+        - resources
+        - src
         - tests
         - tools
-        - web
-        - yii
-        - GlobalFunctions.php
 
     excludePaths:
         analyse:
             - runtime
-            - web/assets
+            - public/assets
 
     bootstrapFiles:
-        - phpstan-bootstrap.php
+        - tools/phpstan/bootstrap.php
 
     # The components and behaviors yii2-extensions/phpstan types; relative to backend/, where
     # composer phpstan runs. The extension also lists YII_* as dynamicConstantNames.
     yii2:
-        config_path: config/phpstan.php
+        config_path: tools/phpstan/config.php
 
     tmpDir: runtime/phpstan
 
@@ -69,14 +63,14 @@ parameters:
             message: 'core/ is the framework layer and never names a domain class'
             errorTip: 'Move the code to domain/, or give core/ a hook the domain fills in (ADR 005).'
             allowExceptIn:
-                - core/*
+                - src/core/*
         -
             namespace: 'app\modules\*'
             message: 'only the web layer uses modules/'
             errorTip: 'Controllers pass what core/ and domain/ need (ADR 005).'
             allowExceptIn:
-                - core/*
-                - domain/*
+                - src/core/*
+                - src/domain/*
 
     # On top of the bundled lists (docs/php-conventions.md, B).
     disallowedFunctionCalls:
@@ -92,4 +86,4 @@ parameters:
             paths:
                 - tests/Unit/GlobalFunctionsTest.php
                 # Points DB_DSN at the test database before the config loads.
-                - tests/_bootstrap.php
+                - tests/bootstrap.php

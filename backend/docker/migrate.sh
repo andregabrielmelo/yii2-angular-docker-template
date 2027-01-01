@@ -4,5 +4,5 @@
 # on each deploy.
 set -eu
 
-./yii migrate --interactive=0
-./yii rbac/sync
+bin/yii migrate --interactive=0
+bin/yii rbac/sync

@@ -14,8 +14,8 @@ return static function (Configuration $config): Configuration {
     // phpdotenv and configure the mailer.
     $config->setAdditionalFilesFor($composer['name'], [
         ...glob(__DIR__ . '/config/*.php') ?: [],
-        __DIR__ . '/web/index.php',
-        __DIR__ . '/yii',
+        __DIR__ . '/public/index.php',
+        __DIR__ . '/bin/yii',
     ]);
 
     // Extensions the code reaches through Yii, never by calling their functions:
